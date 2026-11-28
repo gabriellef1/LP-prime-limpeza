@@ -13,8 +13,8 @@ import { api, agora } from '../../../services/api.js';
 import { auth } from '../../../services/auth.js';
 import { url } from '../../../config/app.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
-import { T3, CONTEUDO_AGENDAMENTO_PADRAO } from '../../../config/agendamento-v3.js';
-import { dataNoFuso } from '../../../domain/calendario.js';
+import { T3, CONTEUDO_AGENDAMENTO_PADRAO, TIPOS_COM_UNIDADE } from '../../../config/agendamento-v3.js';
+import { dataNoFuso, horaNoFuso } from '../../../domain/calendario.js';
 import { registrarFunil } from '../../observabilidade.js';
 import { toast } from '../../toast.js';
 import { mensagemErro } from '../../acoes.js';
@@ -24,7 +24,7 @@ import { passoServico } from './passo-servico.js';
 import { passoIdentificacao, passoCadastro } from './passo-identificacao.js';
 import { passoEndereco } from './passo-endereco.js';
 import { passoLocal, faltaLocal } from './passo-local.js';
-import { passoModalidade } from './passo-modalidade.js';
+import { passoModalidade, pacoteComEnderecoEventual } from './passo-modalidade.js';
 import { passoDatas, faltaDatas } from './passo-datas.js';
 import { passoConfiguracao, faltaConfiguracao } from './passo-configuracao.js';
 import { passoRevisao } from './passo-revisao.js';
@@ -42,14 +42,13 @@ const SEGMENTO_DO_SERVICO = { residencial: 'residencial', passadoria: 'residenci
 const raiz = el('div', { class: 'fluxo-agendamento fluxo-v3' });
 montarPagina(raiz, { ctaDiscreto: true });
 document.body.classList.add('pagina-agendamento', 'agendamento-v3');
-definirAbertura({ rotulo: 'Agendamento', titulo: T3.titulo, lead: T3.lead });
 
 const ctx = {
   hoje: '', conteudo: CONTEUDO_AGENDAMENTO_PADRAO, enderecos: null, errosPendentes: null, cadastroConteudo: '', url,
   avancar, voltar, render, irPara,
   // depois de entrar, identificação e cadastro saem da lista de telas: segue direto pro endereço
   entrou() { ctx.enderecos = null; const r = estado(); r.identificacao = 'cliente'; r.ticket = ''; salvar(); irPara('endereco'); },
-  servicoMudou() { const r = estado(); Object.assign(r, { caracteristicas: {}, duracaoHoras: 0, duracaoManual: false, cienteMenor: false, justificativa: '' }); },
+  servicoMudou() { const r = estado(); Object.assign(r, { caracteristicas: {}, duracaoHoras: 0, duracaoManual: false, cienteMenor: false, cienteFinal: false, justificativa: '' }); },
   segmentoMudou(v) {
     const r = estado();
     r.segmento = v;
@@ -70,14 +69,14 @@ function falta(passo) {
       if (r.endereco.modo === 'salvo') return r.endereco.id ? null : 'Escolha o endereço';
       if (r.endereco.cepSituacao !== 'atendida') return 'Informe um CEP atendido';
       const tipos = ctx.conteudo.tiposImovel[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
-      const e = V.validarEnderecoV3(r.endereco.novo, tipos);
+      const e = V.validarEnderecoV3(r.endereco.novo, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE);
       if (Object.keys(e).length) return Object.values(e)[0];
       const reg = regiaoV3(r.endereco.novo, CFG);
       if (!reg || reg.sobConsulta) return T3.foraArea;
       return r.endereco.uso ? null : 'Escolha como deseja utilizar este endereço';
     }
     case 'local': return faltaLocal();
-    case 'modalidade': return r.modalidade ? null : 'Escolha a modalidade';
+    case 'modalidade': return !r.modalidade ? 'Escolha a modalidade' : r.modalidade === 'pacote' && pacoteComEnderecoEventual(ctx) ? T3.enderecoEventualPacote : null;
     case 'datas': return faltaDatas(ctx);
     case 'configuracao': return faltaConfiguracao(ctx);
     default: return ctx.faltaExtra?.(passo) ?? null;
@@ -171,9 +170,13 @@ window.addEventListener('popstate', (ev) => {
 const TELAS = { servico: passoServico, identificacao: passoIdentificacao, cadastro: passoCadastro, endereco: passoEndereco, local: passoLocal, modalidade: passoModalidade, datas: passoDatas, configuracao: passoConfiguracao, revisao: passoRevisao };
 export function registrarTelas(t, faltaExtra) { Object.assign(TELAS, t); const ant = ctx.faltaExtra; ctx.faltaExtra = (p) => faltaExtra?.(p) ?? ant?.(p) ?? null; }
 
+let leadAtual = '';
 function render() {
   const r = estado();
   if (!ETAPA[r.passo] || indice(r.passo) < 0) r.passo = primeiroIncompleto();
+  // definitivo 1: "Falta pouco" só na etapa final
+  const lead = r.passo === 'revisao' ? T3.leadFinal : T3.lead;
+  if (lead !== leadAtual) { leadAtual = lead; definirAbertura({ rotulo: 'Agendamento', titulo: T3.titulo, lead }); }
   const tela = TELAS[r.passo];
   const prog = () => progresso(ETAPA[r.passo], T3.etapas, { irEtapa, podeIr: (k) => !!telaDaEtapa(k), recomecar });
   if (!tela) { trocar(raiz, prog(), el('section', { class: 'passo-fluxo', dataset: { passo: r.passo } }, [el('h2', { id: 'titulo-passo', class: 'titulo-passo', tabindex: -1, text: T3.etapas[ETAPA[r.passo] - 1] }), el('p', { class: 'mudo', text: 'Esta etapa entra na próxima entrega.' })])); return; }
@@ -195,12 +198,15 @@ function aplicarRenovacao(d) {
   r.caracteristicas = { ...caracteristicasPadrao(d.tipoServico), _servico: d.tipoServico, ...(d.metragem ? { metragem: String(d.metragem) } : {}) };
   r.localRefeicao = typeof d.semLocalAlmoco === 'boolean' ? !d.semLocalAlmoco : null;
   Object.assign(r, { duracaoHoras: d.duracaoHoras || 0, duracaoManual: true, datas: d.datas || [], horario: d.horario || '', manterHorario: true,
-    modalidade: (d.datas || []).length > 1 ? 'pacote' : 'avulsa', frequencia: (d.datas || []).length > 1 ? 'datas' : '', passo: 'revisao' });
+    modalidade: (d.datas || []).length > 1 ? 'pacote' : 'avulsa', frequencia: (d.datas || []).length > 1 ? 'datas' : '', pagamentoPacote: (d.datas || []).length > 1 ? 'duas_etapas' : '', passo: 'revisao' });
   trocarRascunho(r);
 }
 
 export async function iniciar() {
-  ctx.hoje = dataNoFuso((await agora()).toISOString(), CFG.regrasNotificacao.fuso);
+  // 16.1: o "agora" anda com o relógio do aparelho a partir do relógio do app (simulado na demonstração)
+  const base = (await agora()).getTime(); const t0 = Date.now();
+  ctx.quando = () => { const i = new Date(base + Date.now() - t0).toISOString(); ctx.hoje = dataNoFuso(i, CFG.regrasNotificacao.fuso); return { hoje: ctx.hoje, agora: horaNoFuso(i, CFG.regrasNotificacao.fuso) }; };
+  ctx.quando();
   try { const c = await api.conteudoAgendamento(); if (c?.tiposImovel && c?.verMais) ctx.conteudo = c; } catch { /* fica o padrão do arquivo */ }
   if (logada()) { try { ctx.enderecos = await api.meusEnderecos(); } catch { ctx.enderecos = null; } }
   let r = estado();
@@ -213,7 +219,7 @@ export async function iniciar() {
   }
   // "CONHECER PACOTES" da home: pacote com a frequência já escolhida (as datas vêm depois da identificação, item 5)
   const freq = q.get('frequencia');
-  if (['semanal', 'quinzenal', 'mensal'].includes(freq)) Object.assign(r, { modalidade: 'pacote', frequencia: freq });
+  if ((CFG.PRECOS.v3.pacote?.frequencias || []).includes(freq)) Object.assign(r, { modalidade: 'pacote', frequencia: freq });
   registrarFunil(q.get('etapa') === 'calculadora' ? 'abriu_calculadora' : 'iniciou_solicitacao');
   // P6: link da renovação (M01): a cliente dona recebe o mesmo atendimento com as datas do mês seguinte, pra conferir e enviar
   const repetir = q.get('repetir');

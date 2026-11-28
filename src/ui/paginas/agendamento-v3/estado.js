@@ -20,7 +20,8 @@ export function novoRascunho() {
     enderecosExtras: [], // endereços novos usados nos cards de outras diárias/profissionais (V4)
     caracteristicas: {}, localRefeicao: null,
     duracaoHoras: 0, duracaoManual: false, cienteMenor: false, justificativa: '',
-    modalidade: '', frequencia: '', datas: [], qtdDiarias: 4, qtdProfissionais: 2, horario: '', manterHorario: null, horarios: {},
+    cienteFinal: false, // definitivo 8.5 / 18.4: ciência na revisão quando a configuração final continua abaixo da estimativa
+    modalidade: '', frequencia: '', pagamentoPacote: '', datas: [], qtdDiarias: 4, qtdProfissionais: 2, horario: '', manterHorario: null, horarios: {},
     itens: {}, // V4: configuração por diária (data) ou por profissional (índice)
     cupom: '', cupomAplicado: '', origem: { origem: '', quemIndicou: '', outroQual: '' },
     retornarRevisao: false,
@@ -35,6 +36,13 @@ export function carregar() {
     const j = JSON.parse(localStorage.getItem(LS) || 'null');
     if (j && j.versao === 3 && j.chave) {
       const r = { ...novoRascunho(), ...j };
+      // definitivo 13 e F1: rascunho de antes de 24/11/2026. A passadoria antiga (peças + tipo) volta pra tela das peças,
+      // com o resto preservado; frequência suspensa (quinzenal, mensal) zera só as datas do pacote.
+      if (r.caracteristicas?._servico === 'passadoria' && !r.caracteristicas.pecasPorTipo) {
+        r.caracteristicas = { pecasPorTipo: { diaADia: 0, camaMesaBanho: 0, sociais: 0, complexas: 0 }, animais: r.caracteristicas.animais || { tem: null, caes: 0, gatos: 0, outros: 0, outrosQual: '' }, _servico: 'passadoria' };
+        Object.assign(r, { duracaoHoras: 0, duracaoManual: false, cienteMenor: false });
+      }
+      if (['quinzenal', 'mensal'].includes(r.frequencia)) Object.assign(r, { frequencia: '', datas: [], itens: {}, horarios: {}, manterHorario: null });
       // ticket vencido (24 h) não vale mais: o cadastro é refeito
       if (r.ticketEm && Date.now() - Date.parse(r.ticketEm) > 23 * 3600000) Object.assign(r, { ticket: '', ticketEm: '', chaveCadastro: '' });
       return r;

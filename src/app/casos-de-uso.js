@@ -271,7 +271,7 @@ export function criarCasosDeUso({ repo: repoBase, relogio, gerarId, bytesAleator
   async function parcelasV3(tx, pedido, atendimentos, chave, { semSegunda = false, soSegunda = false } = {}) {
     const fat = pedido.faturamento ? ((await tx.get('faturamento', pedido.clienteId)) || { prazoDias: 0, forma: 'pix', nf: true }) : null;
     const datas = atendimentos.filter((a) => a.status !== 'cancelado').map((a) => a.data);
-    const ps = calcularParcelas({ modalidade: pedido.modalidade, datas, totalCentavos: pedido.pacote.totalCentavos, faturamento: fat }, cfg)
+    const ps = calcularParcelas({ modalidade: pedido.modalidade, datas, totalCentavos: pedido.pacote.totalCentavos, faturamento: fat, forma: pedido.pacote.pagamentoPacote }, cfg)
       .filter((c) => (soSegunda ? c.parcela === 'metade_2' : !(semSegunda && c.parcela === 'metade_2')));
     return ps.map((c) => {
       const g = novoPagamento({ pedidoId: pedido.id, parcela: c.parcela, valorCentavos: c.valorCentavos, descontoCentavos: 0, venceEm: c.venceEm, venceAs: c.venceAs, chave: `${chave}:${c.parcela}` });
@@ -344,11 +344,11 @@ export function criarCasosDeUso({ repo: repoBase, relogio, gerarId, bytesAleator
       if (ped2 !== pedido) await tx.put('pedidos', ped2);
       const pgs = await tx.por('pagamentos', 'pedidoId', pedidoId);
       const fat = ped2.faturamento ? ((await tx.get('faturamento', ped2.clienteId)) || { prazoDias: 0 }) : null;
-      const prev = calcularParcelas({ modalidade: ped2.modalidade, datas: ativos.map((a) => a.data), totalCentavos: total, faturamento: fat }, cfg);
+      const prev = calcularParcelas({ modalidade: ped2.modalidade, datas: ativos.map((a) => a.data), totalCentavos: total, faturamento: fat, forma: ped2.pacote.pagamentoPacote }, cfg);
       const m1 = pgs.find((g) => g.parcela === 'metade_1' && g.status !== 'cancelado');
       const aberta = (g) => ['pendente', 'informado_pelo_cliente'].includes(g.status);
       // sem segunda metade (pacote reduzido a uma data): a 1ª aberta vira a cobrança única (o total) e a 2ª cai
-      if (ped2.modalidade === 'pacote' && !prev.some((e) => e.parcela === 'metade_2')) {
+      if (ped2.modalidade === 'pacote' && ped2.pacote.pagamentoPacote !== 'integral' && !prev.some((e) => e.parcela === 'metade_2')) {
         for (const g of pgs.filter((x) => x.parcela === 'metade_2' && aberta(x))) await tx.put('pagamentos', { ...g, status: 'cancelado' });
         const g1 = pgs.find((x) => x.parcela === 'metade_1' && x.status === 'pendente');
         if (g1 && total > 0 && g1.valorCentavos !== total) await tx.put('pagamentos', { ...g1, valorCentavos: total, brcode: g1.brcode === null ? null : brcodePara(total, g1.pixTxid) });

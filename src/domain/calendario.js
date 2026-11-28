@@ -165,6 +165,12 @@ export function dataNoFuso(instanteISO, fuso = 'America/Sao_Paulo') {
   return f.format(new Date(instanteISO));
 }
 
+/** Hora 'HH:MM' de um instante no fuso (16.1: horários que ainda podem ser pedidos hoje). */
+export function horaNoFuso(instanteISO, fuso = 'America/Sao_Paulo') {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return f.format(new Date(instanteISO));
+}
+
 /** "seg, 05/10" */
 export function formatarDataCurta(s) {
   const [, m, d] = partes(s);

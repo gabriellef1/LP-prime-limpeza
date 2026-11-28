@@ -7,9 +7,10 @@
 // - conteudoAgendamento: tipos de imóvel e "Ver mais" (editáveis no painel; aqui o padrão do arquivo).
 import { ErroNegocio } from '../domain/modelo.js';
 import { validarCadastroV3, validarEnderecoV3, soDigitos } from '../domain/validacao.js';
-import { regiaoV3, cotarV3 } from '../domain/agendamento-v3.js';
+import { regiaoV3, cotarV3, calculoPassadoria, validarParametrosPassadoria } from '../domain/agendamento-v3.js';
+import { horaNoFuso } from '../domain/calendario.js';
 import { VERSAO_CONDICOES, VERSAO_LEGAL } from '../config/legal.js';
-import { CONTEUDO_AGENDAMENTO_PADRAO } from '../config/agendamento-v3.js';
+import { CONTEUDO_AGENDAMENTO_PADRAO, TIPOS_COM_UNIDADE, T3 } from '../config/agendamento-v3.js';
 
 const TODOS = null;
 const HORAS_TICKET = 24;
@@ -48,7 +49,7 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
   /** Endereço novo do fluxo: valida (erros com "endereco.") e normaliza. */
   function enderecoValido(e, segmento) {
     const n = normalizarEnderecoV3(e);
-    erroCampos(validarEnderecoV3(n, tiposDe(segmento)), 'endereco.');
+    erroCampos(validarEnderecoV3(n, tiposDe(segmento), conteudo().tiposComUnidade || TIPOS_COM_UNIDADE), 'endereco.');
     return n;
   }
 
@@ -95,7 +96,7 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         const cli = await tx.get('clientes', dona);
         const e = enderecoValido(dados.endereco, cli.tipo);
         const reg = regiaoV3(e, cfg);
-        if (!reg || reg.sobConsulta) throw new ErroNegocio('REGIAO_NAO_ATENDIDA', 'No momento, não atendemos esta região.', { 'endereco.cep': 'No momento, não atendemos esta região.' });
+        if (!reg || reg.sobConsulta) throw new ErroNegocio('REGIAO_NAO_ATENDIDA', T3.foraArea, { 'endereco.cep': T3.foraArea });
         const apelido = limpa(dados.apelido).slice(0, 40) || null;
         const novo = { id: gerarId(), clienteId: dona, ...e, apelido, principal: ant.principal, usoUnico: false, ativo: true, origem: 'site', criadoEm: agoraISO() };
         await tx.put('enderecos', { ...ant, ativo: false, principal: false, inativadoEm: agoraISO(), inativadoMotivo: 'substituido', substituidoPor: novo.id });
@@ -130,8 +131,8 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         return repo.transacao(TODOS, (tx) => idem(tx, 'solicitarV3', { ator: 'publico' }, chave, { ...resto, cliente: t.clienteId }, negar));
       }
       const ag = dados.aceite;
-      if (!ag || ag.leuTermos !== true) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'Leia e aceite os Termos e Condições do atendimento para enviar.', { aceite: 'Leia e aceite os Termos e Condições do atendimento' });
-      if (ag.condicoes !== VERSAO_CONDICOES || ag.legal !== VERSAO_LEGAL) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'Os Termos e Condições do atendimento mudaram. Leia a versão nova e aceite de novo.', { aceite: 'Versão nova dos termos' });
+      if (!ag || ag.leuTermos !== true) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'Leia e aceite os Termos de Contratação para enviar.', { aceite: 'Leia e aceite os Termos de Contratação' });
+      if (ag.condicoes !== VERSAO_CONDICOES || ag.legal !== VERSAO_LEGAL) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'Os Termos de Contratação mudaram. Leia a versão nova e aceite de novo.', { aceite: 'Versão nova dos termos' });
       const { ticket, ...semTicket } = dados;
       const conteudo = { ...semTicket, cliente: q.clienteId };
       const escopo = q.modo === 'logada' ? sessao : { ator: 'publico' };
@@ -152,6 +153,8 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         const cot = cotarV3(m.pedido, ctxPublico(ctx), cfg);
         if (typeof dados.valorEsperadoCentavos !== 'number') throw new ErroNegocio('DADOS_INVALIDOS', 'Confira o valor na revisão antes de enviar.', { valor: 'Confira o valor na revisão' });
         if (dados.valorEsperadoCentavos !== cot.totalCentavos) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'O valor foi atualizado. Confira a revisão antes de enviar.', { valor: cot.totalCentavos, precoMudou: true });
+        // definitivo 8.5 e 18.4: contratação abaixo da estimativa só segue com a ciência declarada
+        if (cot.duracao.insuficiente && !cot.duracao.ciente) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'Confirme que está ciente da duração escolhida para enviar.', { cienteDuracao: 'Confirme que está ciente da duração escolhida' });
         const vinc = q.modo === 'vinculado';
         const ids = {};
         for (const [ref, n] of Object.entries(m.novos)) {
@@ -170,7 +173,7 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
             id: gerarId(), pedidoId, sequencia: a.sequencia, data: a.data, horaInicio: a.horaInicio, duracaoMinutos: a.duracaoMinutos, status: 'agendado', historico: [],
             valorDiaCentavos: a.valorCentavos, taxaDiaCentavos: a.taxas.sabado + a.taxas.feriado, deslocada: false, versao: 0, criadoEm: agoraISO(),
             enderecoId: rf.ref.startsWith('salvo:') ? rf.ref.slice(6) : ids[rf.ref], endereco: snap, servico: a.servico,
-            caracteristicas: orig.caracteristicas || null, localRefeicao: orig.localRefeicao === true, duracaoRecomendadaHoras: a.duracaoRecomendadaHoras,
+            caracteristicas: comCalculo(a.servico, orig.caracteristicas), localRefeicao: orig.localRefeicao === true, duracaoRecomendadaHoras: a.duracaoRecomendadaHoras,
             justificativa: limpa(orig.justificativa).slice(0, 500) || null, taxas: a.taxas, itens: a.itens,
           };
         });
@@ -265,6 +268,18 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         await tx.put('enderecos', { ...e, ativo: false, principal: false, inativadoEm: agoraISO(), inativadoMotivo: 'remocao_solicitada' });
       });
     },
+    /**
+     * Definitivo 13: tempos por peça e margem da passadoria (só a administração). Vale pros pedidos feitos depois; os já
+     * feitos guardam os valores com que foram calculados. Na demonstração a mudança vive na memória da página.
+     */
+    async editarPassadoria(dados, { sessao } = {}) {
+      exigirPrimeV3(sessao);
+      if (sessao.papel !== 'prime_admin') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a administração da Prime muda os parâmetros da passadoria');
+      const v = validarParametrosPassadoria(dados, cfg);
+      if (v.erro) throw new ErroNegocio('DADOS_INVALIDOS', v.erro);
+      Object.assign(cfg.PRECOS.v3.passadoria, v);
+      return { passadoria: structuredClone(cfg.PRECOS.v3.passadoria) };
+    },
     async listarCupons({ sessao } = {}) {
       exigirPrimeV3(sessao);
       return repo.leitura(TODOS, async (tx) => {
@@ -299,6 +314,13 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
     return { modo: t.novo ? 'novo' : 'vinculado', clienteId: t.clienteId, ticketHash: h, dadosInformados: t.dadosInformados };
   }
 
+  /** Passadoria: o pedido guarda os parâmetros com que foi calculado (mudar tempos e margem no painel não mexe nele). */
+  function comCalculo(servico, car) {
+    if (!car) return null;
+    const calculo = servico === 'passadoria' ? calculoPassadoria(car, cfg) : null;
+    return calculo ? { ...car, calculo } : car;
+  }
+
   async function montar(tx, dados, q) {
     const ped = dados.pedido;
     if (!ped || typeof ped !== 'object' || !Array.isArray(ped.atendimentos)) throw new ErroNegocio('DADOS_INVALIDOS', 'Solicitação não informada');
@@ -318,6 +340,8 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
           const n = dados.enderecosNovos?.[ref] || {};
           const e = enderecoValido(n, ped.segmento);
           if (!['salvar', 'unico'].includes(n.uso)) throw new ErroNegocio('DADOS_INVALIDOS', 'Escolha como deseja utilizar este endereço', { 'endereco.uso': 'Escolha como deseja utilizar este endereço' });
+          // definitivo 5.2: endereço eventual (só nesta contratação) não entra em pacote sem avaliação da Prime
+          if (ped.modalidade === 'pacote' && n.uso === 'unico') throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', T3.enderecoEventualPacote, { 'endereco.uso': T3.enderecoEventualPacote, enderecoEventualPacote: true });
           novos[ref] = { ...e, uso: n.uso, apelido: n.uso === 'salvar' ? (limpa(n.apelido).slice(0, 40) || null) : null };
         }
         end = novos[ref];
@@ -329,7 +353,7 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
   }
 
   async function contexto(tx, q, codigoCupom) {
-    const ctx = { hoje: hojeSP(), primeiraContratacao: false };
+    const ctx = { hoje: hojeSP(), agora: horaNoFuso(agoraISO(), cfg.regrasNotificacao?.fuso), primeiraContratacao: false };
     const cli = q?.clienteId ? await tx.get('clientes', q.clienteId) : null;
     if (cli) {
       const peds = await tx.por('pedidos', 'clienteId', cli.id);

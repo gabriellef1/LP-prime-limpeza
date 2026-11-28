@@ -5,6 +5,12 @@
 import { estado } from './estado.js';
 import { caracteristicasParaEnvio } from './passo-local.js';
 
+/** A cliente declarou ciência da duração: na revisão (8.5/18.4) ou, na avulsa, já na etapa 4 (a mesma diária). */
+export function cienteDuracao() {
+  const r = estado();
+  return r.cienteFinal === true || (r.modalidade === 'avulsa' && r.cienteMenor === true);
+}
+
 /** Quantas diárias/profissionais e em quais datas, conforme a modalidade. */
 export function datasDoPedido() {
   const r = estado();
@@ -68,16 +74,16 @@ export function montarPedido(ctx) {
       endereco: e ? { ref: e.ref, cep: e.endereco.cep || '', cidade: e.endereco.cidade, uf: e.endereco.uf } : null,
       localRefeicao: r.localRefeicao,
     };
-    if (i === 0 || l.servico === r.servico) a.caracteristicas = car;
     if (i === 0 || l.servico === r.servico) {
-      // "Estou ciente": o da etapa 4 vale pra duração escolhida lá (ou maior); a de um card menor tem o próprio
-      if ((r.cienteMenor && a.duracaoHoras >= Number(r.duracaoHoras)) || r.itens[l.chave]?.ciente) a.cienteDuracaoMenor = true;
+      a.caracteristicas = car;
       if (r.justificativa.trim()) a.justificativa = r.justificativa.trim();
     }
     return a;
   });
   const pedido = { segmento: r.segmento, modalidade: r.modalidade, atendimentos };
-  if (r.modalidade === 'pacote') pedido.frequencia = r.frequencia || 'datas';
+  if (r.modalidade === 'pacote') { pedido.frequencia = r.frequencia || 'datas'; pedido.pagamentoPacote = r.pagamentoPacote; }
+  // 8.5: a ciência da contratação abaixo da estimativa (na avulsa, a da etapa 4 já vale; nas outras, a da revisão)
+  if (cienteDuracao()) pedido.cienteDuracao = true;
   if (r.cupomAplicado) pedido.cupom = r.cupomAplicado;
   return { pedido, enderecosNovos: novos };
 }
