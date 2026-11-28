@@ -105,11 +105,10 @@ async function fluxoV3(p, data, { ate = 'revisao', metragem = '45', hora = ['10'
   await V3.continuar(p); await p.waitForSelector('[data-passo=modalidade]');
   await V3.avulsa(p, data, hora);
 }
-/** Abre os Termos e Condições e marca o aceite (sem enviar). */
+/** Abre os Termos de Contratação (na própria página) e marca o aceite (sem enviar). */
 async function aceitar(p) {
-  await p.getByRole('button', { name: 'Ler Termos e Condições' }).click();
-  await p.waitForSelector('dialog.painel-lateral .texto-modal h2');
-  await p.getByRole('button', { name: 'Fechar' }).click();
+  await p.getByRole('button', { name: 'Ler Termos de Contratação' }).click();
+  await p.waitForSelector('#termos-inline .texto-modal h2');
   await p.locator('#aceite-termos-v3').check();
 }
 
@@ -355,7 +354,7 @@ t.teste('L1: novo aceite no modal (Esc não fecha), consentimento, baixar meus d
   await p.context().close();
 });
 
-t.teste('cliente nova (v3) não envia a solicitação sem abrir e aceitar os Termos e Condições (nada sai pro servidor)', async () => {
+t.teste('cliente nova (v3) não envia a solicitação sem abrir e aceitar os Termos de Contratação (nada sai pro servidor)', async () => {
   const p = await contexto(390);
   let enviados = 0;
   await p.route('**/rest/v1/rpc/solicitar_v3', (r) => { enviados++; return r.continue(); });

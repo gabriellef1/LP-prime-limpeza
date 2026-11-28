@@ -80,13 +80,8 @@ export function passoLocal(ctx) {
   const blocos = [];
   const duracoes = el('div', { id: 'duracoes' });
   const quadro = el('div', { class: 'quadro-recomendacao', id: 'quadro-recomendacao', 'aria-live': 'polite' });
-  let ultimaRec = JSON.stringify(recomendacao());
-  // 23.2: qualquer mudança recalcula; se a recomendação mudou, a ciência dada antes não vale mais
-  const mudou = () => {
-    const agora = JSON.stringify(recomendacao());
-    if (agora !== ultimaRec) { ultimaRec = agora; r.cienteMenor = false; }
-    salvar(); desenharDuracao();
-  };
+  // 23.2 e resposta 1 da Isa: qualquer mudança nas características recalcula e invalida a ciência dada antes
+  const mudou = () => { r.cienteMenor = false; r.cienteFinal = false; salvar(); desenharDuracao(); };
 
   // ---------- campos por serviço ----------
   if (passadoria()) {

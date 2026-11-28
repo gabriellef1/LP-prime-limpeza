@@ -76,7 +76,7 @@ function falta(passo) {
       return r.endereco.uso ? null : 'Escolha como deseja utilizar este endereço';
     }
     case 'local': return faltaLocal();
-    case 'modalidade': return !r.modalidade ? 'Escolha a modalidade' : r.modalidade === 'pacote' && pacoteComEnderecoEventual(ctx) ? T3.enderecoEventualPacote : null;
+    case 'modalidade': return !r.modalidade ? 'Escolha a modalidade' : r.modalidade === 'pacote' && pacoteComEnderecoEventual(ctx) ? T3.enderecoEventualPacote : r.modalidade === 'pacote' && !r.pagamentoPacote ? 'Escolha a forma de pagamento do pacote' : null;
     case 'datas': return faltaDatas(ctx);
     case 'configuracao': return faltaConfiguracao(ctx);
     default: return ctx.faltaExtra?.(passo) ?? null;

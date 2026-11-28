@@ -1,6 +1,6 @@
 // Etapa 5, modalidade (definitivo 6, 24/11/2026). Cards compactos com ícone discreto, título, descrição, condição de pagamento
 // e, quando há, os descontos (6.3 e 6.4: uma vez sobre o total). O pacote pede a forma de pagamento logo abaixo (6.4:
-// "Pagamento em duas etapas — 50% + 50%" ou "Pagamento integral antecipado — 100%").
+// "Pagamento em duas etapas: 50% + 50%" ou "Pagamento integral antecipado: 100%").
 // Definitivo 5.2: endereço "Usar somente nesta contratação" não entra em pacote; a mensagem aparece só nessa tentativa.
 import { iconeHTML } from '../../ds/icones.js';
 import { el, trocar, cardsEscolha, moldura } from './ui.js';

@@ -351,3 +351,47 @@ table.painel tbody tr:hover td{background:var(--cor-fundo-sutil)}
   table.painel-cartoes td:not([data-rotulo])::before{content:none}
   table.painel-cartoes tbody tr:hover td{background:none}
 }
+/* Autoagendamento definitivo (24/11/2026): componentes novos com os tokens que já existem (sem valor novo) */
+.divisoria{border:0;border-top:var(--borda);margin:var(--e-4) 0}
+.quadro-recomendacao{margin:var(--e-3) 0 0;padding:var(--e-3) var(--e-4);border-radius:var(--r-cartao);background:var(--dourado-50);border:1px solid var(--dourado-200);color:var(--cor-texto)}
+.quadro-recomendacao[hidden]{display:none}
+.quadro-recomendacao p{margin:0 0 var(--e-1)}
+.quadro-recomendacao > div + div,.quadro-recomendacao > div + p{margin-top:var(--e-3);padding-top:var(--e-3);border-top:1px solid var(--dourado-200)}
+.recomendacao-titulo{display:flex;align-items:center;gap:var(--e-2);font-weight:var(--peso-forte);color:var(--dourado-800)}
+.recomendacao-onde{font-weight:var(--peso-forte);color:var(--cor-titulo)}
+.alerta-inferior .campo{margin:var(--e-2) 0}
+.alerta-inferior textarea{min-height:64px}
+.check-ciente{display:flex;gap:var(--e-3);align-items:flex-start;cursor:pointer;color:var(--cor-texto)}
+.check-ciente input{width:20px;height:20px;flex:0 0 auto;margin-top:var(--e-1);accent-color:var(--cor-acao)}
+.rodape-passadoria{margin:0}
+.cabeca-passadoria{margin:0 0 var(--e-3)}
+.cabeca-passadoria .subtitulo-passo{margin:0}
+.categorias-pecas{margin:var(--e-2) 0}
+.contador-textos{display:flex;flex-direction:column;gap:var(--e-1);min-width:0}
+.contador-sub{font-size:var(--fs-14);color:var(--cor-texto-2)}
+.contador-campo{width:6ch;min-height:var(--alvo);text-align:center;border:1px solid var(--cor-borda-campo);border-radius:var(--r-campo);font-weight:var(--peso-forte);font-size:var(--fs-18);color:var(--cor-titulo);font-variant-numeric:tabular-nums;background:var(--cor-superficie)}
+.total-pecas{display:flex;justify-content:space-between;align-items:baseline;gap:var(--e-3);margin:var(--e-2) 0 0;padding:var(--e-3) var(--e-4);border-radius:var(--r-cartao);background:var(--dourado-50);border:1px solid var(--dourado-200);color:var(--cor-texto)}
+.total-pecas strong{font-size:var(--fs-18);color:var(--cor-titulo);font-variant-numeric:tabular-nums}
+.card-linha{display:block;font-size:var(--fs-14);color:var(--cor-texto-2)}
+.card-rodape{display:block;margin-top:var(--e-1);font-size:var(--fs-14);font-weight:var(--peso-forte);color:var(--cor-titulo)}
+.bloco-forma-pagamento:empty,.aviso-eventual:empty{display:none}
+.bloco-forma-pagamento,.aviso-eventual{margin:var(--e-3) 0 0}
+.validade-pacote{margin:0 0 var(--e-3)}
+.revisao-v3 .revisao-cartao{padding:var(--e-3) var(--e-4);margin:0 0 var(--e-3);border:var(--borda);border-radius:var(--r-cartao);background:var(--cor-superficie)}
+.revisao-v3 .revisao-cartao > .revisao-topo h3{margin:0;font-size:var(--fs-16);color:var(--cor-titulo)}
+.btn-lapis{min-height:var(--alvo);color:var(--cor-texto-2)}
+.lista-atendimentos{list-style:none;margin:0;padding:0}
+.atendimento-revisao{padding:var(--e-2) 0}
+.atendimento-revisao + .atendimento-revisao{border-top:var(--borda)}
+.atendimento-revisao h4{margin:0;font-size:var(--fs-14);color:var(--cor-titulo)}
+.atendimento-revisao .local{display:flex;gap:var(--e-1);align-items:flex-start;font-weight:var(--peso-forte);color:var(--cor-texto);overflow-wrap:anywhere}
+.ciencia-final:empty{display:none}
+.ciencia-final{margin:0 0 var(--e-3)}
+.termos-inline{margin:var(--e-3) 0;padding:var(--e-3);max-height:320px;overflow:auto;border:var(--borda);border-radius:var(--r-campo);background:var(--cor-superficie)}
+.termos-inline[hidden]{display:none}
+.termos-inline h4{margin:0 0 var(--e-2)}
+.btn-bloco{width:100%}
+.aceite-unico input:disabled{cursor:not-allowed;opacity:.5}
+.enviado{text-align:center}
+.icone-enviado{margin:0;color:var(--sucesso-texto)}
+.aviso-recebida{border-top:var(--borda);padding-top:var(--e-3)}

@@ -184,9 +184,9 @@ export const T3 = {
     pacote: { titulo: 'Pacote de diárias', sub: 'Contrate várias diárias e escolha as datas de atendimento.', pagamento: '50% + 50% ou 100% antecipado.',
       desconto: ['3 ou 4 diárias: desconto de R$20 sobre o total.', '5 ou mais diárias: desconto de R$40 sobre o total.'] },
   },
-  // definitivo 6.4: a cliente escolhe a forma de pagamento do pacote (o travessão é literal dela, só nestes dois rótulos)
+  // definitivo 6.4: a cliente escolhe a forma de pagamento do pacote (o travessão da spec vira dois-pontos: regra da Gabs)
   formaPagamentoPacote: 'Forma de pagamento do pacote',
-  formasPagamentoPacote: { duas_etapas: 'Pagamento em duas etapas — 50% + 50%', integral: 'Pagamento integral antecipado — 100%' },
+  formasPagamentoPacote: { duas_etapas: 'Pagamento em duas etapas: 50% + 50%', integral: 'Pagamento integral antecipado: 100%' },
   // itens 23 a 26
   tituloDatas: 'Escolha as datas do atendimento',
   suasDatas: 'Suas datas',

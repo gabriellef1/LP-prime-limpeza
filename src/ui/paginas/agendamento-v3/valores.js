@@ -15,8 +15,12 @@ export function linhasDeValor(cot) {
   const conta = (pred) => ats.reduce((s, a) => s + a.itens.filter(pred).length, 0);
   const vezes = (n) => (n > 1 ? ` (${n}×)` : '');
   const nome = cot.modalidade === 'multi_profissional' ? ['profissional', 'profissionais'] : ['diária', 'diárias'];
-  const servicos = soma((i) => i.codigo === 'diaria' || i.codigo.startsWith('servico:'));
+  const servicos = soma((i) => i.codigo === 'diaria');
   ls.push([ats.length > 1 ? `Valor dos serviços (${ats.length} ${nome[1]})` : 'Valor dos serviços', brl(servicos), 'servicos']);
+  // 19.1: o adicional de cada serviço (empresarial, condominial, mudança, evento) com a origem, separado do valor das diárias
+  const porServico = new Map();
+  for (const a of ats) for (const i of a.itens) if (i.codigo.startsWith('servico:')) { const d = porServico.get(i.descricao) || [0, 0]; porServico.set(i.descricao, [d[0] + i.centavos, d[1] + 1]); }
+  for (const [d, [c, n]] of porServico) ls.push([`Adicional do serviço, ${d}${vezes(n)}`, `+ ${brl(c)}`, 'servico']);
   for (const [cod, rotulo] of ADICIONAIS) {
     const v = soma((i) => i.codigo === cod);
     if (v) ls.push([`${rotulo}${vezes(conta((i) => i.codigo === cod))}`, `+ ${brl(v)}`, cod]);

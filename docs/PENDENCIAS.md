@@ -85,6 +85,13 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Autoagendamento definitivo (documento de 24/11/2026)
+- **Termos de Contratação x Termos e Condições:** no agendamento o documento passou a se chamar "Termos de Contratação". A página do site (`/condicoes/`) ainda tem o título antigo "Termos e Condições do atendimento". Trocar o nome lá também? Hoje: o conteúdo é o mesmo, só o nome muda dentro do agendamento.
+- **Aceite dos Termos de Uso e da Privacidade:** o texto do aceite agora é só "Li e concordo com os Termos de Contratação.". Logo abaixo, uma linha discreta avisa que, ao enviar, a pessoa está ciente dos Termos de Uso e da Política de Privacidade. Está bom assim? Hoje: assim.
+- **Segunda parcela em pacotes de 2 a 4 diárias:** o documento só fala do pacote de cinco (antes da 3ª diária). Nos outros tamanhos a 2ª parcela segue a regra que já existia (antes do início da segunda metade do pacote). Está certo? Hoje: assim.
+- **Unidade obrigatória:** a identificação da unidade é exigida em Apartamento, Cobertura, Flat, Kitnet, Loft, Sala comercial e Consultório. Falta algum tipo? Hoje: essa lista (editável pela equipe técnica).
+- **Mesmo dia:** a pessoa pode pedir para hoje, só em horário que ainda não passou e que caiba no expediente. Precisa de um tempo mínimo de antecedência (por exemplo, 2 horas)? Hoje: nenhum, basta o horário ser futuro.
+
 ## Precisa da Gabrielle (fica fora do documento da cliente)
 - **Dados da empresa e foto da profissional (18/11/2026), falta aplicar no homolog:** a migration `20261118100000_dados_empresa_foto.sql` (versão 2026-11-18 dos textos legais, `documentos.sem_recorte`, `fotos_profissionais()`) e o deploy da function `documentos` (ação `fotos` e o aviso de foto sem recorte). Testado só no Supabase local. Sem a migration, o front desta branch pede aceite da versão 2026-11-18 e o homolog recusa: aplicar antes de publicar a main. Depois de aplicar, quem já tem conta aceita os textos de novo no próximo acesso.
 - **Migration do WIP dos indicadores:** `20261111100000_inicio_indicadores.sql` (branch `wip/inicio-indicadores-20261118`) tem carimbo ANTERIOR ao desta; se a de 18/11 for aplicada primeiro, recarimbar a dos indicadores.
@@ -339,3 +346,10 @@ Base: spec-agendamento-v2.txt, autoagendamento-isa.txt (31 itens) e decisões da
 
 ## Acabamento (21/10/2026): precisa da Gabrielle
 - Desempenho do painel no celular: 84 a 88 na demonstração (meta 90). O gargalo é a cascata de módulos sem bundler (ver DECISOES, "Desempenho do painel"). Decidir se entra um bundler (esbuild) só no `monta-dist`.
+
+## Autoagendamento definitivo, fase A (28/11/2026)
+- Feito: textos 1, 2.1, 2.2, 3.1, 4.2, 4.3, 6.1 a 6.4, 7.1, 17.1, 18.1, 19.3, 20, 21; D1 (2 horas só em empresarial, condominial e passadoria); quadro único de recomendação (8.2 a 8.4) e ciência na revisão (8.5/18.4); mudança +0/+2/+4 com estimativa real (11); eventos no mesmo quadro (12); passadoria por categoria (13, resposta 1) com parâmetros editáveis em Gestão > Configurações; pacote com 50% + 50% ou 100% e validade de 30 dias (6.4); só Semanal e Datas avulsas (resposta 3); unidade obrigatória (4.1); eventual fora do pacote (5.2); mesmo dia (16.1); cupom de 1ª contratação numa diária (17.2); resumo financeiro com origem (19.1); limpeza geral (sem aviso de 120 m², sem "Precisa de uma limpeza mais detalhada?", sem aviso repetido de mais profissionais).
+- [ ] **Turnstile "Somente para teste" (2.3):** é a chave de teste no ambiente. Tarefa da Gabrielle (chave de produção), não mexido.
+- [ ] **"Orientação do WhatsApp com seta" (checklist 25):** a spec não descreve a seta além da imagem; o quadro "Confirme seu WhatsApp" ficou com o número em destaque e só o "Corrigir". Conferir com a cliente se falta alguma seta.
+- [ ] **Fases seguintes:** 2.4 (PF com imóvel empresarial), 9 e 10 (formulários empresarial e condominial com contador), 14, 15, 18.2 completo por diária com troca de imóvel, 23.3: fase B. 3.2 (código de autorização de CEP) e 22 (rascunho no servidor): fase C.
+

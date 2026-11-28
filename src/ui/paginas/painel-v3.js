@@ -232,6 +232,23 @@ export async function blocosConfigV3(admin, recarregar) {
         return api.salvarCupom({ codigo: cod.input.value, tipo: tp.input.value, valor: tp.input.value === 'valor' ? Math.round(v * 100) : Math.round(v), primeiraContratacao: pc.input.value === 'sim', validoAte: va.input.value || null, limiteDeUso: li.input.value || null });
       }, recarregar, 'btn-primario')]));
   }
+  // definitivo 13 (resposta 1 da Isa): tempos médios por categoria e margem da passadoria, editáveis sem programação.
+  // Vale pros pedidos novos; os já feitos guardam os valores com que foram calculados.
+  const PZ = CFG.PRECOS.v3.passadoria;
+  anexar(bloco, el('h3', { text: 'Passadoria' }), el('p', { class: 'mudo', text: 'Minutos por peça de cada categoria e margem operacional. A cliente vê só a duração recomendada; os pedidos já feitos não mudam.' }),
+    el('dl', { class: 'dados-travados', dataset: { config: 'passadoria' } }, [...PZ.categorias.flatMap((k) => [el('dt', { text: T3.categoriasPecas[k][0] }), el('dd', { text: `${PZ.minutosPorPeca[k]} min por peça` })]),
+      el('dt', { text: 'Margem operacional' }), el('dd', { text: `${PZ.margemPercentual}%` })]));
+  if (admin) {
+    const cm = Object.fromEntries(PZ.categorias.map((k) => [k, campo({ id: `passadoria-${k}`, rotulo: `${T3.categoriasPecas[k][0]} (min por peça)`, tipo: 'number', valor: PZ.minutosPorPeca[k], attrs: { min: 1, max: 120, step: 1 } })]));
+    const mg = campo({ id: 'passadoria-margem', rotulo: 'Margem operacional (%)', tipo: 'number', valor: PZ.margemPercentual, attrs: { min: 0, max: 100, step: 1 } });
+    anexar(bloco, el('details', {}, [el('summary', { text: 'Alterar parâmetros da passadoria', class: 'u-clicavel' }), ...Object.values(cm).map((c) => c.raiz), mg.raiz,
+      acao('Salvar parâmetros', async () => {
+        const minutosPorPeca = Object.fromEntries(Object.entries(cm).map(([k, c]) => [k, Number(c.input.value)]));
+        const res = await api.editarPassadoria({ minutosPorPeca, margemPercentual: Number(mg.input.value) });
+        if (res?.passadoria) Object.assign(CFG.PRECOS.v3.passadoria, res.passadoria);
+        return res;
+      }, recarregar, 'btn-primario')]));
+  }
   // conteúdo do agendamento
   const area = el('textarea', { id: 'conteudo-agendamento', rows: 14, class: 'texto-json', 'aria-label': 'Tipos de imóvel e "Ver mais" de cada serviço', readonly: !admin }, []);
   area.value = JSON.stringify(conteudo, null, 2);

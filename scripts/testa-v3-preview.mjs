@@ -146,9 +146,9 @@ t.teste('pacote semanal de 5 com desconto; trocar a frequência pede confirmaç�
   const p = await pagina(390);
   await inicio(p, BASE); await cadastro(p, await pessoa()); await p.waitForSelector('[data-passo=endereco]', { timeout: 30000 });
   await enderecoNovo(p); await local(p);
-  await marcar(p, 'modalidade', 'pacote'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
   const d1 = diaUtil(3);
-  await marcar(p, 'frequencia', 'quinzenal'); await escolherData(p, d1);
+  await marcar(p, 'frequencia', 'datas'); await escolherData(p, d1);
   await marcar(p, 'frequencia', 'semanal'); await p.waitForSelector('dialog.dialogo-confirmar');
   assert.match(await p.locator('dialog.dialogo-confirmar').innerText(), new RegExp(T3.alterarFrequenciaTexto.replace(/[.?]/g, '\\$&')));
   await p.getByRole('button', { name: 'Alterar', exact: true }).click();
@@ -160,8 +160,8 @@ t.teste('pacote semanal de 5 com desconto; trocar a frequência pede confirmaç�
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]'); await continuar(p);
   await p.waitForSelector('[data-valor=total]', { timeout: 30000 });
   const v = await valores(p);
-  assert.match(v, /5 diárias × R\$175,00[\s\S]*Desconto do pacote:/);
-  assert.ok(v.includes(T3.pagamentoPacote), 'texto de pagamento do pacote');
+  assert.match(v, /Valor dos serviços \(5 diárias\)[\s\S]*Desconto do pacote/);
+  assert.match(await p.locator('[data-bloco=pagamento]').innerText(), /Pagamento em duas etapas: 50% \+ 50%[\s\S]*A segunda parcela deverá ser paga antes da terceira diária/);
   const numero = await aceitarEEnviar(p);
   const ped = await pedidoDo(numero);
   const ats = await atendimentosDo(ped.id);
@@ -180,7 +180,7 @@ t.teste('pacote com endereço novo numa diária: aviso na configuração e flag 
   const p = await pagina(390);
   await inicio(p, BASE); await entrarNoFluxo(p, S.ana.email, S.ana.cpf.slice(0, 6));
   await continuar(p); await p.waitForSelector('[data-passo=local]'); await local(p);
-  await marcar(p, 'modalidade', 'pacote'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
   await marcar(p, 'frequencia', 'semanal'); await escolherData(p, diaUtil(8));
   await horario(p, 'horario', '10', '00'); await marcar(p, 'manterHorario', 'sim');
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]');
@@ -243,7 +243,7 @@ t.teste('desconto especial não cumulativo substitui o desconto do pacote (clien
   const p = await pagina(390);
   await inicio(p, BASE); await entrarNoFluxo(p, S.ana.email, S.ana.cpf.slice(0, 6));
   await continuar(p); await p.waitForSelector('[data-passo=local]'); await local(p);
-  await marcar(p, 'modalidade', 'pacote'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
   // série semanal sem feriado nem sábado (com feriado, a taxa entra no subtotal e o desconto deixa de ser R$70)
   await marcar(p, 'frequencia', 'semanal'); await escolherData(p, semanaLimpa(10));
   await horario(p, 'horario', '08', '00'); await marcar(p, 'manterHorario', 'sim');
@@ -292,7 +292,7 @@ t.teste('duração menor que a sugerida: alerta, justificativa gravada no atendi
   await marcar(p, 'duracaoHoras', '4');
   await p.locator('[data-alerta=duracao-menor]').waitFor();
   await p.fill('#justificativa', 'Só alguns cômodos (teste)');
-  await p.getByRole('button', { name: 'Estou ciente e quero continuar' }).click();
+  await p.locator('#ciente-duracao').check();
   await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
   await avulsa(p, diaUtil(6));
   const [a] = await atendimentosDo((await pedidoDo(await aceitarEEnviar(p))).id);

@@ -1,12 +1,14 @@
-// Etapa 6. "Revise sua solicitação" (itens 35, 36 e 47 a 55): três blocos numa tela só.
-// - Resumo do atendimento: só o necessário ("Residencial • 200 m² • 8 ambientes", local com a identificação, chips de datas,
-//   horário, duração, frequência).
-// - Valores e pagamento: cálculo transparente (N diárias × valor, taxas separadas, desconto pela regra do item 44), cupom
-//   com Aplicar e as mensagens literais, e o texto de pagamento da modalidade (ou o do faturamento autorizado).
-// - Finalização: "Como você conheceu a Prime?", o aviso do item 51, o aceite ÚNICO do item 52 (botão só depois de abrir os
-//   Termos e Condições e marcar) e ENVIAR SOLICITAÇÃO, desabilitado no clique (sem envio duplicado).
+// Etapa 6. "Revise sua solicitação" (definitivo 17 a 21, 24/11/2026; base nos itens 35, 36 e 47 a 55 do v3).
+// - 18.2: blocos compactos com lápis nos editáveis: Serviço e modalidade (com a quantidade de diárias ou profissionais),
+//   Endereços e atendimentos (18.3: endereço, serviço, duração, data e horário de CADA diária; nunca um endereço único pra
+//   pacote com imóveis diferentes), Resumo financeiro (19.1: origem de cada adicional e desconto, total estimado),
+//   Condição de pagamento (19.2 e o texto do 19.3) e Termos de Contratação (20).
+// - 17.1: "+ Adicionar cupom" expande o campo e o Aplicar na própria página.
+// - 18.4 / 8.5: se a configuração final continua abaixo da estimativa, a ciência é pedida aqui, antes do envio.
+// - 20: "Ler Termos de Contratação" abre o documento na própria página; o checkbox só habilita depois.
 // O valor vem do servidor (cotação) e é conferido de novo no envio. Nada é cobrado no envio (item 37).
-import { el, trocar, cardsEscolha, abrirPainel, mostrarErro, anexar } from './ui.js';
+import { el, trocar, cardsEscolha, mostrarErro, anexar, svg } from './ui.js';
+import { iconeHTML } from '../../ds/icones.js';
 import { campo } from '../../form.js';
 import { api, novaChave } from '../../../services/api.js';
 import { mensagemErro } from '../../acoes.js';
@@ -18,19 +20,20 @@ import { formatarBRL } from '../../../domain/dinheiro.js';
 import { totalAmbientes } from '../../../domain/agendamento-v3.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { estado, salvar, logada, apagarRascunho, novoRascunho, trocarRascunho } from './estado.js';
-import { montarPedido, linhas, resolverEndereco } from './pedido.js';
+import { montarPedido, linhas, resolverEndereco, cienteDuracao } from './pedido.js';
 import { enderecoEmLinha } from './passo-endereco.js';
 import { rotuloData } from './passo-datas.js';
+import { totalPecas } from './passo-local.js';
 import { linhasDeValor } from './valores.js';
 
 const brl = (c) => formatarBRL(c).replace('R$ ', 'R$');
+const ORDINAIS = ['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta', 'sétima', 'oitava', 'nona', 'décima'];
 export { linhasDeValor };
 
 function resumoMedida(r) {
   const c = r.caracteristicas || {};
   const partes = [ONDE[r.segmento === 'empresa' ? 'empresa' : 'residencial'].titulo];
-  if (r.servico === 'passadoria') partes.push(`cerca de ${c.pecas} peças`);
-  else {
+  if (r.servico === 'passadoria') { const n = totalPecas(c); partes.push(`${n} ${n === 1 ? 'peça' : 'peças'}`); } else {
     if (c.metragem) partes.push(`${c.metragem} m²`);
     const n = r.servico === 'pre_pos_evento' ? c.ambientesTotal : totalAmbientes(c.ambientes, CFG);
     if (n) partes.push(`${n} ${n === 1 ? 'ambiente' : 'ambientes'}`);
@@ -38,50 +41,81 @@ function resumoMedida(r) {
   return partes.join(' • ');
 }
 
+/** "Pacote de 3 diárias", "3 profissionais no mesmo dia" ou "Diária avulsa". */
+function modalidadeEmLinha(r, n) {
+  if (r.modalidade === 'pacote') return `Pacote de ${n} diárias`;
+  if (r.modalidade === 'multi_profissional') return `${n} profissionais no mesmo dia`;
+  return T3.modalidades.avulsa.titulo;
+}
+
 export function passoRevisao(ctx) {
   const r = estado();
   const ls = linhas();
   const datas = [...new Set(ls.map((l) => l.data))].sort();
   const sec = el('section', { class: 'passo-fluxo revisao-v3', 'aria-labelledby': 'titulo-passo', dataset: { passo: 'revisao' } });
-  const alterar = (rot, passo) => el('button', { type: 'button', class: 'btn-terciario', 'aria-label': `Alterar ${rot.toLowerCase()}`, text: 'Alterar', on: { click: () => { r.retornarRevisao = true; salvar(); ctx.irPara(passo); } } });
-  const item = (rot, conteudo, passo) => el('div', { class: 'revisao-item', dataset: { item: rot.toLowerCase() } }, [
-    el('div', { class: 'revisao-topo' }, [el('h4', { text: rot }), passo ? alterar(rot, passo) : null]), ...[].concat(conteudo).map((x) => (typeof x === 'string' ? el('p', { text: x }) : x)),
+  const lapis = (rot, passo) => el('button', { type: 'button', class: 'btn-terciario btn-icone btn-lapis', 'aria-label': `Alterar ${rot.toLowerCase()}`, title: `Alterar ${rot.toLowerCase()}`,
+    on: { click: () => { r.retornarRevisao = true; salvar(); ctx.irPara(passo); } } }, [svg(iconeHTML('editar'))]);
+  const bloco = (rot, conteudo, passo, chave) => el('div', { class: 'revisao-bloco revisao-cartao', dataset: { bloco: chave } }, [
+    el('div', { class: 'revisao-topo' }, [el('h3', { text: rot }), passo ? lapis(rot, passo) : null]),
+    ...[].concat(conteudo).filter(Boolean).map((x) => (typeof x === 'string' ? el('p', { text: x }) : x)),
   ]);
 
-  // ---------- 1. Resumo do atendimento (item 48) ----------
+  // ---------- Serviço e modalidade ----------
   const servicos = [...new Set(ls.map((l) => l.servico))];
-  const enderecos = [...new Map(ls.map((l) => { const e = resolverEndereco(l.endereco, ctx); return [l.endereco, e]; })).values()].filter(Boolean);
-  const local = enderecos.map((e) => {
-    const apelido = e.endereco.apelido || (e.novo?.uso === 'salvar' && e.novo.apelido) || '';
-    return el('p', { class: 'local' }, apelido ? [el('strong', { text: apelido }), el('br'), enderecoEmLinha(e.endereco)] : [enderecoEmLinha(e.endereco)]);
-  });
-  const horas = [...new Set(ls.map((l) => l.horaInicio))];
-  const durs = [...new Set(ls.map((l) => l.duracaoHoras))];
-  const blocoResumo = el('div', { class: 'revisao-bloco', dataset: { bloco: 'resumo' } }, [
-    el('h3', { text: T3.blocoResumo }),
-    item('Serviço', [servicos.map((k) => SERVICOS[k].nome).join(' e '), resumoMedida(r)], 'servico'),
-    item('Local', local, 'endereco'),
-    item('Datas', [el('ul', { class: 'lista-datas chips-resumo' }, datas.map((d) => el('li', { text: rotuloData(d, datas) })))], 'datas'),
-    item('Horário', horas.length === 1 ? [`${horas[0]}${datas.length > 1 ? ' em todas as datas' : ''}`] : [ls.map((l) => `${r.modalidade === 'multi_profissional' ? l.rotulo : rotuloData(l.data, datas)} ${l.horaInicio}`).join(' · ')], 'datas'),
-    item('Duração', durs.length === 1 ? [`${durs[0]} horas por ${r.modalidade === 'multi_profissional' ? 'profissional' : 'diária'}`] : [ls.map((l) => `${l.rotulo}: ${l.duracaoHoras}h`).join(' · ')], 'local'),
-    r.modalidade === 'pacote' ? item('Frequência', [`${T3.frequencias[r.frequencia] || 'Datas avulsas'}, ${ls.length} diárias`], 'datas') : null,
-    r.modalidade === 'multi_profissional' ? item('Profissionais', [`${ls.length} profissionais no mesmo dia`], 'configuracao') : null,
-  ]);
+  const blocoServico = bloco('Serviço e modalidade', [
+    `${servicos.map((k) => SERVICOS[k].nome).join(' e ')} · ${modalidadeEmLinha(r, ls.length)}`, el('p', { class: 'mudo', text: resumoMedida(r) }),
+  ], 'servico', 'servico');
 
-  // ---------- 2. Valores e pagamento (itens 35, 38, 40, 49, 50) ----------
+  // ---------- Endereços e atendimentos (18.2 e 18.3): cada diária com o próprio endereço, serviço, duração, data e horário ----------
+  const passoLinha = r.modalidade === 'avulsa' ? 'datas' : 'configuracao';
+  const nomeEndereco = (ref) => {
+    const e = resolverEndereco(ref, ctx);
+    if (!e) return '';
+    const apelido = e.endereco.apelido || (e.novo?.uso === 'salvar' && e.novo.apelido) || '';
+    return apelido ? `${apelido}: ${enderecoEmLinha(e.endereco)}` : enderecoEmLinha(e.endereco);
+  };
+  const atendimentos = el('ul', { class: 'lista-atendimentos' }, ls.map((l) => el('li', { class: 'atendimento-revisao', dataset: { linha: l.chave } }, [
+    el('div', { class: 'revisao-topo' }, [el('h4', { text: l.rotulo }), ls.length > 1 ? lapis(l.rotulo, passoLinha) : null]),
+    el('p', { class: 'local' }, [svg(iconeHTML('local')), ` ${nomeEndereco(l.endereco)}`]),
+    el('p', { text: `${SERVICOS[l.servico].nome} · ${l.duracaoHoras} horas` }),
+    el('p', { class: 'mudo', text: `${rotuloData(l.data, datas)}${l.horaInicio ? ` às ${l.horaInicio}` : ''}` }),
+  ])));
+  const blocoAtendimentos = bloco(ls.length > 1 ? 'Endereços e atendimentos' : 'Endereço e atendimento', [atendimentos], ls.length > 1 ? null : passoLinha, 'atendimentos');
+  if (ls.length === 1) blocoAtendimentos.querySelector('.atendimento-revisao .revisao-topo')?.remove();
+
+  // ---------- 8.5 / 18.4: ciência quando a configuração final continua abaixo da estimativa ----------
+  const ciencia = el('div', { class: 'ciencia-final', 'aria-live': 'polite' });
+  const erroCiencia = el('p', { class: 'erro-campo', id: 'ciente-final-erro', 'aria-live': 'polite' });
+  let precisaCiencia = false;
+  function desenharCiencia(c) {
+    precisaCiencia = !!(c?.duracao?.insuficiente && !(r.modalidade === 'avulsa' && r.cienteMenor));
+    if (!precisaCiencia) { trocar(ciencia); return; }
+    const chk = el('input', { type: 'checkbox', id: 'ciente-final', checked: !!r.cienteFinal, 'aria-describedby': 'ciente-final-erro' });
+    chk.addEventListener('change', () => { r.cienteFinal = chk.checked; salvar(); erroCiencia.textContent = ''; atualizarBotao(); });
+    trocar(ciencia, el('div', { class: 'quadro-recomendacao', dataset: { alerta: 'duracao-final' } }, [
+      el('div', { class: 'alerta-inferior' }, [
+        el('p', { class: 'alerta-titulo' }, [svg(iconeHTML('alerta')), ` ${T3.alertaMenor}`]),
+        el('label', { class: 'check-ciente', for: 'ciente-final' }, [chk, el('span', { text: T3.ciente })]), erroCiencia,
+      ]),
+    ]));
+  }
+
+  // ---------- Resumo financeiro (19.1) e cupom (17) ----------
   const valores = el('div', { class: 'bloco-valor', 'aria-live': 'polite' }, [el('p', { class: 'mudo', text: 'Calculando o valor…' })]);
-  const pagamento = el('div', { class: 'revisao-pagamento' });
   const avisoNovo = el('div', { class: 'aviso-novo-endereco' });
   const cupomCampo = campo({ id: 'cupom', rotulo: T3.cupomCampo, valor: r.cupomAplicado || r.cupom, attrs: { maxlength: 30, autocomplete: 'off', autocapitalize: 'characters' } });
   const cupomMsg = el('p', { class: 'cupom-msg', id: 'cupom-msg', 'aria-live': 'polite' });
   const cupomBtn = el('button', { type: 'button', class: 'btn btn-secundario btn-p', dataset: { acao: 'aplicar-cupom' }, text: T3.cupomAplicar });
-  const blocoValores = el('div', { class: 'revisao-bloco', dataset: { bloco: 'valores' } }, [
-    el('h3', { text: T3.blocoValores }), valores,
-    el('div', { class: 'cupom', role: 'group', 'aria-labelledby': 'cupom-pergunta' }, [el('p', { class: 'pergunta', id: 'cupom-pergunta', text: T3.cupomPergunta }), el('div', { class: 'cupom-linha' }, [cupomCampo.raiz, cupomBtn]), cupomMsg]),
-    pagamento, avisoNovo,
-  ]);
+  const cupomCorpo = el('div', { class: 'cupom-linha', id: 'cupom-corpo', hidden: !(r.cupomAplicado || r.cupom) }, [cupomCampo.raiz, cupomBtn]);
+  const cupomAbrir = el('button', { type: 'button', class: 'btn-terciario', dataset: { acao: 'adicionar-cupom' }, 'aria-expanded': String(!cupomCorpo.hidden), 'aria-controls': 'cupom-corpo', text: T3.cupomAdicionar });
+  cupomAbrir.addEventListener('click', () => { cupomCorpo.hidden = !cupomCorpo.hidden; cupomAbrir.setAttribute('aria-expanded', String(!cupomCorpo.hidden)); if (!cupomCorpo.hidden) cupomCampo.input.focus(); });
+  const blocoValores = bloco(T3.blocoValores, [valores, el('div', { class: 'cupom' }, [cupomAbrir, cupomCorpo, cupomMsg]), avisoNovo], null, 'valores');
 
-  // ---------- 3. Finalização (itens 36, 51 a 55) ----------
+  // ---------- Condição de pagamento (19.2 e 19.3) ----------
+  const pagamento = el('div', { class: 'revisao-pagamento' });
+  const blocoPagamento = bloco(T3.condicaoPagamento, [pagamento], r.modalidade === 'pacote' ? 'modalidade' : null, 'pagamento');
+
+  // ---------- origem e Termos de Contratação (20) ----------
   const origemExtra = el('div', { class: 'origem-extra' });
   const desenharOrigemExtra = () => {
     const o = r.origem.origem;
@@ -98,40 +132,40 @@ export function passoRevisao(ctx) {
   });
   desenharOrigemExtra();
   let leuTermos = false;
-  const aceite = el('input', { type: 'checkbox', id: 'aceite-termos-v3', name: 'aceite' });
-  const abrirTermos = el('button', { type: 'button', class: 'btn btn-secundario', dataset: { acao: 'ler-termos' }, text: T3.lerTermos, on: { click: () => abrirCondicoes() } });
-  const linkTermos = el('button', { type: 'button', class: 'btn-terciario link-texto', dataset: { acao: 'termos-condicoes' }, text: 'Termos e Condições do atendimento', on: { click: (ev) => { ev.preventDefault(); abrirCondicoes(); } } });
-  const declaracao = el('label', { class: 'aceite-unico', for: 'aceite-termos-v3' }, [aceite, el('span', {}, [
-    'Declaro que li e concordo com os ', linkTermos, ' e estou ciente dos ',
+  const aceite = el('input', { type: 'checkbox', id: 'aceite-termos-v3', name: 'aceite', disabled: true, 'aria-describedby': 'aceite-erro' });
+  const documento = el('div', { class: 'termos-inline', id: 'termos-inline', hidden: true, tabindex: -1 });
+  const abrirTermos = el('button', { type: 'button', class: 'btn btn-secundario btn-bloco', dataset: { acao: 'ler-termos' }, 'aria-expanded': 'false', 'aria-controls': 'termos-inline', text: T3.lerTermos, on: { click: () => abrirCondicoes() } });
+  const declaracao = el('label', { class: 'aceite-unico', for: 'aceite-termos-v3' }, [aceite, el('span', { text: T3.aceiteCheck })]);
+  const ciente = el('p', { class: 'nota-discreta' }, ['Ao enviar, você declara estar ciente dos ',
     el('a', { href: url('termos/'), target: '_blank', rel: 'noopener', text: 'Termos de Uso' }), ' e da ',
-    el('a', { href: url('privacidade/'), target: '_blank', rel: 'noopener', text: 'Política de Privacidade' }), '.',
-  ])]);
+    el('a', { href: url('privacidade/'), target: '_blank', rel: 'noopener', text: 'Política de Privacidade' }), '.']);
   const erroAceite = el('p', { class: 'erro-campo', id: 'aceite-erro', 'aria-live': 'polite' });
   const enviar = el('button', { type: 'button', class: 'btn btn-primario btn-enviar', text: T3.botaoFinal, disabled: true });
   const erroGeral = el('p', { class: 'alerta alerta-erro', role: 'alert', hidden: true, tabindex: -1 });
   let cot = null;
-  const atualizarBotao = () => { enviar.disabled = !cot || !leuTermos || !aceite.checked; };
+  const atualizarBotao = () => { enviar.disabled = !cot || !leuTermos || !aceite.checked || (precisaCiencia && !r.cienteFinal); };
   aceite.addEventListener('change', () => { erroAceite.textContent = ''; atualizarBotao(); });
-  const blocoFinal = el('div', { class: 'revisao-bloco', dataset: { bloco: 'finalizacao' } }, [
-    el('h3', { text: T3.blocoFinalizacao }), origem.raiz, origemExtra,
-    el('p', { class: 'alerta alerta-info aviso-final', id: 'aviso-disponibilidade', text: T3.avisoFinal }),
-    el('div', { class: 'aceite-bloco', dataset: { aceite: 'unico' } }, [
-      el('h4', { text: T3.aceiteTitulo }), el('p', { text: T3.aceiteTexto }), abrirTermos, declaracao, erroAceite,
-    ]),
+  const blocoTermos = el('div', { class: 'revisao-bloco aceite-bloco', dataset: { aceite: 'unico', bloco: 'termos' } }, [
+    el('h3', { class: 'recomendacao-titulo' }, [svg(iconeHTML('documento')), ` ${T3.aceiteTitulo}`]), el('p', { text: T3.aceiteTexto }),
+    abrirTermos, documento, declaracao, erroAceite, ciente,
   ]);
+  const blocoOrigem = el('div', { class: 'revisao-bloco', dataset: { bloco: 'origem' } }, [origem.raiz, origemExtra]);
 
   async function abrirCondicoes() {
+    if (!documento.hidden) { documento.hidden = true; abrirTermos.setAttribute('aria-expanded', 'false'); return; }
+    documento.hidden = false; abrirTermos.setAttribute('aria-expanded', 'true');
+    leuTermos = true; aceite.disabled = false; atualizarBotao();
+    if (documento.dataset.carregado) return;
     const corpo = el('div', { class: 'texto-legal texto-modal' }, [el('p', { class: 'mudo', text: 'Carregando…' })]);
-    abrirPainel('Termos e Condições do atendimento', [corpo, el('p', {}, [el('a', { href: url('condicoes/'), target: '_blank', rel: 'noopener', text: 'Abrir em outra aba' })])]);
-    leuTermos = true; atualizarBotao();
+    trocar(documento, el('h4', { text: T3.nomeTermos }), corpo);
     try {
       const html = await (await fetch(url('condicoes/'))).text();
       const art = new DOMParser().parseFromString(html, 'text/html').getElementById('texto-legal');
       art?.querySelector('h1')?.remove();
       art?.querySelector('#escopo-servicos')?.remove();
-      if (art) trocar(corpo, ...[...art.childNodes].map((n) => document.importNode(n, true)));
+      if (art) { trocar(corpo, ...[...art.childNodes].map((n) => document.importNode(n, true))); documento.dataset.carregado = '1'; }
     } catch {
-      trocar(corpo, el('p', {}, ['Não conseguimos carregar agora. ', el('a', { href: url('condicoes/'), target: '_blank', rel: 'noopener', text: 'Abra os Termos e Condições em outra aba' }), '.']));
+      trocar(corpo, el('p', {}, ['Não conseguimos carregar agora. ', el('a', { href: url('condicoes/'), target: '_blank', rel: 'noopener', text: `Abra os ${T3.nomeTermos} em outra aba` }), '.']));
     }
   }
 
@@ -139,13 +173,21 @@ export function passoRevisao(ctx) {
   function mostrarCotacao(c) {
     const ls2 = linhasDeValor(c);
     trocar(valores, el('dl', { class: 'linhas-valor' }, ls2.flatMap(([a, b, cod]) => [el('dt', { dataset: { valor: cod }, text: a }), el('dd', { dataset: { valor: cod }, text: b })])),
-      el('p', { class: 'valor-total' }, [el('span', { text: 'Total: ' }), el('strong', { dataset: { valor: 'total' }, text: brl(c.totalCentavos) })]));
+      el('p', { class: 'valor-total' }, [el('span', { text: T3.totalEstimado }), el('strong', { dataset: { valor: 'total' }, text: brl(c.totalCentavos) })]));
     const p = [];
     if (c.faturamento) p.push(T3.pagamentoFaturamento);
-    else if (c.modalidade === 'pacote') p.push(T3.pagamentoPacote, T3.pagamentoPacote2);
-    else p.push(T3.pagamentoTexto);
-    trocar(pagamento, el('h4', { text: T3.pagamento }), ...p.map((x) => el('p', { text: x })));
+    else if (c.modalidade === 'pacote') {
+      const forma = r.pagamentoPacote === 'integral' ? 'integral' : 'duas_etapas';
+      p.push(el('p', { class: 'forte', dataset: { condicao: forma }, text: T3.formasPagamentoPacote[forma] }));
+      const m2 = (c.parcelas || []).find((x) => x.parcela === 'metade_2');
+      const ds = c.atendimentos.map((x) => x.data).sort();
+      const i = m2?.marcoData ? ds.indexOf(m2.marcoData) : -1;
+      if (forma === 'duas_etapas' && i > 0) p.push(el('p', { dataset: { segundaParcela: m2.marcoData }, text: T3.segundaParcela(ORDINAIS[i] || `${i + 1}ª`, rotuloData(m2.marcoData, ds)) }));
+      p.push(T3.pagamentoTexto);
+    } else p.push(el('p', { class: 'forte', dataset: { condicao: 'integral' }, text: T3.modalidades[c.modalidade]?.pagamento || T3.modalidades.avulsa.pagamento }), T3.pagamentoTexto);
+    trocar(pagamento, ...p.map((x) => (typeof x === 'string' ? el('p', { text: x }) : x)));
     trocar(avisoNovo, c.pacoteEnderecoNovo ? el('div', { class: 'alerta alerta-info', dataset: { aviso: 'pacote-endereco-novo' } }, [el('p', { class: 'forte', text: T3.novoEnderecoPacote }), el('p', { text: T3.novoEnderecoPacoteTexto })]) : null);
+    desenharCiencia(c);
   }
   async function cotar(cupom) {
     const d = dadosBase();
@@ -168,7 +210,8 @@ export function passoRevisao(ctx) {
 
   enviar.addEventListener('click', async () => {
     if (enviar.getAttribute('aria-busy') === 'true') return;
-    if (!leuTermos) { erroAceite.textContent = 'Abra os Termos e Condições do atendimento antes de aceitar.'; abrirTermos.focus(); return; }
+    if (precisaCiencia && !r.cienteFinal) { erroCiencia.textContent = 'Confirme que está ciente da duração escolhida'; document.getElementById('ciente-final')?.focus(); return; }
+    if (!leuTermos) { erroAceite.textContent = `Abra os ${T3.nomeTermos} antes de aceitar.`; abrirTermos.focus(); return; }
     if (!aceite.checked) { erroAceite.textContent = 'Marque a declaração para enviar.'; aceite.focus(); return; }
     // desabilita na hora (item 55): duplo clique não envia duas vezes; a chave repete o mesmo envio se a resposta se perder
     enviar.disabled = true; enviar.setAttribute('aria-busy', 'true'); erroGeral.hidden = true;
@@ -188,7 +231,8 @@ export function passoRevisao(ctx) {
   });
 
   const voltarBtn = el('button', { class: 'btn btn-secundario', type: 'button', text: 'Voltar', on: { click: ctx.voltar } });
-  anexar(sec, el('h2', { id: 'titulo-passo', class: 'titulo-passo', text: T3.tituloRevisao, tabindex: -1 }), blocoResumo, blocoValores, blocoFinal, erroGeral,
+  anexar(sec, el('h2', { id: 'titulo-passo', class: 'titulo-passo', text: T3.tituloRevisao, tabindex: -1 }), el('p', { class: 'sub-passo', text: T3.revisaoSub }),
+    blocoServico, blocoAtendimentos, ciencia, blocoValores, blocoPagamento, blocoOrigem, blocoTermos, erroGeral,
     el('div', { class: 'barra-acoes' }, [voltarBtn, el('span', { class: 'espaco' }), enviar]));
 
   (async () => {
@@ -199,15 +243,18 @@ export function passoRevisao(ctx) {
   return sec;
 }
 
-/** Item 55: "Solicitação recebida!" com o número (6 dígitos) e o próximo passo. */
+/** Definitivo 21: "Solicitação recebida!", a situação, a mensagem e o aviso (com o número da solicitação, item 55). */
 export function telaFinal(ctx, res) {
   const raiz = document.querySelector('.fluxo-agendamento');
   const numero = res?.pedido?.numero;
   const acompanhar = logada() && res?.pedido?.id ? url('acompanhamento/', { pedido: res.pedido.id }) : url('entrar/');
   trocar(raiz, el('section', { class: 'passo-fluxo enviado', 'aria-labelledby': 'titulo-passo', dataset: { passo: 'enviado' } }, [
+    el('p', { class: 'icone-enviado', 'aria-hidden': 'true' }, [svg(iconeHTML('ok'))]),
     el('h2', { id: 'titulo-passo', class: 'titulo-passo', text: T3.recebida, tabindex: -1 }),
+    el('p', {}, [el('span', { class: 'selo-sugerida selo-situacao', dataset: { situacao: 'aguardando' }, text: T3.recebidaStatus })]),
     numero ? el('p', { class: 'numero-solicitacao', dataset: { numero: String(numero) }, text: T3.numero(numero) }) : null,
     el('p', { text: T3.recebidaTexto }),
+    el('p', { class: 'nota-discreta aviso-recebida', text: T3.recebidaAviso }),
     el('div', { class: 'acoes' }, [el('a', { class: 'btn btn-primario', href: acompanhar, text: logada() ? 'Acompanhar a solicitação' : 'Entrar na minha conta' })]),
   ]));
   apagarRascunho(); trocarRascunho(novoRascunho()); apagarRascunho();

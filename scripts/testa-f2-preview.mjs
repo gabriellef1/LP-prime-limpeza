@@ -94,7 +94,7 @@ async function fluxoSite(p, { segmento = 'residencial', servico = 'residencial',
   await V3.enderecoNovo(p, { tipo: segmento === 'empresa' ? 'Escritório' : 'Apartamento' });
   await V3.local(p, servico, { refeicao, extra: metragem !== '45' ? () => p.fill('#metragem', metragem) : undefined });
   if (!frequencia) return V3.avulsa(p, data, horario);
-  await V3.marcar(p, 'modalidade', 'pacote'); await V3.continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await V3.marcar(p, 'modalidade', 'pacote'); await V3.marcar(p, 'pagamentoPacote', 'duas_etapas'); await V3.continuar(p); await p.waitForSelector('[data-passo=datas]');
   await V3.marcar(p, 'frequencia', frequencia); await V3.escolherData(p, data);
   for (let n = await p.locator('.chips-datas li').count(); n > quantidade; n--) await p.getByRole('button', { name: 'Diminuir quantidade de diárias' }).click();
   await V3.horario(p, 'horario', ...horario); await V3.marcar(p, 'manterHorario', 'sim');

@@ -59,7 +59,7 @@ for (const [nome, url, sessao] of alvos) {
   await p.waitForSelector('[data-passo=endereco] [data-acao=substituir]'); await V3.continuar(p); await p.waitForSelector('[data-passo=local]');
   await p.fill('#metragem', '45'); await p.getByRole('button', { name: 'Aumentar quartos' }).click();
   await V3.marcar(p, 'animais', 'nao'); await V3.marcar(p, 'localRefeicao', 'sim'); await V3.continuar(p); await p.waitForSelector('[data-passo=modalidade]');
-  await V3.marcar(p, 'modalidade', 'pacote'); await V3.continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await V3.marcar(p, 'modalidade', 'pacote'); await V3.marcar(p, 'pagamentoPacote', 'duas_etapas'); await V3.continuar(p); await p.waitForSelector('[data-passo=datas]');
   await V3.marcar(p, 'frequencia', 'semanal'); await V3.escolherData(p, V3.diaUtil(3));
   await V3.horario(p, 'horario', '08', '00'); await V3.marcar(p, 'manterHorario', 'sim');
   await V3.continuar(p); await p.waitForSelector('[data-passo=configuracao]'); await V3.continuar(p); await p.waitForSelector('[data-valor=total]');
