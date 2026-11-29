@@ -99,7 +99,7 @@ t.teste('endereços: a cliente lista os ativos e substitui (o anterior fica inat
     values ($1, '30130010', 'Rua Fictícia', '10', 'Centro', 'Belo Horizonte', 'MG', 'Casa', true, true) returning id`, [S.c.id]);
   let { data, error } = await eu.rpc('meus_enderecos');
   assert.ifError(error); assert.deepEqual(data.map((x) => x.id), [e1.id]);
-  const novo = { cep: '32010000', logradouro: 'Avenida Exemplo', numero: '500', bairro: 'Centro', cidade: 'Contagem', uf: 'MG', tipoImovel: 'Apartamento', pontoReferencia: 'Perto da praça' };
+  const novo = { cep: '32010000', logradouro: 'Avenida Exemplo', numero: '500', bairro: 'Centro', cidade: 'Contagem', uf: 'MG', tipoImovel: 'Apartamento', complemento: 'Apto 12', pontoReferencia: 'Perto da praça' };
   ({ data, error } = await eu.rpc('substituir_endereco', { p_id: e1.id, p_dados: { endereco: novo, apelido: 'Minha casa' }, p_chave: `sub-${randomUUID()}` }));
   assert.ifError(error); assert.equal(data.apelido, 'Minha casa'); assert.equal(data.principal, true);
   const [ant] = await sql('select ativo, principal, substituido_por, inativado_motivo from public.enderecos where id = $1', [e1.id]);
@@ -126,7 +126,7 @@ const { CONFIG_PRECOS } = await import('../src/config/precos.js');
 const { dataNoFuso, somarDias } = await import('../src/domain/calendario.js');
 const HOJE = dataNoFuso(new Date().toISOString());
 const D1 = proximaDataSemTaxa(HOJE, 5, CONFIG_PRECOS);
-const ENDN = { cep: '30130010', logradouro: 'Rua Fictícia', numero: '10', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', tipoImovel: 'Apartamento' };
+const ENDN = { cep: '30130010', logradouro: 'Rua Fictícia', numero: '10', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', tipoImovel: 'Apartamento', complemento: 'Apto 101' };
 const CAR = { metragem: 45, ambientes: { quartos: 1 }, animais: { tem: false } };
 const PED = (extra = {}, at = {}) => ({ segmento: 'residencial', modalidade: 'avulsa',
   atendimentos: [{ servico: 'residencial', caracteristicas: CAR, duracaoHoras: 4, data: D1, horaInicio: '08:30', endereco: { ref: 'novo:0' }, localRefeicao: true, ...at }], ...extra });
@@ -139,9 +139,12 @@ t.teste('V5 cotação pelo ticket: valor, parcelas e "Novo endereço no pacote";
   S.ticketNovo = ticket;
   const c = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: PED(), enderecosNovos: { 'novo:0': { ...ENDN, uso: 'salvar', apelido: 'Casa' } } } });
   assert.ok(c.ok, JSON.stringify(c)); assert.equal(c.ok.totalCentavos, 17500); assert.equal(c.ok.parcelas[0].parcela, 'integral'); assert.equal(c.ok.pacoteEnderecoNovo, false);
-  const p2 = PED({ modalidade: 'pacote', frequencia: 'semanal' });
+  const p2 = PED({ modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'duas_etapas' });
   p2.atendimentos.push({ ...p2.atendimentos[0], data: somarDias(D1, 7), endereco: { ref: 'novo:1' } });
-  const c2 = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: p2, enderecosNovos: { 'novo:0': { ...ENDN, uso: 'salvar' }, 'novo:1': { ...ENDN, numero: '20', uso: 'unico' } } } });
+  // definitivo 5.2: endereço eventual ("Usar somente nesta contratação") não entra em pacote
+  const eventual = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: p2, enderecosNovos: { 'novo:0': { ...ENDN, uso: 'salvar' }, 'novo:1': { ...ENDN, numero: '20', uso: 'unico' } } } });
+  assert.equal(eventual.erro, 'CONDICAO_NAO_ATENDIDA'); assert.match(eventual.detalhes, /Este endereço será utilizado somente nesta contratação\. Para incluí-lo em um pacote/);
+  const c2 = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: p2, enderecosNovos: { 'novo:0': { ...ENDN, uso: 'salvar' }, 'novo:1': { ...ENDN, numero: '20', uso: 'salvar' } } } });
   assert.ok(c2.ok, JSON.stringify(c2)); assert.equal(c2.ok.pacoteEnderecoNovo, true); assert.deepEqual(c2.ok.parcelas.map((x) => x.parcela), ['metade_1', 'metade_2']);
   const salvo = await rpcAnon('cotar_v3', { p_dados: { pedido: PED({}, { endereco: { ref: `salvo:${S.c.id}` } }) } });
   assert.equal(salvo.erro, 'DADOS_INVALIDOS');
@@ -168,7 +171,7 @@ t.teste('V5 envio pelo ticket (CPF novo): pedido com número, endereço salvo co
 
 t.teste('V5 envio pelo ticket de CPF já cadastrado: vinculado sem mexer na conta; endereço "salvo" vira uso único; flag de pacote', async () => {
   const { ticket } = await cadastroComTicket({ cpf: S.cli.cpf, nome: 'Outro Digitado' });
-  const p2 = PED({ modalidade: 'pacote', frequencia: 'semanal' });
+  const p2 = PED({ modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'duas_etapas' });
   p2.atendimentos.push({ ...p2.atendimentos[0], data: somarDias(D1, 7) });
   const cot = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: p2, enderecosNovos: { 'novo:0': { ...ENDN, numero: '33', uso: 'salvar', apelido: 'X' } } } });
   const r = await rpcAnon('solicitar_v3', { p_dados: { ticket, pedido: p2, enderecosNovos: { 'novo:0': { ...ENDN, numero: '33', uso: 'salvar', apelido: 'X' } }, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `env-${randomUUID()}` });
@@ -251,7 +254,7 @@ t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o númer
 
 t.teste('V6 pacote: só a 1ª metade na confirmação; a rotina gera a 2ª na data de envio (idempotente) com a C17; remarcação recalcula o marco', async () => {
   const datas = datasPacote(4);
-  const ped = PED({ modalidade: 'pacote', frequencia: 'semanal' }); ped.atendimentos = datas.map((d) => ({ ...ped.atendimentos[0], data: d }));
+  const ped = PED({ modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'duas_etapas' }); ped.atendimentos = datas.map((d) => ({ ...ped.atendimentos[0], data: d }));
   const r = await enviarPeloTicket(ped);
   await rpcP(PRIME_ATD, 'confirmar_disponibilidade', { p_id: r.pedidoId, p_dados: {}, p_chave: `cd-${randomUUID()}` });
   let g = await pgs(r.pedidoId);
@@ -284,7 +287,7 @@ t.teste('V6 pacote: só a 1ª metade na confirmação; a rotina gera a 2ª na da
 
 t.teste('V7 revisão: cancelar depois da 1ª metade paga não gera 2ª negativa; pacote reduzido a uma data vira cobrança única e cobre a diária; cancelar o pedido não quebra', async () => {
   const datas = datasPacote(4);
-  const ped = PED({ modalidade: 'pacote', frequencia: 'semanal' }); ped.atendimentos = datas.map((d) => ({ ...ped.atendimentos[0], data: d }));
+  const ped = PED({ modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'duas_etapas' }); ped.atendimentos = datas.map((d) => ({ ...ped.atendimentos[0], data: d }));
   const cancelar = (id) => rpcP(PRIME_ATD, 'transicionar_atendimento', { p_id: id, p_dados: { evento: 'cancelar' }, p_chave: `can-${randomUUID()}` });
   const ats = (id) => sql('select id, status from public.atendimentos where pedido_id = $1 order by sequencia', [id]);
   // 1) 1ª metade paga e as duas últimas canceladas: a 2ª seria negativa -> a rotina não gera

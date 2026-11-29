@@ -4,7 +4,10 @@
 import { anexar, el, svg, trocar } from '../../dom.js';
 import { ICONE_CHECK, ICONE_MENOS, ICONE_MAIS, ICONE_FECHAR } from '../../icones.js';
 
-/** Cards de escolha (radio). opcoes: [{valor, titulo, sub, icone, selo, desabilitado, extra}] (extra fica fora do label). */
+/**
+ * Cards de escolha (radio). opcoes: [{valor, titulo, sub, linhas, rodape, icone, selo, desabilitado, extra}] (extra fica fora
+ * do label; linhas: textos extras, um por linha; rodape: a condição de pagamento dos cards de modalidade).
+ */
 export function cardsEscolha({ nome, legenda, opcoes, valor, aoMudar, colunas = 2, legendaVisivel = true, classe = '' }) {
   const idErro = `${nome}-erro`;
   const erroEl = el('p', { class: 'erro-campo', id: idErro, 'aria-live': 'polite' });
@@ -19,7 +22,8 @@ export function cardsEscolha({ nome, legenda, opcoes, valor, aoMudar, colunas = 
         i,
         el('span', { class: 'card-corpo' }, [
           o.icone ? el('span', { class: 'card-icone' }, [svg(o.icone)]) : null,
-          el('span', { class: 'card-textos' }, [el('strong', { text: o.titulo }), o.sub ? el('small', { text: o.sub }) : null, o.selo ? el('span', { class: 'selo-sugerida', text: o.selo }) : null]),
+          el('span', { class: 'card-textos' }, [o.selo ? el('span', { class: 'selo-sugerida', text: o.selo }) : null, el('strong', { text: o.titulo }), o.sub ? el('small', { text: o.sub }) : null,
+            ...(o.linhas || []).map((x) => el('small', { class: 'card-linha', text: x })), o.rodape ? el('small', { class: 'card-rodape', text: o.rodape }) : null]),
           el('span', { class: 'card-check' }, [svg(ICONE_CHECK)]),
         ]),
       ]);
@@ -55,6 +59,36 @@ export function contador({ id, rotulo, valor, min = 0, max = 20, passo = 1, aoMu
   return el('div', { class: 'contador', dataset: { contador: id } }, [
     el('span', { class: 'contador-rotulo', id: `${id}-rotulo`, text: rotulo }),
     el('div', { class: 'contador-controles', role: 'group', 'aria-labelledby': `${id}-rotulo` }, [menos, saida, mais]),
+  ]);
+}
+
+/**
+ * Contador que também aceita digitação (definitivo 13, passadoria): − [campo numérico] +. Só inteiros de min a max; o que
+ * não for número vira min ao sair do campo. aoMudar recebe o número a cada mudança válida.
+ */
+export function contadorDigitavel({ id, rotulo, sub, valor, min = 0, max = 300, aoMudar }) {
+  let v = valor;
+  const input = el('input', { id, type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'contador-campo', value: String(v), autocomplete: 'off', 'aria-describedby': sub ? `${id}-sub` : null, maxlength: String(max).length });
+  const menos = el('button', { type: 'button', class: 'contador-btn', 'aria-label': `Diminuir ${rotulo.toLowerCase()}` }, [svg(ICONE_MENOS)]);
+  const mais = el('button', { type: 'button', class: 'contador-btn', 'aria-label': `Aumentar ${rotulo.toLowerCase()}` }, [svg(ICONE_MAIS)]);
+  const atual = (escrever = true) => { if (escrever) input.value = String(v); menos.disabled = v <= min; mais.disabled = v >= max; };
+  const definir = (n) => { const novo = Math.min(max, Math.max(min, n)); if (novo !== v) { v = novo; aoMudar(v); } atual(); };
+  menos.addEventListener('click', () => definir(v - 1));
+  mais.addEventListener('click', () => definir(v + 1));
+  input.addEventListener('input', () => {
+    const d = input.value.replace(/\D/g, '');
+    if (d !== input.value) input.value = d;
+    if (d === '') return; // apagou pra digitar: espera o número
+    const n = Math.min(max, Number(d));
+    if (String(n) !== d) input.value = String(n);
+    if (n !== v) { v = n; aoMudar(v); }
+    atual(false);
+  });
+  input.addEventListener('blur', () => { if (input.value === '') definir(min); else atual(); });
+  atual();
+  return el('div', { class: 'contador contador-digitavel', dataset: { contador: id } }, [
+    el('span', { class: 'contador-textos' }, [el('label', { class: 'contador-rotulo', for: id, text: rotulo }), sub ? el('small', { id: `${id}-sub`, class: 'contador-sub', text: sub }) : null]),
+    el('div', { class: 'contador-controles', role: 'group', 'aria-label': rotulo }, [menos, input, mais]),
   ]);
 }
 

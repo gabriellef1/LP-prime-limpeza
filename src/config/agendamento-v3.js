@@ -1,4 +1,5 @@
-// Autoagendamento v3: textos LITERAIS da cliente (autoagendamento-v3-isa.txt, 56 itens, 06/10/2026) e o conteúdo padrão
+// Autoagendamento v3: textos LITERAIS da cliente (autoagendamento-v3-isa.txt, 56 itens, 06/10/2026; os do documento definitivo
+// de 24/11/2026 SUBSTITUEM os antigos, que saíram daqui: spec-autoagendamento-definitivo.md + respostas-isa-24-11.md) e o conteúdo padrão
 // editável no painel (tipos de imóvel e "Ver mais" de cada serviço). Não reescrever os textos: a cliente pediu fidelidade.
 // O "Ver mais" foi montado com as restrições do item 52 separadas por serviço (item 4): PENDÊNCIA, a cliente revisar.
 // Sem emoji na interface (item 56): os do documento viram ícones (src/ui/icones.js).
@@ -55,21 +56,29 @@ export const VER_MAIS = {
   },
 };
 
+/**
+ * Definitivo 4.1 (24/11/2026): tipos de imóvel com unidade individualizada. Neles a identificação da unidade (o campo
+ * Complemento) é obrigatória; casa e os demais seguem opcionais. Mesma lista em privado.tipos_com_unidade() no banco.
+ */
+export const TIPOS_COM_UNIDADE = ['Apartamento', 'Cobertura', 'Flat', 'Kitnet', 'Loft', 'Sala comercial', 'Consultório'];
+
 /** Conteúdo padrão (o banco guarda a versão editada em configuracao 'agendamento'). */
-export const CONTEUDO_AGENDAMENTO_PADRAO = { tiposImovel: TIPOS_IMOVEL, verMais: VER_MAIS };
+export const CONTEUDO_AGENDAMENTO_PADRAO = { tiposImovel: TIPOS_IMOVEL, verMais: VER_MAIS, tiposComUnidade: TIPOS_COM_UNIDADE };
 
 /** Textos literais da cliente, na ordem do fluxo. */
 export const T3 = {
   // itens 2 e 3
-  titulo: 'Solicite seu |atendimento|',
-  lead: 'Falta pouco para concluir sua solicitação.',
+  // definitivo 1: cabeçalho; "Falta pouco" só na etapa final
+  titulo: 'Seu |atendimento| começa aqui.',
+  lead: 'Informe os detalhes do serviço, confira seu orçamento e avance para a contratação.',
+  leadFinal: 'Falta pouco para concluir sua solicitação.',
   etapas: ['Serviço', 'Identificação', 'Endereço', 'Características do local', 'Data e horário', 'Revisão'],
   tituloServico: 'O que você deseja contratar?',
   perguntaOnde: 'Onde será realizado o atendimento?',
   verMais: 'Ver mais',
   naoInclui: 'Não está incluído neste serviço',
   incluido: 'O que está incluído',
-  termosCompletos: 'A relação completa de atividades que não fazem parte dos atendimentos está nos Termos e Condições do atendimento.',
+  termosCompletos: 'A relação completa de atividades que não fazem parte dos atendimentos está nos Termos de Contratação.',
   posObra: 'No momento não realizamos limpeza pós-obra.',
   // item 5
   tituloIdentificacao: 'Identificação',
@@ -80,7 +89,10 @@ export const T3 = {
   // item 6
   tituloCep: 'Informe o CEP do local do atendimento',
   subCep: 'Vamos verificar se atendemos sua região.',
-  foraArea: 'No momento, não atendemos esta região.',
+  // definitivo 3.1: CEP atendido, CEP válido fora da cobertura automática e CEP não localizado
+  cepAtendido: 'Atendimento disponível para o CEP informado.',
+  foraArea: 'Ainda não realizamos agendamentos automáticos nessa região.',
+  cepNaoLocalizado: 'Não foi possível localizar esse CEP. Confira os números informados.',
   foraAreaContato: 'Se quiser confirmar a possibilidade de atendimento para este endereço, entre em contato diretamente com a Prime.',
   falarComPrime: 'Falar com a Prime',
   adicionarEndereco: 'Adicionar novo endereço',
@@ -91,12 +103,16 @@ export const T3 = {
   ajudaReferencia: 'O objetivo é facilitar a localização pela profissional.',
   tipoImovel: 'Tipo do imóvel',
   tipoImovelOutro: 'Informe o tipo do imóvel',
+  unidadeErro: 'Informe a identificação da unidade (bloco, torre, andar, apartamento ou sala).', // definitivo 4.1
   // item 9
   usoEndereco: 'Como deseja utilizar este endereço?',
-  salvar: 'SALVAR EM MEUS ENDEREÇOS',
-  salvarSub: 'Este é um endereço que pretendo utilizar novamente.',
-  unico: 'USAR SOMENTE NESTE ATENDIMENTO',
-  unicoSub: 'Este endereço será utilizado apenas nesta solicitação e não ficará salvo em Meus Endereços.',
+  // definitivo 4.2, 4.3 e 5.2
+  salvar: 'Salvar em Meus endereços',
+  salvarSub: 'Imóvel vinculado a você. Ficará salvo para futuras contratações.',
+  unico: 'Usar somente nesta contratação',
+  unicoSub: 'Para endereços eventuais ou de terceiros. Será utilizado apenas nesta solicitação e não ficará salvo em Meus endereços.',
+  outrosImoveis: 'Vai contratar mais de uma diária? Você poderá escolher ou cadastrar outros endereços na etapa de agendamento.',
+  enderecoEventualPacote: 'Este endereço será utilizado somente nesta contratação. Para incluí-lo em um pacote, entre em contato com a Prime para verificar a possibilidade.',
   apelido: 'Identificação do endereço (opcional)',
   apelidoAjuda: 'Dê um nome para identificar este endereço com facilidade.',
   apelidoEx: 'Ex.: Minha casa, Escritório, Galpão (bairro).',
@@ -105,17 +121,19 @@ export const T3 = {
   remocaoMensagem: (end) => `Olá! Gostaria de solicitar a remoção deste endereço do meu cadastro na Prime: ${end}.`,
   // item 10 a 17
   tituloLocal: 'Conte um pouco sobre o local',
-  pecas: 'Quantas peças, mais ou menos?',
-  tiposPecas: 'Quais tipos de peças predominam?',
-  opcoesPecas: {
-    basicas: ['Básicas e leves', 'Camisetas, bermudas e peças simples.'],
-    roupas_cama: ['Roupas de cama', 'Lençóis, fronhas e peças similares.'],
-    sociais: ['Sociais', 'Camisas, calças com vinco e peças que exigem mais atenção.'],
-    delicadas: ['Delicadas ou tecidos difíceis', 'Linho, algodão puro, jeans grosso, vestidos e peças delicadas.'],
-    mistas: ['Mistas', 'Quando houver diferentes tipos de peças.'],
+  // definitivo 13 (resposta 1 da Isa, visual-17): quatro categorias com quantidade; a cliente não vê minutos nem margem
+  passadoriaTitulo: 'Passadoria',
+  passadoriaSub: 'Informe as peças para planejarmos seu atendimento.',
+  passadoriaPergunta: 'Quantas peças deseja passar?',
+  passadoriaApoio: 'Informe a quantidade aproximada por tipo de peça.',
+  categoriasPecas: {
+    diaADia: ['Roupas do dia a dia', 'Camisetas, bermudas, pijamas e peças simples.'],
+    camaMesaBanho: ['Roupas de cama, mesa e banho', 'Lençóis, fronhas e toalhas de mesa e banho.'],
+    sociais: ['Roupas sociais', 'Camisas, calças sociais e peças com vincos.'],
+    complexas: ['Peças de maior complexidade', 'Lençóis de elástico, vestidos elaborados, linho, jeans grosso e tecidos delicados.'],
   },
-  passadoriaDividir: 'Pelas características e quantidade das peças, recomendamos mais tempo de passadoria. Considere dividir o atendimento em mais de uma diária.',
-  passadoriaEstimativa: 'A duração é uma estimativa e pode variar conforme a quantidade, o tipo e o estado das peças, além do equipamento disponível para a realização da passadoria.',
+  totalPecas: 'Total estimado de peças:',
+  passadoriaRodape: 'O rendimento da passadoria varia conforme o tipo, a complexidade das peças e a duração contratada.',
   imovelEsta: 'O imóvel está:',
   mobiliado: { vazio: 'Vazio', parcial: 'Parcialmente mobiliado', mobiliado: 'Mobiliado' },
   condicaoMudanca: 'Como está a condição atual do imóvel?',
@@ -136,49 +154,51 @@ export const T3 = {
   },
   metragem: 'Metragem aproximada (m²)',
   metragemAjuda: 'Não precisa ser exata. Uma estimativa aproximada já é suficiente.',
-  aviso120: 'Para imóveis acima de 120 m², recomendamos mais de uma profissional para a realização das tarefas.',
   ambientes: { quartos: 'Quartos', banheiros: 'Banheiros', salas: 'Salas', cozinhas: 'Cozinhas', areaExterna: 'Área externa' },
   animais: 'Há animais no local?',
   animaisTipos: { caes: 'Cães', gatos: 'Gatos', outros: 'Outros animais' },
   animalQual: 'Qual?',
   refeicao: 'Há um local disponível para guardar e aquecer a refeição da profissional?',
-  refeicaoNaoSub: 'Será aplicada taxa adicional de R$25,00.', // item 16: "Não" + esta frase (sem o travessão, barrado no verifica-texto)
-  detalhadaTitulo: 'Precisa de uma limpeza mais detalhada?',
-  detalhada: 'Locais que estão há mais tempo sem limpeza ou que exigem tarefas mais detalhadas podem precisar de mais tempo para a realização do serviço.',
-  // itens 18 e 19
-  sugestao: (h) => `Pelas informações do local, sugerimos uma diária de ${h} horas.`,
-  sugestaoPassadoria: (h) => `Pelas informações das peças, sugerimos uma diária de ${h} horas.`,
-  sugestaoAviso: 'Essa sugestão serve apenas como orientação para ajudar na escolha. A necessidade real pode variar conforme as características e as condições do local.',
-  maisProfissionais: 'Pelas informações do local, recomendamos mais de uma profissional para a realização das tarefas.',
+  refeicaoNaoSub: 'Será aplicada uma taxa adicional de R$25,00 para que a prestadora possa pedir sua refeição.', // definitivo 7.1
+  // definitivo 8 (quadro único de recomendação, abaixo dos cards de duração)
   duracao: 'Duração da diária',
-  atencao: 'Atenção!',
-  alertaMenor: 'A duração escolhida é menor que a sugerida para as características informadas do atendimento.',
-  alertaPergunta: 'Existe alguma particularidade que explique a escolha de uma duração menor?',
-  alertaEx: 'Ex.: desejo realizar o atendimento somente em alguns cômodos.',
-  alertaCampo: 'Informe aqui, se necessário.',
-  alertaReferencia: 'A duração sugerida é apenas uma referência e pode variar conforme as condições do local, as tarefas solicitadas e o ritmo de execução de cada profissional.',
-  ciente: 'Estou ciente e quero continuar',
+  recomendado: 'RECOMENDADO',
+  tempoRecomendado: (h) => `Tempo recomendado: ${h} horas`,
+  estimativaBase: 'Estimativa baseada nas informações do imóvel.',
+  alertaMenor: 'Você selecionou um tempo inferior ao recomendado. Algumas prioridades poderão precisar de ajuste.',
+  alertaPergunta: 'Existe alguma particularidade que explique sua escolha?',
+  alertaEx: 'Ex.: desejo limpar apenas alguns cômodos.',
+  ciente: 'Estou ciente e desejo continuar com a duração escolhida.',
+  recPrimeTitulo: 'Recomendação da Prime',
+  recPrime1: 'Pelas características informadas, uma única diária de até 8 horas poderá não ser suficiente para realizar todo o serviço.',
+  recPrime2: 'Recomendamos avaliar mais de uma profissional ou mais de uma diária.',
+  recPrime3: 'Você poderá escolher essas opções na próxima etapa, em Modalidade de contratação.',
+  horasEstimadas: (h) => `${h} horas estimadas`, // definitivo 11: a estimativa real da mudança, mesmo acima de 8
   // itens 21 e 22
   tituloModalidade: 'Como deseja contratar?',
+  // definitivo 6: título, descrição e condição de pagamento de cada card; descontos do 6.3 e do 6.4
   modalidades: {
-    avulsa: { titulo: 'DIÁRIA AVULSA', sub: 'Uma diária em uma única data.', selo: null },
-    multi_profissional: { titulo: 'MAIS DE UMA PROFISSIONAL NO MESMO DIA', sub: 'Escolha 2 ou mais profissionais para o mesmo dia. O valor é calculado por profissional.', selo: 'DESCONTO A PARTIR DE 3 PROFISSIONAIS' },
-    pacote: { titulo: 'PACOTE DE DIÁRIAS', sub: 'Agende 2 ou mais datas de atendimento.', selo: 'DESCONTO A PARTIR DE 3 DIÁRIAS' },
+    avulsa: { titulo: 'Diária avulsa', sub: 'Um atendimento em uma data.', pagamento: 'Integral após confirmação.', desconto: [] },
+    multi_profissional: { titulo: 'Mais profissionais no mesmo dia', sub: 'Duas ou mais profissionais para o mesmo atendimento.', pagamento: 'Integral após confirmação.',
+      desconto: ['3 ou 4 profissionais: R$20 de desconto sobre o total.', '5 ou mais profissionais: R$40 de desconto sobre o total.'] },
+    pacote: { titulo: 'Pacote de diárias', sub: 'Contrate várias diárias e escolha as datas de atendimento.', pagamento: '50% + 50% ou 100% antecipado.',
+      desconto: ['3 ou 4 diárias: desconto de R$20 sobre o total.', '5 ou mais diárias: desconto de R$40 sobre o total.'] },
   },
-  infoModalidade: 'Informações da modalidade',
-  infoPagamento: {
-    avulsa: '100% antecipado e integral após confirmação.',
-    multi_profissional: '100% antecipado e integral após confirmação.',
-    pacote: '50% após a confirmação da contratação + 50% antes do início da segunda metade do pacote.',
-  },
-  infoPagamentoForma: 'Pagamento por PIX ou cartão de crédito, conforme a integração disponível.',
-  infoDesconto: { multi_profissional: '2 profissionais: sem desconto. 3 ou 4: R$20 de desconto sobre o total. 5 ou mais: R$40 de desconto sobre o total.', pacote: '2 diárias: pacote sem desconto. 3 ou 4: R$20 de desconto. 5 ou mais: R$40 de desconto.' },
+  // definitivo 6.4: a cliente escolhe a forma de pagamento do pacote (o travessão da spec vira dois-pontos: regra da Gabs)
+  formaPagamentoPacote: 'Forma de pagamento do pacote',
+  formasPagamentoPacote: { duas_etapas: 'Pagamento em duas etapas: 50% + 50%', integral: 'Pagamento integral antecipado: 100%' },
   // itens 23 a 26
   tituloDatas: 'Escolha as datas do atendimento',
   suasDatas: 'Suas datas',
   quantidadeDiarias: 'Quantidade de diárias',
   frequencia: 'Frequência',
-  frequencias: { semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal', datas: 'Datas avulsas' },
+  // resposta 3 da Isa (visual-18): só Semanal e Datas avulsas; quinzenal e mensal estão suspensas
+  frequencias: { semanal: 'Semanal', datas: 'Datas avulsas' },
+  frequenciasSub: { semanal: 'Datas sugeridas semanalmente, com opção de ajuste.', datas: 'Escolha cada data individualmente.' },
+  validadePacote: 'Os pacotes possuem validade de 30 dias corridos, a partir da primeira diária.',
+  foraValidade: 'Fora da validade do pacote',
+  // definitivo 16.1: mesmo dia é solicitação, não confirmação
+  sujeitaAnalise: 'A seleção representa uma solicitação sujeita à análise da Prime, não uma confirmação automática de disponibilidade.',
   alterarFrequencia: 'Alterar frequência?',
   alterarFrequenciaTexto: 'Ao alterar a frequência, as datas selecionadas serão removidas para que você faça uma nova configuração.',
   cancelar: 'Cancelar',
@@ -208,15 +228,21 @@ export const T3 = {
   menorIdade: 'É necessário ter 18 anos ou mais para realizar uma solicitação.',
   whatsappInvalido: 'Confira o número informado e tente novamente.',
   confirmeWhatsapp: 'Confirme seu WhatsApp',
-  confirmeWhatsappTexto: 'É por este número que a Prime entrará em contato para confirmar o atendimento e enviar as orientações de pagamento.',
-  confirmarNumero: 'Confirmar número',
+  confirmeWhatsappTexto: 'A Prime utilizará esse WhatsApp para confirmar seu atendimento e enviar as orientações de pagamento.', // definitivo 2.2
   corrigir: 'Corrigir',
   // itens 35, 36, 47 a 51
+  // definitivo 17.1, 18.1 e 19
   tituloRevisao: 'Revise sua solicitação',
+  revisaoSub: 'Confira os dados antes de enviar.',
   blocoResumo: 'Resumo do atendimento',
-  blocoValores: 'Valores e pagamento',
+  blocoValores: 'Resumo financeiro',
   blocoFinalizacao: 'Finalização',
-  cupomPergunta: 'Tem um cupom de desconto?',
+  valorServicos: 'Valor dos serviços',
+  adicionalRefeicao: 'Adicional de refeição',
+  totalEstimado: 'Total estimado',
+  condicaoPagamento: 'Condição de pagamento',
+  segundaParcela: (ordinal, data) => `A segunda parcela deverá ser paga antes da ${ordinal} diária (${data}).`,
+  cupomAdicionar: '+ Adicionar cupom',
   cupomCampo: 'Digite seu cupom',
   cupomAplicar: 'Aplicar',
   cupomOk: 'Cupom aplicado!',
@@ -225,17 +251,20 @@ export const T3 = {
   origens: { indicacao: 'Indicação', instagram: 'Instagram', google: 'Google', whatsapp: 'WhatsApp', outro: 'Outro' },
   quemIndicou: 'Quem indicou a Prime?',
   pagamento: 'Pagamento',
-  pagamentoTexto: 'Após a confirmação da disponibilidade pela Prime, você receberá pelo WhatsApp as orientações para realizar o pagamento de acordo com a modalidade escolhida.',
-  pagamentoPacote: 'Para pacotes de diárias, o pagamento é realizado em duas etapas: 50% após a confirmação da contratação e 50% antes do início da segunda metade do pacote.',
-  pagamentoPacote2: 'Após a confirmação da disponibilidade pela Prime, você receberá as orientações para pagamento.',
+  pagamentoTexto: 'Após a análise da disponibilidade, a Prime enviará pelo WhatsApp as orientações de pagamento.', // definitivo 19.3
   pagamentoFaturamento: 'Esta contratação seguirá as condições de faturamento previamente acordadas com a Prime.',
-  avisoFinal: 'Importante: o envio registra sua solicitação de atendimento. A Prime realizará a validação da disponibilidade para a data e o horário escolhidos e, em seguida, enviará as orientações de pagamento. A confirmação do atendimento ocorrerá após a validação da Prime e a identificação do pagamento.',
   // itens 52 a 55
-  aceiteTitulo: 'Leia e aceite os Termos e Condições do atendimento',
-  aceiteTexto: 'Este documento reúne as condições aplicáveis à sua solicitação. A leitura e o aceite são necessários para concluir.',
-  lerTermos: 'Ler Termos e Condições',
+  // definitivo 20: Termos de Contratação (o documento abre na própria página; o checkbox só habilita depois)
+  nomeTermos: 'Termos de Contratação',
+  aceiteTitulo: 'Antes de contratar, conheça as regras da Prime',
+  aceiteTexto: 'Cancelamentos, remarcações, prazos e responsabilidades possuem condições específicas. Consulte os Termos de Contratação antes de continuar.',
+  lerTermos: 'Ler Termos de Contratação',
+  aceiteCheck: 'Li e concordo com os Termos de Contratação.',
   botaoFinal: 'ENVIAR SOLICITAÇÃO',
   recebida: 'Solicitação recebida!',
   numero: (n) => `Nº da solicitação: ${String(n).padStart(6, '0')}`,
-  recebidaTexto: 'Agora a Prime verificará a disponibilidade e dará continuidade ao atendimento pelo WhatsApp.',
+  // definitivo 21
+  recebidaStatus: 'Aguardando confirmação da Prime',
+  recebidaTexto: 'Nossa equipe verificará a disponibilidade e enviará pelo WhatsApp as orientações para pagamento.',
+  recebidaAviso: 'O atendimento será confirmado após a validação da Prime e a identificação do pagamento.',
 };

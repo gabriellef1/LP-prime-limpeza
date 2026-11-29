@@ -5,11 +5,11 @@
 //      PARIDADE_LOCAL=1 bash scripts/cli.sh node22 scripts/testa-paridade-v3.mjs  (supabase start local)
 import { createClient } from '@supabase/supabase-js';
 import { criarSuite, assert } from './lib-teste.mjs';
-import { cotarV3, recomendarDuracao, horariosPermitidos } from '../src/domain/agendamento-v3.js';
+import { cotarV3, recomendarDuracao, horariosPermitidos, calculoPassadoria } from '../src/domain/agendamento-v3.js';
 import { CONFIG_PRECOS } from '../src/config/precos.js';
 import { validarCadastroV3, validarEnderecoV3 } from '../src/domain/validacao.js';
 import { normalizarEnderecoV3 } from '../src/app/casos-v3.js';
-import { CONTEUDO_AGENDAMENTO_PADRAO, TIPOS_IMOVEL } from '../src/config/agendamento-v3.js';
+import { CONTEUDO_AGENDAMENTO_PADRAO, TIPOS_IMOVEL, TIPOS_COM_UNIDADE } from '../src/config/agendamento-v3.js';
 
 const local = process.env.PARIDADE_LOCAL === '1';
 const db = local
@@ -60,7 +60,16 @@ t.teste('recomendação: todos os serviços nos limites de metragem, ambientes, 
       for (const c of ['leve', 'moderada', 'intensa', 'x']) casos.push(['pre_pos_mudanca', { metragem, ambientes: { cozinhas: 1, salas: 2 }, mobiliado: 'parcial', condicao: c, animais: SEM }, seg]);
     }
   }
-  for (const pecas of [0, 1, 15, 16, 25, 26, 40, 41, 60, 61, 300]) for (const tipoPecas of ['basicas', 'roupas_cama', 'sociais', 'delicadas', 'mistas', 'x']) casos.push(['passadoria', { pecas, tipoPecas }, 'residencial']);
+  // definitivo D1 e 11: os serviços do segmento empresa (2h existe) e a mudança com a base em cada faixa
+  for (const metragem of [10, 30, 40, 41, 60, 90, 130, 131]) for (const n of [0, 2, 4, 5, 9, 12]) {
+    casos.push(['empresarial', { metragem, ambientes: { salas: n }, animais: SEM }, 'empresa'], ['condominial', { metragem, ambientes: { salas: n }, animais: SEM }, 'empresa']);
+    for (const c of ['leve', 'moderada', 'intensa']) casos.push(['pre_pos_mudanca', { metragem, ambientes: { salas: n }, mobiliado: 'vazio', condicao: c, animais: SEM }, um(['residencial', 'empresa'])]);
+  }
+  // passadoria nova: cada categoria nos limites das faixas com a margem de 10% e combinações
+  for (const k of ['diaADia', 'camaMesaBanho', 'sociais', 'complexas']) for (const q of [0, 1, 9, 10, 12, 15, 16, 21, 22, 24, 31, 36, 37, 43, 44, 48, 62, 87, 88, 300]) casos.push(['passadoria', { pecasPorTipo: { [k]: q } }, 'residencial']);
+  for (let i = 0; i < 60; i++) casos.push(['passadoria', { pecasPorTipo: { diaADia: int(0, 40), camaMesaBanho: int(0, 20), sociais: int(0, 20), complexas: int(0, 12) } }, 'residencial']);
+  casos.push(['passadoria', { pecasPorTipo: {} }, 'residencial'], ['passadoria', { pecasPorTipo: 'x' }, 'residencial'], ['passadoria', { pecas: 20, tipoPecas: 'mistas' }, 'residencial'],
+    ['passadoria', { pecasPorTipo: { diaADia: -3, sociais: 2.5, complexas: '4', outra: 9 } }, 'residencial']);
   casos.push(['residencial', null, 'residencial'], ['residencial', { metragem: 'x' }, 'residencial']);
   let dif = 0; let ex = '';
   for (const [s, car, seg] of casos) {
@@ -71,6 +80,26 @@ t.teste('recomendação: todos os serviços nos limites de metragem, ambientes, 
     if (o) { dif++; ex ||= `${s} ${JSON.stringify(car)} ${o}`; }
   }
   assert.equal(dif, 0, `${dif} de ${casos.length} divergem. Ex.: ${ex}`);
+});
+
+t.teste('passadoria: limites exatos em minutos (margem 0, 1 min por peça: 120, 121, 240, 241, 360, 361, 480, 481, 600, 601), parâmetros alterados e o cálculo que o pedido guarda', async () => {
+  const variacoes = [];
+  const exata = structuredClone(CFG_DB); exata.PRECOS.v3.passadoria.margemPercentual = 0; exata.PRECOS.v3.passadoria.minutosPorPeca.diaADia = 1;
+  for (const q of [1, 119, 120, 121, 239, 240, 241, 360, 361, 479, 480, 481, 600, 601, 1200]) variacoes.push([exata, { pecasPorTipo: { diaADia: q } }]);
+  const outra = structuredClone(CFG_DB); Object.assign(outra.PRECOS.v3.passadoria, { margemPercentual: 25, minutosPorPeca: { diaADia: 4, camaMesaBanho: 11, sociais: 13, complexas: 30 } });
+  for (let i = 0; i < 40; i++) variacoes.push([um([CFG_DB, outra]), { pecasPorTipo: { diaADia: int(0, 60), camaMesaBanho: int(0, 15), sociais: int(0, 15), complexas: int(0, 8) }, animais: { tem: false } }]);
+  variacoes.push([CFG_DB, { pecasPorTipo: {} }], [CFG_DB, { pecasPorTipo: { diaADia: 30, camaMesaBanho: 10, sociais: 15, complexas: 5 } }]);
+  for (const [cfg, car] of variacoes) {
+    const a = recomendarDuracao('passadoria', car, 'residencial', cfg);
+    const { data: b, error } = await db.rpc('paridade_v3_recomendar', { p_servico: 'passadoria', p_car: car, p_segmento: 'residencial', p_cfg: cfg });
+    if (error) throw new Error(error.message);
+    assert.equal(onde(a, b), '', `recomendação ${JSON.stringify(car)}`);
+    const { data: c, error: e2 } = await db.rpc('paridade_v3_passadoria', { p_car: car, p_cfg: cfg });
+    if (e2) throw new Error(e2.message);
+    assert.equal(onde(JSON.parse(JSON.stringify(calculoPassadoria(car, cfg))), c), '', `cálculo guardado ${JSON.stringify(car)}`);
+  }
+  const { data: v17 } = await db.rpc('paridade_v3_passadoria', { p_car: { pecasPorTipo: { diaADia: 30, camaMesaBanho: 10, sociais: 15, complexas: 5 } }, p_cfg: CFG_DB });
+  assert.deepEqual([v17.pecas, v17.minutosCalculados, v17.horasRecomendadas], [60, 457, 8]); // exemplo do visual-17
 });
 
 t.teste('horários permitidos: 2, 4, 6 e 8 h em dia útil e sábado, com e sem expediente de sábado', async () => {
@@ -102,7 +131,7 @@ const ou = (bom, ruim) => (R && rnd() < 0.3 ? um(ruim) : um(bom));
 function caracteristicas(servico) {
   const animais = ou([{ tem: false }, { tem: false }, { tem: true, caes: int(1, 2), gatos: int(0, 1), outros: 0 }, { tem: true, caes: 0, gatos: 0, outros: 1, outrosQual: 'Calopsita' }],
     [{}, { tem: true, caes: 0, gatos: 0, outros: 0 }, { tem: true, caes: 0, gatos: 0, outros: 1 }]);
-  if (servico === 'passadoria') return { pecas: ou([int(1, 70)], [0, 400]), tipoPecas: ou(['basicas', 'roupas_cama', 'sociais', 'delicadas', 'mistas'], ['x']), animais };
+  if (servico === 'passadoria') return { pecasPorTipo: ou([{ diaADia: int(0, 30), camaMesaBanho: int(0, 12), sociais: int(0, 12), complexas: int(0, 6) }, { diaADia: int(1, 20) }], [{}, { diaADia: 400 }, { mistas: 2 }, 'x']), animais };
   const metragem = ou([int(10, 140)], [5, 1200]);
   if (servico === 'pre_pos_evento') {
     const momento = ou(['antes', 'depois'], ['x']);
@@ -121,23 +150,27 @@ function aleatorio() {
   const modalidade = ou(['avulsa', 'pacote', 'pacote', 'multi_profissional'], ['x']);
   const servs = CONFIG_PRECOS.PRECOS.servicosPorTipoCliente[segmento] || ['residencial'];
   const n = modalidade === 'avulsa' ? ou([1], [2]) : int(2, 7);
-  const diaMulti = um(DATAS);
-  const datas = [...DATAS].sort(() => rnd() - 0.5).slice(0, n);
+  // definitivo: hoje também pode (16.1) e o pacote cabe em 30 dias a partir da primeira data (6.4); com ruído, datas espalhadas
+  const TODAS = [HOJE, ...DATAS];
+  const diaMulti = um(TODAS.slice(0, 20));
+  const inicio = int(0, 20);
+  const datas = (modalidade === 'pacote' && !(R && rnd() < 0.5) ? TODAS.slice(inicio, inicio + um([15, 29, 31, 32])) : TODAS).sort(() => rnd() - 0.5).slice(0, n);
   const atendimentos = Array.from({ length: n }, (_, i) => {
     const servico = ou(servs, ['pos_obra']);
     const a = {
-      servico, duracaoHoras: ou([4, 4, 6, 8, 8], [2, 3]), data: modalidade === 'multi_profissional' ? ou([diaMulti], [datas[i]]) : ou([datas[i]], [datas[0]]),
+      servico, duracaoHoras: ou([4, 4, 6, 8, 8, 2], [3]), data: modalidade === 'multi_profissional' ? ou([diaMulti], [datas[i]]) : ou([datas[i]], [datas[0]]),
       horaInicio: ou(HORAS_BOAS, HORAS), endereco: ou(CIDADES.slice(0, 6), CIDADES), localRefeicao: ou([true, true, false], [undefined]),
     };
     if (i === 0 || rnd() < 0.3) a.caracteristicas = caracteristicas(servico);
-    if (rnd() < 0.7) a.cienteDuracaoMenor = true;
     if (rnd() < 0.1) a.justificativa = 'Somente alguns cômodos';
     return a;
   });
   const p = { segmento, modalidade, atendimentos };
-  if (modalidade === 'pacote') p.frequencia = ou(['semanal', 'quinzenal', 'mensal', 'datas'], ['x']);
+  if (modalidade === 'pacote') { p.frequencia = ou(['semanal', 'datas', 'datas'], ['quinzenal', 'mensal', 'x']); p.pagamentoPacote = ou(['duas_etapas', 'integral'], ['x', undefined, 3]); }
+  if (rnd() < 0.3) p.cienteDuracao = ou([true, false], ['sim', 1]);
   if (rnd() < 0.4) p.cupom = um(['prime10', 'BEMVINDA', 'NADA']);
   const ctx = { hoje: HOJE };
+  if (rnd() < 0.6) ctx.agora = um(['07:00', '08:15', '09:40', '10:00', '10:30', '14:31', '23:59', 'x']);
   if (p.cupom && rnd() < 0.8) {
     ctx.cupom = { codigo: p.cupom.toUpperCase(), tipo: um(['valor', 'percentual']), valor: um([5, 10, 50, 3000, 99999]), modalidades: um([[], [], ['pacote'], ['avulsa', 'multi_profissional']]),
       primeiraContratacao: rnd() < 0.3, validoAte: um([null, null, '2026-10-01', '2026-12-31']), ativo: rnd() < 0.9, esgotado: rnd() < 0.1, acumula: rnd() < 0.3 };
@@ -165,6 +198,19 @@ t.teste('casos de borda: campos ausentes, tipos errados, datas impossíveis (mes
     P([{ ...A, caracteristicas: { metragem: 45, ambientes: { quartos: 2, sotao: 1 }, animais: { tem: true } } }]),
     P([{ ...A, caracteristicas: { metragem: 45.5, ambientes: { quartos: -1 }, animais: { tem: 'sim' } } }]),
     P([{ ...A, servico: 'passadoria', caracteristicas: { pecas: 10, tipoPecas: 3, animais: { tem: false } } }]),
+    P([{ ...A, servico: 'passadoria', caracteristicas: { pecasPorTipo: { diaADia: 0, sociais: 0 }, animais: { tem: false } } }]),
+    P([{ ...A, servico: 'passadoria', duracaoHoras: 2, caracteristicas: { pecasPorTipo: { diaADia: 10 }, animais: { tem: false } } }]),
+    // D1: 2h onde não existe; F1 e 6.4: frequência, forma e validade; ciência de tipo errado; 16.1: hoje com e sem hora
+    P([{ ...A, duracaoHoras: 2, caracteristicas: { ...A.caracteristicas, metragem: 25 } }]),
+    P([{ ...A, servico: 'pre_pos_evento', duracaoHoras: 2, caracteristicas: { metragem: 25, ambientesTotal: 1, momento: 'antes', animais: { tem: false } } }]),
+    P([A, { ...A, data: '2026-10-20' }], { modalidade: 'pacote', frequencia: 'quinzenal', pagamentoPacote: 'duas_etapas' }),
+    P([A, { ...A, data: '2026-10-20' }], { modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'cartao' }),
+    P([A, { ...A, data: '2026-10-20' }], { modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'integral' }),
+    P([A, { ...A, data: '2026-11-12' }], { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'duas_etapas' }),
+    P([{ ...A, data: '2026-11-13' }, A], { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'duas_etapas' }),
+    P([A, { ...A, data: '2026-11-13' }, { ...A, data: 'x' }], { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'integral' }),
+    P([A], { cienteDuracao: 'sim' }), P([{ ...A, duracaoHoras: 4, caracteristicas: { ...A.caracteristicas, metragem: 100 } }], { cienteDuracao: true }),
+    P([{ ...A, data: HOJE }]), P([{ ...A, data: HOJE, horaInicio: '14:30' }]),
     P([{ ...A, servico: 'pre_pos_evento', caracteristicas: { metragem: 45, ambientesTotal: '3', momento: 'depois', animais: { tem: false } } }]),
     P([{ ...A, justificativa: 'x'.repeat(501), duracaoHoras: 2, caracteristicas: { ...A.caracteristicas, metragem: 31 } }]),
     P([A, A], { modalidade: 'pacote' }), P([A, A], { modalidade: 'pacote', frequencia: 'semanal' }), P([A], { modalidade: 'multi_profissional' }),
@@ -172,19 +218,20 @@ t.teste('casos de borda: campos ausentes, tipos errados, datas impossíveis (mes
     P([A], { cupom: '' }), P([A], { cupom: 'abc' }),
   ];
   let dif = 0; let ex = '';
-  for (const p of casos) {
-    const a = js(p, { hoje: HOJE }, CFG_DB);
-    const b = await sqlCot(p, { hoje: HOJE }, CFG_DB);
+  for (const p of casos) for (const ctx of [{ hoje: HOJE }, { hoje: HOJE, agora: '09:10' }, { hoje: HOJE, agora: '14:30' }]) {
+    const a = js(p, ctx, CFG_DB);
+    const b = await sqlCot(p, ctx, CFG_DB);
     const o = a.erro || b.erro ? (a.erro === b.erro && a.msg === b.msg ? '' : `erro ${a.erro}: ${a.msg} x ${b.erro}: ${b.msg}`) : onde(a.ok, b.ok);
     if (o) { dif++; ex ||= `${JSON.stringify(p).slice(0, 200)}: ${o}`; }
   }
-  assert.equal(dif, 0, `${dif} de ${casos.length} divergem. Ex.: ${ex}`);
+  assert.equal(dif, 0, `${dif} de ${casos.length * 3} divergem. Ex.: ${ex}`);
 });
 
 t.teste('V2: conteúdo do agendamento (tipos de imóvel e "Ver mais") igual ao padrão do arquivo', async () => {
   const { data, error } = await db.rpc('conteudo_agendamento');
   if (error) throw new Error(error.message);
-  assert.deepEqual(data, CONTEUDO_AGENDAMENTO_PADRAO);
+  // os tipos com unidade (definitivo 4.1) são fixos no banco (privado.tipos_com_unidade), conferidos na paridade do endereço
+  assert.deepEqual({ tiposImovel: data.tiposImovel, verMais: data.verMais }, { tiposImovel: CONTEUDO_AGENDAMENTO_PADRAO.tiposImovel, verMais: CONTEUDO_AGENDAMENTO_PADRAO.verMais });
 });
 
 t.teste('V2: validação do cadastro (nome completo, CPF, maioridade pela data inteira, WhatsApp, empresa) igual no banco', async () => {
@@ -216,10 +263,15 @@ t.teste('V2: validação do endereço novo (campos do item 7, ponto de referênc
     [{ ...e, tipoImovel: 'Outro', tipoImovelOutro: 'x' }, 'residencial'], [{ ...e, tipoImovel: '' }, 'residencial'], [{ ...e, pontoReferencia: 'x'.repeat(121) }, 'residencial'],
     [{ ...e, cep: '123' }, 'residencial'], [{ ...e, numero: '' }, 'empresa'], [{ ...e, uf: 'XX' }, 'residencial'], [{}, 'residencial'],
     [{ ...e, tipoImovel: 'Apartamento', tipoImovelOutro: 'sobra' }, 'residencial'],
+    // definitivo 4.1: identificação da unidade obrigatória nos tipos com unidade; casa e os demais seguem opcionais
+    ...TIPOS_COM_UNIDADE.flatMap((tipoImovel) => ['residencial', 'empresa'].map((seg) => [{ ...e, tipoImovel, complemento: '   ' }, seg])),
+    ...TIPOS_COM_UNIDADE.map((tipoImovel) => [{ ...e, tipoImovel, complemento: 'Sala 4' }, TIPOS_IMOVEL.residencial.includes(tipoImovel) ? 'residencial' : 'empresa']),
+    [{ ...e, tipoImovel: 'Casa', complemento: '' }, 'residencial'], [{ ...e, tipoImovel: 'Loja', complemento: undefined }, 'empresa'], [{ ...e, tipoImovel: 'Condomínio residencial', complemento: '' }, 'residencial'],
+    [{ ...e, tipoImovel: 'Apartamento', complemento: 'x'.repeat(61) }, 'residencial'], [{ ...e, tipoImovel: 'Apartamento', complemento: '', numero: '' }, 'residencial'],
   ];
   for (const [end, seg] of casos) {
     const n = normalizarEnderecoV3(end);
-    const erros = validarEnderecoV3(n, TIPOS_IMOVEL[seg]);
+    const erros = validarEnderecoV3(n, TIPOS_IMOVEL[seg], TIPOS_COM_UNIDADE);
     const { data, error } = await db.rpc('paridade_endereco_v3', { p_end: end, p_segmento: seg });
     if (error) throw new Error(error.message);
     const label = `${seg} ${JSON.stringify(end).slice(0, 80)}`;

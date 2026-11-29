@@ -33,7 +33,7 @@ export async function inicio(p, base, { segmento = 'residencial', servico = 'res
 export async function cadastro(p, c) {
   await marcar(p, 'identificacao', 'novo'); await continuar(p); await p.waitForSelector('[data-passo=cadastro]');
   if (c.cnpj) { await p.fill('#responsavel', c.responsavel); await p.fill('#razaoSocial', c.razaoSocial); await p.fill('#cnpj', c.cnpj); } else await p.fill('#nome', c.nome);
-  await p.fill('#telefone', c.telefone); await p.getByRole('button', { name: 'Confirmar número' }).click();
+  await p.fill('#telefone', c.telefone);
   await p.fill('#email', c.email);
   if (!c.cnpj) { await p.fill('#cpf', c.cpf); await p.fill('#dataNascimento', c.nascimento || '1990-03-07'); }
   await continuar(p);
@@ -48,15 +48,14 @@ export async function entrarNoFluxo(p, identificador, senha) {
 }
 export async function enderecoNovo(p, { cep = '30130010', numero = '100', tipo = 'Apartamento', uso = 'salvar' } = {}) {
   await p.fill('#cep', cep); await p.waitForSelector('[data-regiao=atendida]', { timeout: 15000 });
-  await p.fill('#numero', numero); await p.selectOption('#tipoImovel', tipo);
+  await p.fill('#numero', numero); await p.selectOption('#tipoImovel', tipo); await p.fill('#complemento', 'Apto 101');
   await marcar(p, 'usoEndereco', uso);
   await continuar(p); await p.waitForSelector('[data-passo=local]');
 }
 /** Características padrão por serviço (sugestão de 4h), refeição e continua pra modalidade. */
 export async function local(p, servico = 'residencial', { refeicao = 'sim', extra } = {}) {
   if (servico === 'passadoria') {
-    for (let i = 0; i < 4; i++) await p.getByRole('button', { name: 'Aumentar peças' }).click();
-    await marcar(p, 'tipoPecas', 'basicas');
+    await p.fill('#pecas-diaADia', '30'); await p.locator('#pecas-diaADia').blur();
   } else {
     await p.fill('#metragem', '45');
     if (servico === 'pre_pos_evento') { await marcar(p, 'momento', 'antes'); for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Aumentar quantidade aproximada de ambientes utilizados' }).click(); } else await p.getByRole('button', { name: 'Aumentar quartos' }).click();
@@ -73,9 +72,9 @@ export async function avulsa(p, data, [hh, mm] = ['08', '30']) {
   await continuar(p); await p.waitForSelector('[data-valor=total]', { timeout: 30000 });
 }
 export async function aceitarEEnviar(p, { duplo = false } = {}) {
-  await p.getByRole('button', { name: 'Ler Termos e Condições' }).click();
-  await p.waitForSelector('dialog.painel-lateral .texto-modal h2');
-  await p.getByRole('button', { name: 'Fechar' }).click();
+  if (await p.locator('#ciente-final').count()) await p.locator('#ciente-final').check();
+  await p.getByRole('button', { name: 'Ler Termos de Contratação' }).click();
+  await p.waitForSelector('#termos-inline .texto-modal h2');
   await p.locator('#aceite-termos-v3').check();
   const btn = p.getByRole('button', { name: 'ENVIAR SOLICITAÇÃO' });
   if (duplo) await btn.dblclick(); else await btn.click();

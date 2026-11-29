@@ -84,17 +84,29 @@ export const PRECOS = {
     },
     pesosAmbientes: { quartos: 1, banheiros: 1.5, salas: 1, cozinhas: 1.5, areaExterna: 1 },
     subidaMaximaPorAmbientes: 1,
-    avisoMetragemAcima: 120, // item 12: aviso discreto, uma vez
     ambientes: { tipos: ['quartos', 'banheiros', 'salas', 'cozinhas', 'areaExterna'], maximoPorTipo: 20, maximoTotalEventos: 50 },
-    // condição (mudança e evento "após"): faixas a somar
+    // condição do evento "após": faixas a somar (fórmula própria do serviço, seção 12 do definitivo)
     condicao: { leve: 0, moderada: 1, moderado: 1, intensa: 2, intenso: 2 },
-    // Tabela 1 (passadoria): peças -> horas; sociais e delicadas sobem uma faixa; acima da última, dividir em diárias
-    passadoria: {
-      faixas: [{ ate: 15, horas: 2 }, { ate: 25, horas: 4 }, { ate: 40, horas: 6 }, { ate: 60, horas: 8 }],
-      tipos: ['basicas', 'roupas_cama', 'sociais', 'delicadas', 'mistas'],
-      tiposQueSobem: ['sociais', 'delicadas'],
-      maximoPecas: 300,
+    // Definitivo, seção 11 (24/11/2026): pré e pós-mudança = duração residencial calculada + horas pela sujeira, uma vez só
+    mudancaHorasPorCondicao: { leve: 0, moderada: 2, intensa: 4 },
+    // Definitivo, resposta 2 da Isa (24/11/2026): 2 horas só em empresarial, condominial e passadoria
+    duracoesPorServico: {
+      residencial: [4, 6, 8], pre_pos_mudanca: [4, 6, 8], pre_pos_evento: [4, 6, 8],
+      empresarial: [2, 4, 6, 8], condominial: [2, 4, 6, 8], passadoria: [2, 4, 6, 8],
     },
+    // Definitivo, resposta 1 da Isa (24/11/2026): quantidade por categoria x minutos por peça, + margem, na faixa de minutos
+    // (nunca arredonda pra baixo). Tempos e margem editáveis no painel; o pedido guarda os valores com que foi calculado.
+    passadoria: {
+      categorias: ['diaADia', 'camaMesaBanho', 'sociais', 'complexas'],
+      minutosPorPeca: { diaADia: 5, camaMesaBanho: 7, sociais: 9, complexas: 12 },
+      margemPercentual: 10,
+      faixasMinutos: [{ ate: 120, horas: 2 }, { ate: 240, horas: 4 }, { ate: 360, horas: 6 }, { ate: 480, horas: 8 }],
+      maximoPorCategoria: 300,
+    },
+    // Definitivo, 6.4 e resposta 3: validade do pacote em dias corridos a partir da 1ª diária, frequências oferecidas e formas de pagamento
+    pacote: { validadeDias: 30, frequencias: ['semanal', 'datas'], formasPagamento: ['duas_etapas', 'integral'] },
+    // Definitivo, 16.1: o autoagendamento aceita solicitação pro mesmo dia (remarcação e v2 seguem regrasCalendario)
+    antecedenciaMinimaDias: 0,
     servicosComMetragem: ['residencial', 'empresarial', 'condominial', 'pre_pos_mudanca', 'pre_pos_evento'],
     minutos: [0, 15, 30, 45], // item 27
     // itens 21/22 (0.5): desconto único sobre o total, por quantidade de diárias (pacote) ou de profissionais (multi)
@@ -200,7 +212,8 @@ if (AMBIENTE.dados === 'supabase' && AMBIENTE.supabaseUrl) {
     });
     const [linha] = r.ok ? await r.json() : [];
     if (linha?.tabela?.PRECOS) {
-      for (const k of Object.keys(PRECOS)) if (k in linha.tabela.PRECOS) PRECOS[k] = linha.tabela.PRECOS[k];
+      // v3: as chaves que a tabela do banco ainda não tem (migration nova a caminho) ficam com o padrão do arquivo
+      for (const k of Object.keys(PRECOS)) if (k in linha.tabela.PRECOS) PRECOS[k] = k === 'v3' ? { ...PRECOS.v3, ...linha.tabela.PRECOS.v3 } : linha.tabela.PRECOS[k];
     }
     if (linha?.tabela?.horariosTrabalho) Object.assign(horariosTrabalho, linha.tabela.horariosTrabalho);
   } catch { /* fica a tabela do arquivo; o banco confere o valor no envio */ }

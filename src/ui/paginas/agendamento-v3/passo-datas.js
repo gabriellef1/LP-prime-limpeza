@@ -1,4 +1,7 @@
-// Etapa 5, datas e horário (itens 23 a 28), na mesma tela.
+// Etapa 5, datas e horário (itens 23 a 28 + definitivo 6.4, 16.1 e resposta 3 da Isa), na mesma tela.
+// - Definitivo: frequência do pacote só Semanal e Datas avulsas (visual-18), com o aviso da validade de 30 dias corridos a
+//   partir da primeira diária; datas fora da validade ficam indisponíveis (riscadas) no calendário. Hoje pode ser escolhido
+//   (16.1), só com horários que ainda não passaram, e a tela deixa claro que é uma solicitação sujeita à análise.
 // - Avulsa: uma data. Mais de uma profissional: uma data + quantas profissionais. Pacote: frequência (semanal, quinzenal,
 //   mensal ou datas avulsas), quantidade e calendário SINCRONIZADOS (item 26): o número é sempre o de datas marcadas; com
 //   recorrência, a 1ª data gera as ocorrências, "+" acrescenta a próxima e "−" tira a última; marcar/desmarcar no
@@ -12,13 +15,26 @@ import { criarCalendario } from '../../calendario.js';
 import { seletorHorario } from './seletor-horario.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { T3 } from '../../../config/agendamento-v3.js';
-import { motivoDataIndisponivel, regrasAgenda } from '../../../domain/agenda.js';
-import { gerarOcorrencias, somarDias, formatarDataCurta, formatarData, proximoPermitido } from '../../../domain/calendario.js';
-import { horariosPermitidos, ehFeriado, ehSabado } from '../../../domain/agendamento-v3.js';
+import { regrasAgenda } from '../../../domain/agenda.js';
+import { gerarOcorrencias, somarDias, formatarDataCurta, formatarData, proximoPermitido, diferencaDias } from '../../../domain/calendario.js';
+import { horariosSolicitaveis, ehFeriado, ehSabado, motivoDataV3 } from '../../../domain/agendamento-v3.js';
 import { estado, salvar } from './estado.js';
 
 const ICONE_LIXEIRA = iconeHTML('lixeira');
 const LIMITE = CFG.PRECOS.v3.limites;
+const VALIDADE = CFG.PRECOS.v3.pacote?.validadeDias ?? 30;
+const FREQS = CFG.PRECOS.v3.pacote?.frequencias || ['semanal', 'datas'];
+const motivoDataIndisponivel = (d, hoje, cfg) => motivoDataV3(d, hoje, cfg);
+
+/** Data de um pacote fora da validade (6.4): mais de VALIDADE dias corridos da mais antiga ou da mais nova já escolhida. */
+export function foraDaValidade(d, datas) {
+  if (!datas.length) return false;
+  const ord = [...datas].sort();
+  return diferencaDias(ord[0], d) > VALIDADE || diferencaDias(d, ord.at(-1)) > VALIDADE;
+}
+
+/** Horários que ainda podem ser pedidos nesta data (16.1): ctx.quando() traz {hoje, agora} no fuso de São Paulo. */
+export const horariosDaData = (ctx, dur, data) => horariosSolicitaveis(dur, data, ctx.quando(), CFG);
 
 /** "24/10" ou, se houver mudança de ano entre as datas, "24/10/2026" (item 48). */
 export function rotuloData(d, todas = []) {
@@ -40,7 +56,7 @@ function ocorrencias(primeira, freq, n, hoje) {
   }
   try {
     return gerarOcorrencias({ frequencia: freq, quantidade: n, primeiraData: primeira }, regrasAgenda(CFG)).map((o) => o.data)
-      .filter((d) => !motivoDataIndisponivel(d, hoje, CFG));
+      .filter((d) => !motivoDataIndisponivel(d, hoje, CFG) && diferencaDias(primeira, d) <= VALIDADE);
   } catch { return [primeira]; }
 }
 
@@ -49,7 +65,7 @@ function proxima(datas, freq, hoje) {
   const ord = [...datas].sort();
   const ultima = ord.at(-1);
   const cands = freq === 'datas' ? ocorrencias(ultima, 'datas', 2, hoje).slice(1) : ocorrencias(ord[0], freq, ord.length + 12, hoje);
-  return cands.find((d) => d > ultima && !ord.includes(d)) || null;
+  return cands.find((d) => d > ultima && !ord.includes(d) && !foraDaValidade(d, ord)) || null;
 }
 
 export function faltaDatas(ctx) {
@@ -57,20 +73,22 @@ export function faltaDatas(ctx) {
   const ds = r.datas;
   if (!r.modalidade) return 'Escolha a modalidade';
   if (r.modalidade === 'pacote') {
-    if (!r.frequencia) return 'Escolha a frequência';
+    if (!FREQS.includes(r.frequencia)) return 'Escolha a frequência';
     if (ds.length < 2) return 'Escolha 2 ou mais datas';
+    if (diferencaDias(ds[0], ds.at(-1)) > VALIDADE) return T3.validadePacote;
   } else if (ds.length !== 1) return 'Escolha a data do atendimento';
   const ruim = ds.find((d) => motivoDataIndisponivel(d, ctx.hoje, CFG));
   if (ruim) return `${formatarDataCurta(ruim)}: ${motivoDataIndisponivel(ruim, ctx.hoje, CFG)}`;
   const dur = r.duracaoHoras || 2;
-  if (!horariosPermitidos(dur, ds[0], CFG).includes(r.horario)) return 'Escolha o horário de início';
+  const ok = (d, h) => horariosDaData(ctx, dur, d).includes(h);
+  if (!ok(ds[0], r.horario)) return 'Escolha o horário de início';
   if (r.modalidade === 'pacote') {
     if (r.manterHorario === null) return 'Escolha se mantém o horário nas próximas diárias';
     if (r.manterHorario === false) {
-      const d = ds.find((x) => !horariosPermitidos(dur, x, CFG).includes(r.horarios[x] || ''));
+      const d = ds.find((x) => !ok(x, r.horarios[x] || ''));
       if (d) return `Escolha o horário de ${formatarDataCurta(d)}`;
     } else {
-      const d = ds.find((x) => !horariosPermitidos(dur, x, CFG).includes(r.horario));
+      const d = ds.find((x) => !ok(x, r.horario));
       if (d) return `${formatarDataCurta(d)}: o horário ${r.horario} não cabe no expediente deste dia`;
     }
   }
@@ -81,7 +99,7 @@ export function faltaDatas(ctx) {
 export function passoDatas(ctx) {
   const r = estado();
   if (r.modalidade === 'multi_profissional' && !(r.qtdProfissionais >= 2)) r.qtdProfissionais = 2;
-  const min = somarDias(ctx.hoje, CFG.regrasCalendario.antecedenciaMinimaDias ?? 1);
+  const min = somarDias(ctx.hoje, CFG.PRECOS.v3.antecedenciaMinimaDias ?? CFG.regrasCalendario.antecedenciaMinimaDias ?? 1);
   const max = somarDias(ctx.hoje, CFG.regrasCalendario.horizonteMaximoDias ?? 120);
   const blocoFreq = el('div', { class: 'bloco-frequencia' });
   const blocoQtd = el('div', { class: 'bloco-quantidade' });
@@ -99,7 +117,8 @@ export function passoDatas(ctx) {
   const cal = criarCalendario({
     min, max, inicial: r.datas[0], rotulo: T3.tituloDatas,
     escolhidas: () => r.datas,
-    motivo: (d) => motivoDataIndisponivel(d, ctx.hoje, CFG),
+    motivo: (d) => motivoDataIndisponivel(d, ctx.hoje, CFG) || (r.modalidade === 'pacote' && !r.datas.includes(d) && foraDaValidade(d, r.datas) ? T3.foraValidade : null)
+      || (d === ctx.hoje && !horariosDaData(ctx, r.duracaoHoras || 2, d).length ? 'sem horário disponível hoje' : null),
     marcador: (d) => (ehFeriado(d, CFG) ? { classe: 'cal-feriado', rotulo: T3.feriadoTaxa } : ehSabado(d) ? { classe: 'cal-sabado', rotulo: T3.sabadoTaxa } : null),
     aoEscolher: (d) => {
       aviso.textContent = '';
@@ -108,6 +127,7 @@ export function passoDatas(ctx) {
       if (r.datas.includes(d)) { mudarDatas(r.datas.filter((x) => x !== d)); return; }
       if (!r.datas.length && r.frequencia !== 'datas') { mudarDatas(ocorrencias(d, r.frequencia, Math.max(2, r.qtdDiarias || 4), ctx.hoje)); return; }
       if (r.datas.length >= LIMITE.maximoDiarias) { aviso.textContent = `No máximo ${LIMITE.maximoDiarias} diárias por solicitação.`; return; }
+      if (foraDaValidade(d, r.datas)) { aviso.textContent = T3.validadePacote; return; }
       mudarDatas([...r.datas, d]);
     },
   });
@@ -115,8 +135,8 @@ export function passoDatas(ctx) {
   function desenharFreq() {
     if (r.modalidade !== 'pacote') { trocar(blocoFreq); return; }
     const g = cardsEscolha({
-      nome: 'frequencia', legenda: T3.frequencia, valor: r.frequencia, colunas: 4,
-      opcoes: ['semanal', 'quinzenal', 'mensal', 'datas'].map((k) => ({ valor: k, titulo: T3.frequencias[k] })),
+      nome: 'frequencia', legenda: T3.frequencia, valor: r.frequencia, colunas: 2,
+      opcoes: FREQS.map((k) => ({ valor: k, titulo: T3.frequencias[k], sub: T3.frequenciasSub[k] })),
       aoMudar: async (v) => {
         if (v === r.frequencia) return;
         if (r.datas.length) {
@@ -127,7 +147,7 @@ export function passoDatas(ctx) {
         r.frequencia = v; salvar(); cal.atualizar(); desenharChips(); desenharQtd(); desenharHorario();
       },
     });
-    trocar(blocoFreq, g.raiz);
+    trocar(blocoFreq, g.raiz, el('p', { class: 'alerta alerta-info validade-pacote', dataset: { aviso: 'validade' }, text: T3.validadePacote }));
   }
   function desenharQtd() {
     if (r.modalidade === 'multi_profissional') {
@@ -166,13 +186,13 @@ export function passoDatas(ctx) {
     const ds = r.datas;
     if (!ds.length) { trocar(horario); return; }
     const dur = r.duracaoHoras || 2;
-    const principal = seletorHorario({ id: 'horario', duracaoHoras: dur, data: ds[0], valor: r.horario, aoMudar: (v) => { r.horario = v; salvar(); desenharIndividuais(); } });
+    const principal = seletorHorario({ id: 'horario', duracaoHoras: dur, data: ds[0], quando: ctx.quando(), valor: r.horario, aoMudar: (v) => { r.horario = v; salvar(); desenharIndividuais(); } });
     const individuais = el('div', { class: 'horarios-individuais' });
     function desenharIndividuais() {
       if (r.modalidade !== 'pacote' || r.manterHorario !== false) { trocar(individuais); return; }
       trocar(individuais, ...ds.map((d) => el('div', { class: 'linha-horario', dataset: { data: d } }, [
         el('span', { class: 'linha-horario-data', text: rotuloData(d, ds) }),
-        seletorHorario({ id: `horario-${d}`, rotulo: formatarDataCurta(d), duracaoHoras: dur, data: d, valor: r.horarios[d] || (d === ds[0] ? r.horario : ''), aoMudar: (v) => { r.horarios[d] = v; salvar(); } }).raiz,
+        seletorHorario({ id: `horario-${d}`, rotulo: formatarDataCurta(d), duracaoHoras: dur, data: d, quando: ctx.quando(), valor: r.horarios[d] || (d === ds[0] ? r.horario : ''), aoMudar: (v) => { r.horarios[d] = v; salvar(); } }).raiz,
       ])));
     }
     let pergunta = null;
@@ -196,7 +216,8 @@ export function passoDatas(ctx) {
   desenharFreq(); desenharQtd(); desenharChips(); desenharHorario();
   return moldura({
     passo: 'datas', titulo: T3.tituloDatas, aoVoltar: ctx.voltar, aoAvancar: ctx.avancar,
-    corpo: [blocoFreq, blocoQtd, cal.raiz, el('p', { class: 'nota-discreta legenda-cal', text: `${T3.domingo} ${T3.sabadoTaxa} ${T3.feriadoTaxa}` }), aviso, chips, horario],
+    corpo: [blocoFreq, blocoQtd, cal.raiz, el('p', { class: 'nota-discreta legenda-cal', text: `${T3.domingo} ${T3.sabadoTaxa} ${T3.feriadoTaxa}` }), aviso, chips, horario,
+      el('p', { class: 'nota-discreta', dataset: { aviso: 'sujeita-analise' }, text: T3.sujeitaAnalise })],
     validar: () => faltaDatas(ctx) || true,
   });
 }

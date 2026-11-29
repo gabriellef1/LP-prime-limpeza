@@ -1,7 +1,7 @@
 // Etapa 2. Identificação (item 5): JÁ SOU CLIENTE (entra com a regra de login atual, sem sair do fluxo) ou AINDA NÃO SOU
 // CLIENTE (cadastro). Não pede CEP antes disso.
-// Cadastro (itens 29 a 34): nome completo (duas palavras), WhatsApp com máscara, validação em tempo real e "Confirme seu
-// WhatsApp" na própria tela, e-mail, CPF com máscara e conferência ao completar 11 dígitos (check "CPF válido"), data de
+// Cadastro (itens 29 a 34 + definitivo 2.1 e 2.2): nome completo (duas palavras, avisado ao sair do campo), WhatsApp com
+// máscara e o quadro "Confirme seu WhatsApp" (confirmado no Continuar), e-mail, CPF com máscara e conferência ao completar 11 dígitos (check "CPF válido"), data de
 // nascimento com maioridade pela data inteira. Ao concluir, o cadastro é SALVO (item 34) mesmo que a solicitação não seja
 // enviada; a resposta do servidor é sempre a mesma (não revela CPF já cadastrado) e traz o ticket do fluxo.
 import { iconeHTML } from '../../ds/icones.js';
@@ -89,6 +89,16 @@ export function passoCadastro(ctx) {
   } else {
     c.nome = campo({ id: 'nome', rotulo: T3.nomeCompleto, valor: k.nome, attrs: { autocomplete: 'name', maxlength: 120 } });
   }
+  // definitivo 2.1: nome incompleto avisado ao sair do campo, junto dele (e some quando corrige)
+  const campoNome = c.nome || c.responsavel;
+  const msgNome = empresa() ? 'Informe o nome completo do responsável.' : T3.nomeErro;
+  const conferirNome = (sair) => {
+    const v = campoNome.input.value.trim();
+    if (V.ehNomeCompleto(v.replace(/\s+/g, ' '))) campoNome.erro('');
+    else if (sair && v) campoNome.erro(msgNome);
+  };
+  campoNome.input.addEventListener('blur', () => conferirNome(true));
+  campoNome.input.addEventListener('input', () => { if (campoNome.raiz.classList.contains('invalido') || campoNome.input.getAttribute('aria-invalid') === 'true') conferirNome(false); });
   c.telefone = campo({ id: 'telefone', rotulo: 'WhatsApp', tipo: 'tel', valor: V.mascaraTelefone(k.telefone), mascara: V.mascaraTelefone, attrs: { autocomplete: 'tel-national', inputmode: 'tel', maxlength: 15, placeholder: '(XX) XXXXX-XXXX' } });
   c.email = campo({ id: 'email', rotulo: 'E-mail', tipo: 'email', valor: k.email, attrs: { autocomplete: 'email', maxlength: 254 } });
   if (!empresa()) {
@@ -127,17 +137,12 @@ export function passoCadastro(ctx) {
       if (d.length >= 10) c.telefone.erro(T3.whatsappInvalido);
       return;
     }
-    if (r.telefoneConfirmado === d) {
-      trocar(confirmacao, el('p', { class: 'alerta alerta-ok', dataset: { whatsapp: 'confirmado' } }, [svg(ICONE_CHECK), ` WhatsApp confirmado: ${V.mascaraTelefone(d)}`]));
-      return;
-    }
-    const bOk = el('button', { type: 'button', class: 'btn btn-primario btn-p', dataset: { acao: 'confirmar-whatsapp' }, text: T3.confirmarNumero });
-    const bCorrigir = el('button', { type: 'button', class: 'btn btn-secundario btn-p', text: T3.corrigir });
-    bOk.addEventListener('click', () => { r.telefoneConfirmado = d; salvar(); desenharConfirmacao(); c.email.input.focus(); });
+    // definitivo 2.2: descrição nova, número em destaque abaixo, só "Corrigir"; a confirmação acontece no Continuar
+    const bCorrigir = el('button', { type: 'button', class: 'btn btn-secundario btn-p', dataset: { acao: 'corrigir-whatsapp' }, text: T3.corrigir });
     bCorrigir.addEventListener('click', () => { c.telefone.input.focus(); c.telefone.input.select(); });
     trocar(confirmacao, el('div', { class: 'cartao-confirma', role: 'group', 'aria-labelledby': 'confirma-titulo' }, [
       el('h3', { id: 'confirma-titulo', text: T3.confirmeWhatsapp }), el('p', { text: T3.confirmeWhatsappTexto }),
-      el('p', { class: 'numero-confirma', text: V.mascaraTelefone(d) }), el('div', { class: 'acoes-confirma' }, [bOk, bCorrigir]),
+      el('p', { class: 'numero-confirma', text: V.mascaraTelefone(d) }), el('div', { class: 'acoes-confirma' }, [bCorrigir]),
     ]));
   };
   c.telefone.input.addEventListener('input', () => { if (r.telefoneConfirmado && r.telefoneConfirmado !== V.soDigitos(c.telefone.input.value)) { r.telefoneConfirmado = ''; salvar(); } desenharConfirmacao(); });
@@ -158,8 +163,9 @@ export function passoCadastro(ctx) {
         ? { tipo: 'empresa', responsavel: k.responsavel, razaoSocial: k.razaoSocial, cnpj: k.cnpj, telefone: k.telefone, email: k.email }
         : { tipo: 'residencial', nome: k.nome, telefone: k.telefone, email: k.email, cpf: mem.cpf, dataNascimento: mem.dataNascimento };
       const { erros } = V.validarCadastroV3(dados, ctx.hoje);
-      if (!erros.telefone && r.telefoneConfirmado !== V.soDigitos(k.telefone)) erros.telefone = 'Confirme seu WhatsApp para continuar.';
       if (Object.keys(erros).length) { aplicarErros(erros, c); return false; }
+      // definitivo 2.2: clicar em Continuar, com o número válido à vista no quadro, é a confirmação do WhatsApp
+      r.telefoneConfirmado = V.soDigitos(k.telefone); salvar();
       // salva o cadastro (item 34): chave nova se os dados mudaram desde a última tentativa
       const conteudo = JSON.stringify(dados);
       if (ctx.cadastroConteudo !== conteudo) { r.chaveCadastro = crypto.randomUUID(); ctx.cadastroConteudo = conteudo; salvar(); }

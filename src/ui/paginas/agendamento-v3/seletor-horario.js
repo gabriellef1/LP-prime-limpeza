@@ -12,9 +12,9 @@ let seq = 0;
  * @param {{id?:string, rotulo?:string, duracaoHoras:number, data?:string, valor:string, aoMudar:(hhmm:string)=>void}} op
  * valor fora do permitido (duração mudou) vira vazio.
  */
-export function seletorHorario({ id, rotulo, duracaoHoras, data, valor, aoMudar }) {
+export function seletorHorario({ id, rotulo, duracaoHoras, data, valor, aoMudar, quando }) {
   const sid = id || `horario-${++seq}`;
-  const opc = opcoesHoraMinuto(duracaoHoras || 2, data, CFG);
+  const opc = opcoesHoraMinuto(duracaoHoras || 2, data, CFG, quando); // 16.1: hoje, só os horários que ainda não passaram
   let [h, m] = /^\d\d:\d\d$/.test(valor || '') ? valor.split(':') : ['', ''];
   if (!opc.minutos[h]?.includes(m)) { h = opc.horas.includes(h) ? h : ''; m = ''; }
   const selHora = el('select', { id: `${sid}-hora`, class: 'sel-hora', 'aria-label': `${rotulo || T3.horarioInicio}: ${T3.hora}` },

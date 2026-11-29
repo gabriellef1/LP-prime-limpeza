@@ -130,7 +130,7 @@ t.teste('3 profissionais no mesmo dia em endereços diferentes (uma em Contagem 
     await p.locator(`input[name="uso-p${i}"][value="unico"]`).evaluate((x) => x.click());
   }
   await continuar(p); await p.waitForSelector('[data-valor=total]', { timeout: 30000 }); await semOverflow(p);
-  assert.match(await valores(p), /3 profissionais × R\$175,00[\s\S]*Deslocamento \(Contagem\)[\s\S]*\+ R\$10,00[\s\S]*Desconto por profissionais:[\s\S]*– R\$20,00[\s\S]*R\$515,00/);
+  assert.match(await valores(p), /Valor dos serviços \(3 profissionais\)[\s\S]*R\$525,00[\s\S]*Adicional de deslocamento, Contagem[\s\S]*\+ R\$10,00[\s\S]*Desconto por profissionais[\s\S]*– R\$20,00[\s\S]*R\$515,00/);
   const numero = await aceitarEEnviar(p);
   const ped = await pedidoDo(numero);
   const ats = await atendimentosDo(ped.id);
@@ -146,9 +146,9 @@ t.teste('pacote semanal de 5 com desconto; trocar a frequência pede confirmaç�
   const p = await pagina(390);
   await inicio(p, BASE); await cadastro(p, await pessoa()); await p.waitForSelector('[data-passo=endereco]', { timeout: 30000 });
   await enderecoNovo(p); await local(p);
-  await marcar(p, 'modalidade', 'pacote'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
   const d1 = diaUtil(3);
-  await marcar(p, 'frequencia', 'quinzenal'); await escolherData(p, d1);
+  await marcar(p, 'frequencia', 'datas'); await escolherData(p, d1);
   await marcar(p, 'frequencia', 'semanal'); await p.waitForSelector('dialog.dialogo-confirmar');
   assert.match(await p.locator('dialog.dialogo-confirmar').innerText(), new RegExp(T3.alterarFrequenciaTexto.replace(/[.?]/g, '\\$&')));
   await p.getByRole('button', { name: 'Alterar', exact: true }).click();
@@ -160,8 +160,8 @@ t.teste('pacote semanal de 5 com desconto; trocar a frequência pede confirmaç�
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]'); await continuar(p);
   await p.waitForSelector('[data-valor=total]', { timeout: 30000 });
   const v = await valores(p);
-  assert.match(v, /5 diárias × R\$175,00[\s\S]*Desconto do pacote:/);
-  assert.ok(v.includes(T3.pagamentoPacote), 'texto de pagamento do pacote');
+  assert.match(v, /Valor dos serviços \(5 diárias\)[\s\S]*Desconto do pacote/);
+  assert.match(await p.locator('[data-bloco=pagamento]').innerText(), /Pagamento em duas etapas: 50% \+ 50%[\s\S]*A segunda parcela deverá ser paga antes da terceira diária/);
   const numero = await aceitarEEnviar(p);
   const ped = await pedidoDo(numero);
   const ats = await atendimentosDo(ped.id);
@@ -180,7 +180,7 @@ t.teste('pacote com endereço novo numa diária: aviso na configuração e flag 
   const p = await pagina(390);
   await inicio(p, BASE); await entrarNoFluxo(p, S.ana.email, S.ana.cpf.slice(0, 6));
   await continuar(p); await p.waitForSelector('[data-passo=local]'); await local(p);
-  await marcar(p, 'modalidade', 'pacote'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
   await marcar(p, 'frequencia', 'semanal'); await escolherData(p, diaUtil(8));
   await horario(p, 'horario', '10', '00'); await marcar(p, 'manterHorario', 'sim');
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]');
@@ -189,7 +189,8 @@ t.teste('pacote com endereço novo numa diária: aviso na configuração e flag 
   await c.locator('select[id^=end-]').selectOption('outro');
   await p.locator(`#cep-${datas[1]}`).fill('30140000'); await c.locator('.endereco-extra [data-regiao=atendida]').waitFor({ timeout: 15000 });
   await p.fill(`#num-${datas[1]}`, '12'); await p.selectOption(`#tipo-${datas[1]}`, 'Casa');
-  await p.locator(`input[name="uso-${datas[1]}"][value="unico"]`).evaluate((x) => x.click());
+  // 5.2: no pacote o endereço novo precisa ser salvo (o eventual é recusado)
+  await p.locator(`input[name="uso-${datas[1]}"][value="salvar"]`).evaluate((x) => x.click());
   await p.locator('[data-aviso=pacote-endereco-novo]').waitFor();
   await continuar(p); await p.waitForSelector('[data-valor=total]', { timeout: 30000 });
   const numero = await aceitarEEnviar(p);
@@ -217,13 +218,14 @@ t.teste('cupom válido aplicado e inválido com a mensagem literal; consumo só 
     const p = await pagina(390);
     await inicio(p, BASE); await cadastro(p, await pessoa()); await p.waitForSelector('[data-passo=endereco]', { timeout: 30000 });
     await enderecoNovo(p); await local(p); await avulsa(p, diaUtil(4));
+    await p.getByRole('button', { name: '+ Adicionar cupom' }).click();
     await p.fill('#cupom', 'naoexiste'); await p.getByRole('button', { name: 'Aplicar' }).click();
     await p.waitForFunction(() => /inválido/.test(document.querySelector('#cupom-msg')?.textContent || ''));
     assert.equal(await p.locator('#cupom-msg').textContent(), 'Cupom inválido ou indisponível.');
     await p.fill('#cupom', codigo.toLowerCase()); await p.getByRole('button', { name: 'Aplicar' }).click();
     await p.waitForFunction(() => /aplicado/.test(document.querySelector('#cupom-msg')?.textContent || ''));
     assert.equal(await p.locator('#cupom-msg').textContent(), 'Cupom aplicado!');
-    assert.match(await valores(p), new RegExp(`Cupom ${codigo}:[\\s\\S]*– R\\$15,00`));
+    assert.match(await valores(p), new RegExp(`Cupom ${codigo}[\\s\\S]*– R\\$15,00`));
     assert.equal(await p.locator('[data-valor=total]').textContent(), 'R$160,00');
     const ped = await pedidoDo(await aceitarEEnviar(p));
     assert.equal(ped.cupom_id, cupom.id); assert.equal(ped.total, 16000);
@@ -243,15 +245,15 @@ t.teste('desconto especial não cumulativo substitui o desconto do pacote (clien
   const p = await pagina(390);
   await inicio(p, BASE); await entrarNoFluxo(p, S.ana.email, S.ana.cpf.slice(0, 6));
   await continuar(p); await p.waitForSelector('[data-passo=local]'); await local(p);
-  await marcar(p, 'modalidade', 'pacote'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
   // série semanal sem feriado nem sábado (com feriado, a taxa entra no subtotal e o desconto deixa de ser R$70)
   await marcar(p, 'frequencia', 'semanal'); await escolherData(p, semanaLimpa(10));
   await horario(p, 'horario', '08', '00'); await marcar(p, 'manterHorario', 'sim');
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]'); await continuar(p);
   await p.waitForSelector('[data-valor=total]', { timeout: 30000 });
-  await p.waitForFunction(() => /Total:/.test(document.querySelector('[data-bloco=valores]')?.innerText || ''));
+  await p.waitForFunction(() => /Total estimado/.test(document.querySelector('[data-bloco=valores]')?.innerText || ''));
   const v = await valores(p);
-  assert.match(v, /Desconto especial:[\s\S]*– R\$70,00/, v);
+  assert.match(v, /Desconto especial[\s\S]*– R\$70,00/, v);
   assert.ok(!/Desconto do pacote/.test(v), 'não acumula com o do pacote');
   const ped = await pedidoDo(await aceitarEEnviar(p));
   assert.ok(ped.condicao_comercial_id); assert.equal(ped.total, 63000);
@@ -273,7 +275,7 @@ t.teste('empresa com faturamento autorizado: texto do faturamento na revisão; c
   await inicio(p, BASE, { segmento: 'empresa', servico: 'empresarial' }); await entrarNoFluxo(p, emp.email, emp.cnpj.slice(0, 6));
   await enderecoNovo(p, { cep: '32010000', tipo: 'Escritório' }); await local(p, 'empresarial', { refeicao: 'nao' });
   await avulsa(p, diaUtil(5));
-  assert.ok((await valores(p)).includes(T3.pagamentoFaturamento));
+  assert.ok((await p.locator('[data-bloco=pagamento]').innerText()).includes(T3.pagamentoFaturamento));
   const ped = await pedidoDo(await aceitarEEnviar(p));
   await rpc('confirmar_disponibilidade', { p_id: ped.id, p_dados: {}, p_chave: `cd-${randomUUID()}` });
   const gs = await sql('select parcela, brcode is null sem_pix from public.pagamentos where pedido_id = $1', [ped.id]);
@@ -292,7 +294,7 @@ t.teste('duração menor que a sugerida: alerta, justificativa gravada no atendi
   await marcar(p, 'duracaoHoras', '4');
   await p.locator('[data-alerta=duracao-menor]').waitFor();
   await p.fill('#justificativa', 'Só alguns cômodos (teste)');
-  await p.getByRole('button', { name: 'Estou ciente e quero continuar' }).click();
+  await p.locator('#ciente-duracao').check();
   await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
   await avulsa(p, diaUtil(6));
   const [a] = await atendimentosDo((await pedidoDo(await aceitarEEnviar(p))).id);

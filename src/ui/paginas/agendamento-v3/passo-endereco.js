@@ -1,8 +1,9 @@
 // Etapa 3. Endereço do atendimento (itens 6 a 9).
 // - Cliente que entrou: escolhe um endereço salvo ou "Adicionar novo endereço"; em cada salvo, "Substituir endereço" (o
 //   anterior fica inativo, nunca apagado) e, discreto, "Solicitar remoção" (WhatsApp com o endereço já na mensagem).
-// - Endereço novo (inclusive de quem já é cliente): CEP primeiro ("Informe o CEP do local do atendimento"); fora da área, o
-//   texto do item 6 e "Falar com a Prime", sem prosseguir. Atendido: os campos do item 7 aparecem na MESMA tela, tipo do
+// - Endereço novo (inclusive de quem já é cliente): CEP primeiro ("Informe o CEP do local do atendimento"); as três
+//   mensagens do definitivo 3.1 (atendido, fora da cobertura automática com "Falar com a Prime", CEP não localizado).
+// - Definitivo 4.1: tipos com unidade pedem o complemento; 4.2 e 4.3: textos novos do uso do endereço. Atendido: os campos do item 7 aparecem na MESMA tela, tipo do
 //   imóvel filtrado pelo segmento (item 8) e "Como deseja utilizar este endereço?" com a identificação opcional só no salvo.
 import { el, trocar, cardsEscolha, moldura } from './ui.js';
 import { campo, aplicarErros } from '../../form.js';
@@ -14,7 +15,7 @@ import { hrefSeguro } from '../../dom.js';
 import { executarAcao, mensagemErro } from '../../acoes.js';
 import { botaoWhatsAppManual } from '../../whatsapp-manual.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
-import { T3 } from '../../../config/agendamento-v3.js';
+import { T3, TIPOS_COM_UNIDADE } from '../../../config/agendamento-v3.js';
 import { regiaoV3 } from '../../../domain/agendamento-v3.js';
 import * as V from '../../../domain/validacao.js';
 import { estado, salvar, logada, vazioEndereco } from './estado.js';
@@ -86,7 +87,7 @@ async function validarEndereco(ctx, raiz) {
     return r.endereco.cepSituacao === 'nao_atendida' ? T3.foraArea : 'Aguarde a verificação do CEP';
   }
   const tipos = ctx.conteudo.tiposImovel[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
-  const erros = V.validarEnderecoV3(r.endereco.novo, tipos);
+  const erros = V.validarEnderecoV3(r.endereco.novo, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE);
   if (Object.keys(erros).length) { aplicarErros(erros, ctx.camposEndereco || {}); return false; }
   if (r.endereco.substituindo) {
     const b = raiz.closest('form')?.querySelector('button[type=submit]');
@@ -113,7 +114,7 @@ function formularioNovo(ctx, redesenhar) {
   let ultimo = '';
   const mostrar = () => {
     if (r.endereco.cepSituacao === 'atendida') {
-      trocar(status, el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: `Atendemos ${n.cidade}.` }));
+      trocar(status, el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: T3.cepAtendido })); // definitivo 3.1
       desenharDetalhes();
     } else if (r.endereco.cepSituacao === 'nao_atendida') {
       trocar(detalhes);
@@ -143,7 +144,7 @@ function formularioNovo(ctx, redesenhar) {
     const res = await buscarCEP(d);
     if (V.soDigitos(cep.input.value) !== d) return; // CEP mudou enquanto buscava: resposta velha não vale
     if (!res) { Object.assign(n, { logradouro: '', bairro: '', cidade: '', uf: 'MG' }); r.endereco.cepSituacao = 'manual'; salvar(); mostrar(); return; }
-    if (res.naoExiste) { r.endereco.cepSituacao = ''; salvar(); trocar(status); cep.erro('CEP não encontrado. Confira os números.'); return; }
+    if (res.naoExiste) { r.endereco.cepSituacao = ''; salvar(); trocar(status); cep.erro(T3.cepNaoLocalizado); return; } // 3.1: CEP inexistente ≠ fora da cobertura
     Object.assign(n, { logradouro: res.logradouro || n.logradouro, bairro: res.bairro || n.bairro, cidade: res.cidade || '', uf: res.uf || 'MG' });
     const reg = regiaoV3(n, CFG);
     r.endereco.cepSituacao = reg && !reg.sobConsulta ? 'atendida' : 'nao_atendida';
@@ -172,7 +173,12 @@ function formularioNovo(ctx, redesenhar) {
       trocar(outro, c.tipoImovelOutro.raiz);
     };
     for (const k of ['logradouro', 'numero', 'complemento', 'bairro', 'pontoReferencia']) c[k].input.addEventListener('input', () => { n[k] = c[k].input.value; salvar(); });
-    c.tipoImovel.input.addEventListener('change', () => { n.tipoImovel = c.tipoImovel.input.value; salvar(); desenharOutro(); if (n.tipoImovel === 'Outro') c.tipoImovelOutro?.input.focus(); });
+    // definitivo 4.1: nos tipos com unidade o complemento passa a ser obrigatório (o rótulo avisa); casa e os demais seguem opcionais
+    const comUnidade = ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE;
+    const rotuloComp = c.complemento.raiz.querySelector('label');
+    const marcarUnidade = () => { if (rotuloComp) rotuloComp.textContent = comUnidade.includes(n.tipoImovel) ? 'Complemento (identificação da unidade)' : 'Complemento'; if (!comUnidade.includes(n.tipoImovel)) c.complemento.erro(''); };
+    c.tipoImovel.input.addEventListener('change', () => { n.tipoImovel = c.tipoImovel.input.value; salvar(); desenharOutro(); marcarUnidade(); if (n.tipoImovel === 'Outro') c.tipoImovelOutro?.input.focus(); });
+    marcarUnidade();
     desenharOutro();
     ctx.camposEndereco = c;
     if (ctx.errosPendentes) { const ep = ctx.errosPendentes; ctx.errosPendentes = null; queueMicrotask(() => aplicarErros(Object.fromEntries(Object.entries(ep).map(([k, v]) => [k.replace('endereco.', ''), v])), c)); }
@@ -193,7 +199,7 @@ function formularioNovo(ctx, redesenhar) {
       });
       ctx.grupoUso = g;
       desenharApelido();
-      uso = [g.raiz, apelido];
+      uso = [g.raiz, apelido, el('p', { class: 'nota-discreta', dataset: { aviso: 'outros-imoveis' }, text: T3.outrosImoveis })]; // definitivo 4.3
     } else {
       const a = campo({ id: 'apelido', rotulo: T3.apelido, ajuda: `${T3.apelidoAjuda} ${T3.apelidoEx}`, valor: r.endereco.apelido, attrs: { maxlength: 40 } });
       a.input.addEventListener('input', () => { r.endereco.apelido = a.input.value; salvar(); });

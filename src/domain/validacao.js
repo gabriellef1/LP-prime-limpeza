@@ -352,8 +352,12 @@ export function validarCadastroV3(d = {}, hoje) {
  * Endereço novo do fluxo v3 (itens 6 a 8): os campos do endereço, ponto de referência (até 120) e tipo do imóvel da lista do
  * segmento ("Outro" pede o texto, 2 a 40). @returns {Object<string,string>} campo -> erro (sem o prefixo "endereco.")
  */
-export function validarEnderecoV3(e = {}, tiposDoSegmento = []) {
+export function validarEnderecoV3(e = {}, tiposDoSegmento = [], tiposComUnidade = []) {
   const erros = validarEndereco(e);
+  // definitivo 4.1: apartamento, sala comercial e afins pedem a identificação da unidade (o Complemento); casa não
+  if (tiposComUnidade.includes(String(e.tipoImovel ?? '').trim()) && !String(e.complemento ?? '').trim() && !erros.complemento) {
+    erros.complemento = 'Informe a identificação da unidade (bloco, torre, andar, apartamento ou sala).';
+  }
   const pr = String(e.pontoReferencia ?? '').trim().replace(/\s+/g, ' ');
   if (pr.length > 120) erros.pontoReferencia = 'Máximo de 120 caracteres';
   const t = String(e.tipoImovel ?? '').trim();

@@ -2,20 +2,21 @@
 // um por profissional ("Profissional 1") e "+ Adicionar profissional". Cada um com Serviço, Endereço, Duração e Horário,
 // por seleção (sem formulário extenso); só o primeiro aberto. Endereço novo num card: CEP + número + tipo, validado
 // pela área atendida (item 6). Pacote com endereço novo: "Novo endereço no pacote" (item 46); a Prime valida.
+// Definitivo: cada card só oferece as durações do serviço dele (D1); endereço "Usar somente nesta contratação" num pacote
+// bloqueia com a mensagem do 5.2; a duração insuficiente é conferida uma vez só, na revisão (8.5), sem alerta por card (G1).
 import { el, trocar, cardsEscolha, moldura } from './ui.js';
 import { campo, aplicarErros } from '../../form.js';
 import { seletorHorario } from './seletor-horario.js';
 import { buscarCEP } from '../../../services/cep.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { SERVICOS_AGENDAMENTO as SERVICOS } from '../../../config/agendamento.js';
-import { T3 } from '../../../config/agendamento-v3.js';
-import { horariosPermitidos, regiaoV3 } from '../../../domain/agendamento-v3.js';
+import { T3, TIPOS_COM_UNIDADE } from '../../../config/agendamento-v3.js';
+import { regiaoV3, duracoesDoServico } from '../../../domain/agendamento-v3.js';
 import * as V from '../../../domain/validacao.js';
 import { estado, salvar, logada, vazioEndereco } from './estado.js';
 import { linhas, resolverEndereco } from './pedido.js';
 import { enderecoEmLinha } from './passo-endereco.js';
-import { rotuloData } from './passo-datas.js';
-import { recomendacao } from './passo-local.js';
+import { rotuloData, horariosDaData } from './passo-datas.js';
 
 const P = CFG.PRECOS;
 
@@ -46,21 +47,20 @@ export function faltaConfiguracao(ctx) {
   const tipos = ctx.conteudo.tiposImovel[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
   for (const l of linhas()) {
     if (!servicos.includes(l.servico)) return `${l.rotulo}: escolha o serviço`;
-    if (!P.duracoes[l.duracaoHoras]) return `${l.rotulo}: escolha a duração`;
+    if (!duracoesDoServico(l.servico, CFG).includes(Number(l.duracaoHoras))) return `${l.rotulo}: escolha a duração`;
     if (Number(l.duracaoHoras) === 2 && l.servico !== 'passadoria' && l.servico === r.servico && Number(r.caracteristicas?.metragem) > P.duracoes[2].metragemMaxima) return `${l.rotulo}: a diária de 2 horas é só para locais até ${P.duracoes[2].metragemMaxima} m²`;
-    if (!horariosPermitidos(l.duracaoHoras, l.data, CFG).includes(l.horaInicio)) return `${l.rotulo}: escolha o horário`;
+    if (!horariosDaData(ctx, l.duracaoHoras, l.data).includes(l.horaInicio)) return `${l.rotulo}: escolha o horário`;
     if (l.endereco === 'outro') return `${l.rotulo}: informe o outro endereço`;
     if (l.endereco.startsWith('extra:')) {
       const e = r.enderecosExtras[Number(l.endereco.slice(6))];
-      const er = e ? V.validarEnderecoV3(e, tipos) : { cep: 'Informe o CEP' };
+      const er = e ? V.validarEnderecoV3(e, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE) : { cep: 'Informe o CEP' };
       if (Object.keys(er).length) return `${l.rotulo}: ${Object.values(er)[0]}`;
       const reg = regiaoV3(e, CFG);
       if (!reg || reg.sobConsulta) return `${l.rotulo}: ${T3.foraArea}`;
       if (!e.uso) return `${l.rotulo}: escolha como deseja utilizar este endereço`;
+      if (r.modalidade === 'pacote' && e.uso === 'unico') return `${l.rotulo}: ${T3.enderecoEventualPacote}`;
     }
     if (!resolverEndereco(l.endereco, ctx)) return `${l.rotulo}: escolha o endereço`;
-    const rec = l.servico === r.servico ? recomendacao().horas : null;
-    if (rec && l.duracaoHoras < rec && !(r.cienteMenor && l.duracaoHoras >= r.duracaoHoras) && !r.itens[l.chave]?.ciente) return `${l.rotulo}: confirme a duração menor que a sugerida`;
   }
   return null;
 }
@@ -91,28 +91,27 @@ export function passoConfiguracao(ctx) {
     det.addEventListener('toggle', () => { if (det.open) abertos.add(l.chave); else abertos.delete(l.chave); });
     const corpo = el('div', { class: 'card-config-corpo' });
     const sServ = campo({ id: `serv-${l.chave}`, rotulo: 'Serviço', tipo: 'select', valor: l.servico, opcoes: servicos.map((k) => [k, SERVICOS[k].nome]) });
-    sServ.input.addEventListener('change', () => { x.servico = sServ.input.value; salvar(); desenhar(); });
+    sServ.input.addEventListener('change', () => {
+      x.servico = sServ.input.value;
+      // D1: a duração que o novo serviço não oferece cai pra menor que ele tem
+      if (!duracoesDoServico(x.servico, CFG).includes(Number(l.duracaoHoras))) x.duracaoHoras = duracoesDoServico(x.servico, CFG).find((h) => h >= l.duracaoHoras) || duracoesDoServico(x.servico, CFG)[0];
+      r.cienteFinal = false; salvar(); desenhar();
+    });
     const sEnd = campo({ id: `end-${l.chave}`, rotulo: 'Endereço', tipo: 'select', valor: l.endereco, opcoes: opcoesEndereco(ctx) });
     sEnd.input.addEventListener('change', () => {
       if (sEnd.input.value === 'outro') { r.enderecosExtras.push({ ...vazioEndereco(), uso: '' }); x.endereco = `extra:${r.enderecosExtras.length - 1}`; } else x.endereco = sEnd.input.value;
       salvar(); desenhar();
     });
-    const sDur = campo({ id: `dur-${l.chave}`, rotulo: 'Duração', tipo: 'select', valor: String(l.duracaoHoras), opcoes: Object.keys(P.duracoes).map((h) => [h, `${h} horas`]) });
-    sDur.input.addEventListener('change', () => { x.duracaoHoras = Number(sDur.input.value); x.ciente = false; salvar(); desenhar(); });
+    const sDur = campo({ id: `dur-${l.chave}`, rotulo: 'Duração', tipo: 'select', valor: String(l.duracaoHoras), opcoes: duracoesDoServico(l.servico, CFG).map((h) => [String(h), `${h} horas`]) });
+    sDur.input.addEventListener('change', () => { x.duracaoHoras = Number(sDur.input.value); r.cienteFinal = false; salvar(); desenhar(); });
     const individual = r.modalidade === 'pacote' ? r.manterHorario === false : (r.manterHorario === false && i > 0);
     // horário: individual (escolhido aqui) ou o mesmo de todas (só leitura; muda na tela de datas)
     const hora = individual ? seletorHorario({
-      id: `hora-${l.chave}`, rotulo: `Horário (${titulo})`, duracaoHoras: l.duracaoHoras, data: l.data, valor: l.horaInicio,
+      id: `hora-${l.chave}`, rotulo: `Horário (${titulo})`, duracaoHoras: l.duracaoHoras, data: l.data, quando: ctx.quando(), valor: l.horaInicio,
       aoMudar: (v) => { if (r.modalidade === 'pacote') r.horarios[l.data] = v; else x.horaInicio = v; salvar(); resumo.textContent = `${SERVICOS[l.servico]?.nome} • ${l.duracaoHoras}h • ${v || '--:--'}`; },
-    }) : { raiz: el('p', { class: 'mudo', text: horariosPermitidos(l.duracaoHoras, l.data, CFG).includes(l.horaInicio) ? `${l.horaInicio} (o mesmo em todas)` : `O horário ${l.horaInicio} não cabe com ${l.duracaoHoras} horas: escolha horários individuais na etapa anterior.` }) };
+    }) : { raiz: el('p', { class: 'mudo', text: horariosDaData(ctx, l.duracaoHoras, l.data).includes(l.horaInicio) ? `${l.horaInicio} (o mesmo em todas)` : `O horário ${l.horaInicio} não cabe com ${l.duracaoHoras} horas: escolha horários individuais na etapa anterior.` }) };
     const extra = l.endereco.startsWith('extra:') ? formularioExtra(Number(l.endereco.slice(6)), l.chave) : null;
-    const rec = l.servico === r.servico ? recomendacao().horas : null;
-    const menor = rec && l.duracaoHoras < rec && !(r.cienteMenor && l.duracaoHoras >= r.duracaoHoras);
-    const alerta = menor ? el('div', { class: 'alerta alerta-aviso' }, [
-      el('p', { class: 'alerta-titulo', text: T3.atencao }), el('p', { text: T3.alertaMenor }),
-      x.ciente ? el('p', { class: 'mudo', text: 'Ciente.' }) : el('button', { type: 'button', class: 'btn btn-secundario btn-p', text: T3.ciente, on: { click: () => { x.ciente = true; salvar(); desenhar(); } } }),
-    ]) : null;
-    corpo.append(sServ.raiz, sEnd.raiz, ...(extra ? [extra] : []), sDur.raiz, ...(alerta ? [alerta] : []),
+    corpo.append(sServ.raiz, sEnd.raiz, ...(extra ? [extra] : []), sDur.raiz,
       el('div', { class: 'campo' }, [el('span', { class: 'rotulo-campo', text: 'Horário' }), hora.raiz]));
     if (r.modalidade === 'multi_profissional' && i >= 2) {
       corpo.append(el('button', { type: 'button', class: 'btn-terciario', text: `Remover ${l.rotulo.toLowerCase()}`, on: { click: () => {
@@ -139,7 +138,7 @@ export function passoConfiguracao(ctx) {
       ultimo = d; e.cep = d; trocar(status, el('p', { class: 'ajuda', text: 'Verificando…' }));
       const res = await buscarCEP(d);
       if (V.soDigitos(cep.input.value) !== d) return;
-      if (!res || res.naoExiste) { trocar(status, el('p', { class: 'erro-campo', text: res?.naoExiste ? 'CEP não encontrado. Confira os números.' : 'Não conseguimos consultar o CEP agora.' })); return; }
+      if (!res || res.naoExiste) { trocar(status, el('p', { class: 'erro-campo', text: res?.naoExiste ? T3.cepNaoLocalizado : 'Não conseguimos consultar o CEP agora.' })); return; }
       Object.assign(e, { logradouro: res.logradouro, bairro: res.bairro, cidade: res.cidade, uf: res.uf || 'MG' });
       salvar();
       const reg = regiaoV3(e, CFG);
@@ -147,6 +146,7 @@ export function passoConfiguracao(ctx) {
       desenhar();
     });
     const partes = [cep.raiz, status];
+    const eventual = el('div', { class: 'aviso-eventual', 'aria-live': 'polite' }); // 5.2
     if (e.cidade && regiaoV3(e, CFG) && !regiaoV3(e, CFG).sobConsulta) {
       const c = {
         logradouro: campo({ id: `rua-${chaveLinha}`, rotulo: 'Rua', valor: e.logradouro, attrs: { maxlength: 120 } }),
@@ -157,7 +157,7 @@ export function passoConfiguracao(ctx) {
       };
       for (const kk of ['logradouro', 'numero', 'complemento', 'bairro']) c[kk].input.addEventListener('input', () => { e[kk] = c[kk].input.value; salvar(); });
       c.tipoImovel.input.addEventListener('change', () => { e.tipoImovel = c.tipoImovel.input.value; salvar(); desenhar(); });
-      partes.push(el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: `Atendemos ${e.cidade}.` }), c.logradouro.raiz, c.numero.raiz, c.complemento.raiz, c.bairro.raiz, c.tipoImovel.raiz);
+      partes.push(el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: T3.cepAtendido }), c.logradouro.raiz, c.numero.raiz, c.complemento.raiz, c.bairro.raiz, c.tipoImovel.raiz);
       if (e.tipoImovel === 'Outro') {
         const o = campo({ id: `tipo-outro-${chaveLinha}`, rotulo: T3.tipoImovelOutro, valor: e.tipoImovelOutro, attrs: { maxlength: 40 } });
         o.input.addEventListener('input', () => { e.tipoImovelOutro = o.input.value; salvar(); });
@@ -166,8 +166,9 @@ export function passoConfiguracao(ctx) {
       partes.push(cardsEscolha({
         nome: `uso-${chaveLinha}`, legenda: T3.usoEndereco, valor: e.uso, colunas: 2,
         opcoes: [{ valor: 'salvar', titulo: T3.salvar, sub: T3.salvarSub }, { valor: 'unico', titulo: T3.unico, sub: T3.unicoSub }],
-        aoMudar: (v) => { e.uso = v; salvar(); atualizarAviso(); },
-      }).raiz);
+        aoMudar: (v) => { e.uso = v; salvar(); atualizarAviso(); trocar(eventual, v === 'unico' && r.modalidade === 'pacote' ? el('p', { class: 'alerta alerta-aviso', role: 'alert', dataset: { aviso: 'endereco-eventual-pacote' }, text: T3.enderecoEventualPacote }) : null); },
+      }).raiz, eventual);
+      if (e.uso === 'unico' && r.modalidade === 'pacote') trocar(eventual, el('p', { class: 'alerta alerta-aviso', dataset: { aviso: 'endereco-eventual-pacote' }, text: T3.enderecoEventualPacote }));
       if (ctx.errosExtra?.[k]) queueMicrotask(() => aplicarErros(ctx.errosExtra[k], c));
     }
     trocar(caixa, el('p', { class: 'subtitulo-passo', text: 'Outro endereço' }), ...partes);

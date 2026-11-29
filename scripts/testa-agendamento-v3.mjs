@@ -4,7 +4,8 @@
 import { criarSuite, assert, lancaCodigo } from './lib-teste.mjs';
 import {
   recomendarDuracao, validarCaracteristicas, horariosPermitidos, opcoesHoraMinuto, cotarV3, descontoQuantidade, marcoSegundaMetade,
-  calcularParcelas, regiaoV3, avaliarCupom, totalAmbientes, ambientesPonderados,
+  calcularParcelas, regiaoV3, avaliarCupom, totalAmbientes, ambientesPonderados, duracoesDoServico, calculoPassadoria, horariosSolicitaveis,
+  motivoDataV3, avaliarDuracao,
 } from '../src/domain/agendamento-v3.js';
 import { CONFIG_PRECOS } from '../src/config/precos.js';
 
@@ -15,6 +16,7 @@ const BH = { cep: '30140071', cidade: 'Belo Horizonte', uf: 'MG' };
 const AMB = (n) => ({ quartos: n, banheiros: 0, salas: 0, cozinhas: 0, areaExterna: 0 });
 const SEM_ANIMAIS = { tem: false };
 const RES = (metragem, ambientes = AMB(1), extra = {}) => ({ metragem, ambientes, animais: SEM_ANIMAIS, ...extra });
+const PECAS = (pecasPorTipo) => ({ pecasPorTipo, animais: SEM_ANIMAIS });
 const rec = (servico, car, seg = 'residencial') => recomendarDuracao(servico, car, seg, CFG).horas;
 // terça 13/10 (sem taxa), sábado 17/10, feriado 12/10 (segunda), sábado feriado 15/11/2026 é domingo: usar 02/11 (segunda feriado)
 const AT = (extra = {}) => ({
@@ -26,12 +28,37 @@ const cotar = (p, ctx = {}, cfg = CFG) => cotarV3(p, { hoje: HOJE, ...ctx }, cfg
 // diária de 4h = 17500
 const D4 = 17500;
 
-t.teste('metragem nos limites (tabela 2): 30->2h, 31->4h, 50->4h, 51->6h, 70->6h, 71->8h, 110->8h, 300->8h', () => {
-  assert.deepEqual([30, 31, 50, 51, 70, 71, 110, 300].map((m) => rec('residencial', RES(m))), [2, 4, 4, 6, 6, 8, 8, 8]);
+t.teste('D1: 2 horas só em empresarial, condominial e passadoria; residencial, mudança e eventos têm 4, 6 e 8', () => {
+  assert.deepEqual(['residencial', 'pre_pos_mudanca', 'pre_pos_evento'].map((x) => duracoesDoServico(x, CFG)), [[4, 6, 8], [4, 6, 8], [4, 6, 8]]);
+  assert.deepEqual(['empresarial', 'condominial', 'passadoria'].map((x) => duracoesDoServico(x, CFG)), [[2, 4, 6, 8], [2, 4, 6, 8], [2, 4, 6, 8]]);
 });
 
-t.teste('ambientes nos limites: 3->mantém 2h, 4 em 30 m² sobe uma faixa (4h), 10 em 30 m² sobe só uma (4h)', () => {
-  assert.equal(rec('residencial', RES(30, AMB(3))), 2);
+t.teste('D1: recomendação que daria 2h vira 4h no residencial, na mudança e nos eventos; empresarial e condominial seguem com 2h', () => {
+  assert.equal(rec('residencial', RES(30, AMB(3))), 4);
+  assert.equal(rec('residencial', RES(10)), 4);
+  assert.equal(rec('pre_pos_evento', { metragem: 25, ambientesTotal: 2, momento: 'antes', animais: SEM_ANIMAIS }), 4);
+  assert.equal(rec('pre_pos_mudanca', RES(25, AMB(1), { mobiliado: 'vazio', condicao: 'leve' })), 4);
+  assert.equal(rec('empresarial', RES(40, AMB(2)), 'empresa'), 2);
+  assert.equal(rec('condominial', RES(40, AMB(2)), 'empresa'), 2);
+});
+
+t.teste('D1: o servidor recusa 2h onde não existe (residencial, mudança, eventos) e aceita onde existe', async () => {
+  for (const [servico, car] of [['residencial', RES(25)], ['pre_pos_mudanca', RES(25, AMB(1), { mobiliado: 'vazio', condicao: 'leve' })],
+    ['pre_pos_evento', { metragem: 25, ambientesTotal: 1, momento: 'antes', animais: SEM_ANIMAIS }]]) {
+    const e = await lancaCodigo(() => cotar(PED([AT({ servico, caracteristicas: car, duracaoHoras: 2 })])), 'DADOS_INVALIDOS');
+    assert.match(e.message, /a diária de 2 horas não está disponível para este serviço/);
+  }
+  assert.equal(cotar(PED([AT({ servico: 'empresarial', caracteristicas: RES(30), duracaoHoras: 2 })], { segmento: 'empresa' })).totalCentavos, 13800 + 1000);
+  assert.equal(cotar(PED([AT({ servico: 'passadoria', caracteristicas: PECAS({ diaADia: 5 }), duracaoHoras: 2 })])).totalCentavos, 13800);
+});
+
+t.teste('metragem nos limites (tabela 2, com o piso de 4h): 30->4h, 31->4h, 50->4h, 51->6h, 70->6h, 71->8h, 110->8h, 300->8h', () => {
+  assert.deepEqual([30, 31, 50, 51, 70, 71, 110, 300].map((m) => rec('residencial', RES(m))), [4, 4, 4, 6, 6, 8, 8, 8]);
+});
+
+t.teste('ambientes nos limites: 4 em 30 m² sobe uma faixa (4h), 10 em 30 m² sobe só uma (4h); no empresarial 4 ambientes em 40 m² ficam em 2h', () => {
+  assert.equal(rec('empresarial', RES(40, AMB(4)), 'empresa'), 2);
+  assert.equal(rec('empresarial', RES(40, AMB(5)), 'empresa'), 4);
   assert.equal(rec('residencial', RES(30, AMB(4))), 4);
   assert.equal(rec('residencial', RES(30, AMB(10))), 4);
   assert.equal(rec('residencial', RES(50, AMB(5))), 4);
@@ -48,18 +75,30 @@ t.teste('banheiros e cozinhas pesam 1,5: 2 banheiros + 1 cozinha = 4,5 ambientes
   assert.equal(rec('residencial', RES(50, { banheiros: 2, cozinhas: 1, quartos: 1 })), 6);
 });
 
-t.teste('110 m² com ambientes muito acima: estoura 8h e orienta mais de uma profissional; aviso de 120 m² só acima de 120', () => {
+t.teste('110 m² com ambientes muito acima: estoura 8h e orienta mais de uma profissional (sem número de horas: só "acima de 8")', () => {
   const r = recomendarDuracao('residencial', RES(110, AMB(11)), 'residencial', CFG);
-  assert.deepEqual(r, { horas: null, excedente: true, orientacao: 'mais_profissionais', avisoMetragem: false });
-  assert.equal(recomendarDuracao('residencial', RES(120), 'residencial', CFG).avisoMetragem, false);
-  assert.equal(recomendarDuracao('residencial', RES(121), 'residencial', CFG).avisoMetragem, true);
+  assert.deepEqual(r, { horas: null, estimadaHoras: null, excedente: true, orientacao: 'mais_profissionais' });
+  // G1: o aviso isolado dos 120 m² saiu (não existe mais no retorno nem na configuração)
+  assert.equal('avisoMetragem' in recomendarDuracao('residencial', RES(121), 'residencial', CFG), false);
+  assert.equal('avisoMetragemAcima' in CFG.PRECOS.v3, false);
 });
 
-t.teste('mudança: base 4h + leve 4h, moderada 6h, intensa 8h; base 6h intensa estoura (mais de uma profissional); mobiliado não soma', () => {
+t.teste('seção 11, mudança: base residencial + leve 0, moderada +2h, intensa +4h, uma vez só; acima de 8 mostra a estimativa real', () => {
   const m = (condicao, metragem = 45, mobiliado = 'vazio') => recomendarDuracao('pre_pos_mudanca', RES(metragem, AMB(2), { mobiliado, condicao }), 'residencial', CFG);
+  // base 4h (45 m²)
   assert.deepEqual(['leve', 'moderada', 'intensa'].map((c) => m(c).horas), [4, 6, 8]);
-  assert.equal(m('leve', 45, 'mobiliado').horas, 4);
-  assert.equal(m('intensa', 60).orientacao, 'mais_profissionais');
+  assert.equal(m('leve', 45, 'mobiliado').horas, 4); // mobiliado não soma
+  // exemplo literal da cliente: base 6h (60 m²) -> leve 6, moderada 8, intensa 10 horas estimadas
+  assert.equal(rec('residencial', RES(60, AMB(2))), 6);
+  assert.deepEqual(m('leve', 60), { horas: 6, estimadaHoras: 6, excedente: false, orientacao: null });
+  assert.deepEqual(m('moderada', 60), { horas: 8, estimadaHoras: 8, excedente: false, orientacao: null });
+  assert.deepEqual(m('intensa', 60), { horas: null, estimadaHoras: 10, excedente: true, orientacao: 'mais_profissionais' });
+  // base 8h (100 m²): moderada 10, intensa 12
+  assert.deepEqual(['moderada', 'intensa'].map((c) => m(c, 100).estimadaHoras), [10, 12]);
+  // base que daria 2h (25 m²) parte de 4h: moderada 6, intensa 8 (o acréscimo entra uma vez sobre a base já ajustada)
+  assert.deepEqual(['leve', 'moderada', 'intensa'].map((c) => m(c, 25).horas), [4, 6, 8]);
+  // recalcula quando a intensidade muda (a mesma entrada, só a condição diferente)
+  assert.notEqual(m('leve', 60).estimadaHoras, m('intensa', 60).estimadaHoras);
 });
 
 t.teste('eventos: antes = metragem + ambientes totais (sem peso); após soma a condição (leve 0, moderado +1, intenso +2)', () => {
@@ -71,20 +110,57 @@ t.teste('eventos: antes = metragem + ambientes totais (sem peso); após soma a c
   assert.equal(recomendarDuracao('pre_pos_evento', { metragem: 200, ambientesTotal: 8, momento: 'depois', condicao: 'moderado', animais: SEM_ANIMAIS }, 'residencial', CFG).excedente, true);
 });
 
-t.teste('passadoria (tabela 1): 15->2h, 16->4h, 25->4h, 26->6h, 40->6h, 41->8h, 60->8h, 61->dividir em diárias', () => {
-  const p = (pecas, tipoPecas = 'basicas') => recomendarDuracao('passadoria', { pecas, tipoPecas, animais: SEM_ANIMAIS }, 'residencial', CFG);
-  assert.deepEqual([15, 16, 25, 26, 40, 41, 60].map((n) => p(n).horas), [2, 4, 4, 6, 6, 8, 8]);
-  assert.deepEqual(p(61), { horas: null, excedente: true, orientacao: 'dividir_diarias', avisoMetragem: false });
+// ---------------------------------------------------------------- passadoria nova (resposta 1 da Isa, 24/11/2026)
+const pas = (pp, cfg = CFG) => recomendarDuracao('passadoria', PECAS(pp), 'residencial', cfg);
+const semMargem = (() => { const c = structuredClone(CFG); c.PRECOS.v3.passadoria.margemPercentual = 0; c.PRECOS.v3.passadoria.minutosPorPeca.diaADia = 1; return c; })();
+
+t.teste('passadoria, tabela nos limites em minutos (margem 0 e 1 min por peça pra acertar o minuto exato): 120, 121, 240, 241, 360, 361, 480, 481', () => {
+  const horas = (min) => pas({ diaADia: min }, semMargem);
+  assert.deepEqual([1, 120, 121, 240, 241, 360, 361, 480].map((n) => horas(n).horas), [2, 2, 4, 4, 6, 6, 8, 8]);
+  assert.deepEqual(horas(481), { horas: null, estimadaHoras: 10, excedente: true, orientacao: 'dividir_diarias' });
+  assert.equal(horas(600).estimadaHoras, 10);
+  assert.equal(horas(601).estimadaHoras, 12);
 });
 
-t.teste('passadoria com tipos: 20 peças básicas ou mistas 4h; sociais ou delicadas 6h (exemplo do item 10); 50 sociais estoura', () => {
-  const p = (tipoPecas, pecas = 20) => recomendarDuracao('passadoria', { pecas, tipoPecas, animais: SEM_ANIMAIS }, 'residencial', CFG);
-  assert.deepEqual(['basicas', 'mistas', 'roupas_cama', 'sociais', 'delicadas'].map((x) => p(x).horas), [4, 4, 4, 6, 6]);
-  assert.equal(p('sociais', 50).orientacao, 'dividir_diarias');
+t.teste('passadoria: 5, 7, 9 e 12 minutos por peça, soma + 10% de margem; nunca arredonda pra baixo', () => {
+  // exemplo do visual-17: 30 + 10 + 15 + 5 = 60 peças -> 150 + 70 + 135 + 60 = 415 min, + 10% = 456,5 -> 8 horas
+  assert.equal(pas({ diaADia: 30, camaMesaBanho: 10, sociais: 15, complexas: 5 }).horas, 8);
+  // 21 peças do dia a dia: 105 + 10% = 115,5 -> 2h; 22: 110 + 10% = 121 -> 4h (120,1 já seria 4h)
+  assert.deepEqual([21, 22].map((n) => pas({ diaADia: n }).horas), [2, 4]);
+  // cada categoria sozinha, 10 peças: 55, 77, 99 e 132 minutos
+  assert.deepEqual(['diaADia', 'camaMesaBanho', 'sociais', 'complexas'].map((k) => pas({ [k]: 10 }).horas), [2, 2, 2, 4]);
+  // 109 min de soma: 119,9 -> 2h; 110: 121 -> 4h (fronteira com a margem)
+  assert.equal(pas({ camaMesaBanho: 7, complexas: 5 }).horas, 2); // 49 + 60 = 109
+  assert.equal(pas({ diaADia: 1, camaMesaBanho: 15 }).horas, 4); // 5 + 105 = 110
+  // 437 min + 10% = 480,7 -> acima de 480: possível contratação complementar
+  assert.equal(pas({ diaADia: 1, complexas: 36 }).excedente, true); // 5 + 432 = 437
+  assert.equal(pas({ complexas: 36 }).horas, 8); // 432 + 10% = 475,2
 });
 
-t.teste('características: passadoria não aceita metragem obrigatória; residencial exige metragem, ambiente e animais; outros animais pede qual', () => {
-  assert.deepEqual(validarCaracteristicas('passadoria', { pecas: 10, tipoPecas: 'basicas', animais: SEM_ANIMAIS }, CFG), []);
+t.teste('passadoria: tudo zerado não recomenda nem avança; inteiros de 0 a 300 por tipo; formato antigo (peças + tipo) não vale em pedido novo', () => {
+  assert.deepEqual(pas({ diaADia: 0, camaMesaBanho: 0, sociais: 0, complexas: 0 }), { horas: null, estimadaHoras: null, excedente: false, orientacao: null });
+  const v = (pp) => validarCaracteristicas('passadoria', PECAS(pp), CFG);
+  assert.deepEqual(v({ diaADia: 0, camaMesaBanho: 0, sociais: 0, complexas: 0 }), ['Informe a quantidade de peças de pelo menos um tipo']);
+  assert.deepEqual(v({}), ['Informe a quantidade de peças de pelo menos um tipo']);
+  assert.deepEqual(v({ diaADia: 3 }), []);
+  for (const ruim of [{ diaADia: -1 }, { diaADia: 1.5 }, { diaADia: '3' }, { diaADia: 301 }, { mistas: 3 }]) assert.deepEqual(v(ruim), ['Quantidade de peças: de 0 a 300 em cada tipo']);
+  assert.deepEqual(validarCaracteristicas('passadoria', { pecas: 10, tipoPecas: 'basicas', animais: SEM_ANIMAIS }, CFG), ['Quantidade de peças: de 0 a 300 em cada tipo']);
+});
+
+t.teste('passadoria: parâmetros mudam a recomendação (painel) e o pedido guarda os valores com que foi calculado', () => {
+  const c = structuredClone(CFG);
+  const car = PECAS({ diaADia: 20 }); // 100 + 10% = 110 -> 2h
+  assert.equal(recomendarDuracao('passadoria', car, 'residencial', c).horas, 2);
+  const antes = calculoPassadoria(car, c);
+  assert.deepEqual(antes, { minutosPorPeca: { diaADia: 5, camaMesaBanho: 7, sociais: 9, complexas: 12 }, margemPercentual: 10,
+    faixasMinutos: [{ ate: 120, horas: 2 }, { ate: 240, horas: 4 }, { ate: 360, horas: 6 }, { ate: 480, horas: 8 }], pecas: 20, minutosCalculados: 110, horasRecomendadas: 2 });
+  c.PRECOS.v3.passadoria.minutosPorPeca.diaADia = 6; c.PRECOS.v3.passadoria.margemPercentual = 20; // 120 + 20% = 144 -> 4h
+  assert.equal(recomendarDuracao('passadoria', car, 'residencial', c).horas, 4);
+  assert.equal(antes.minutosPorPeca.diaADia, 5); // o que o pedido guardou não muda com a configuração nova
+  assert.equal(antes.horasRecomendadas, 2);
+});
+
+t.teste('características: residencial exige metragem, ambiente e animais; outros animais pede qual', () => {
   assert.deepEqual(validarCaracteristicas('residencial', { ambientes: AMB(0), animais: {} }, CFG), ['Metragem deve ser um inteiro entre 10 e 1000 m²', 'Informe pelo menos um ambiente', 'Responda se há animais no local']);
   assert.deepEqual(validarCaracteristicas('residencial', RES(40, AMB(1), { animais: { tem: true, caes: 0, gatos: 0, outros: 1 } }), CFG), ['Informe qual animal']);
   assert.deepEqual(validarCaracteristicas('residencial', RES(40, AMB(1), { animais: { tem: true, caes: 1, gatos: 2, outros: 1, outrosQual: 'Calopsita' } }), CFG), []);
@@ -158,7 +234,7 @@ t.teste('desconto por quantidade: 2 sem, 3 e 4 R$ 20, 5 R$ 40 (pacote e multi); 
 });
 
 const datasTer = ['2026-10-13', '2026-10-20', '2026-10-27', '2026-11-03', '2026-11-10'];
-const pacote = (n, extra = {}) => PED(datasTer.slice(0, n).map((data) => AT({ data })), { modalidade: 'pacote', frequencia: 'semanal', ...extra });
+const pacote = (n, extra = {}) => PED(datasTer.slice(0, n).map((data) => AT({ data })), { modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'duas_etapas', ...extra });
 
 t.teste('pacote 4 diárias (exemplo do item 49 com 4 × 175): 700 − 20 = 680; desconto uma vez sobre o total', () => {
   const r = cotar(pacote(4));
@@ -169,7 +245,7 @@ t.teste('pacote 4 diárias (exemplo do item 49 com 4 × 175): 700 − 20 = 680; 
 
 t.teste('pacote com 3 endereços: desconto pelo total de diárias e deslocamento por diária/endereço', () => {
   const ends = [BH, { cep: '32600000', cidade: 'Betim', uf: 'MG' }, { cep: '32000000', cidade: 'Contagem', uf: 'MG' }];
-  const p = PED(datasTer.map((data, i) => AT({ data, endereco: ends[i % 3] })), { modalidade: 'pacote', frequencia: 'semanal' });
+  const p = PED(datasTer.map((data, i) => AT({ data, endereco: ends[i % 3] })), { modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'duas_etapas' });
   const r = cotar(p);
   assert.equal(r.subtotalCentavos, 5 * D4 + 1500 * 2 + 1000);
   assert.equal(r.descontoCentavos, 4000);
@@ -271,17 +347,195 @@ t.teste('faturamento empresarial: uma parcela "faturamento" com vencimento pelo 
   assert.deepEqual(r.parcelas, [{ parcela: 'faturamento', marco: 'confirmacao', valorCentavos: D4 + 1000, venceEm: '2026-10-28', venceAs: null }]);
 });
 
-t.teste('duração menor que a sugerida exige o "Estou ciente"; maior não; justificativa fica no atendimento', async () => {
-  const menor = AT({ caracteristicas: RES(80, AMB(2)), duracaoHoras: 4 });
-  await lancaCodigo(() => cotar(PED([menor])), 'DATA_INVALIDA');
-  assert.equal(cotar(PED([{ ...menor, cienteDuracaoMenor: true, justificativa: 'Só 3 cômodos' }])).atendimentos[0].duracaoRecomendadaHoras, 8);
-  assert.equal(cotar(PED([AT({ duracaoHoras: 8 })])).totalCentavos, 22000);
+// ---------------------------------------------------------------- 6.3, 6.4, 7.1, 17.2: dinheiro (uma vez sobre o total, discriminado)
+t.teste('6.3: desconto por profissionais é um só sobre o total (3 ou 4: R$ 20; 5 ou mais: R$ 40), não por profissional, e aparece discriminado', () => {
+  const multi = (n) => cotar(PED(Array.from({ length: n }, () => AT()), { modalidade: 'multi_profissional' }));
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => multi(n).descontoCentavos), [0, 2000, 2000, 4000, 4000]);
+  const r = multi(4);
+  assert.deepEqual(r.descontos, [{ codigo: 'quantidade', descricao: 'Desconto por profissionais', centavos: 2000 }]);
+  assert.equal(r.totalCentavos, 4 * D4 - 2000);
+  assert.equal(r.atendimentos.every((a) => a.valorCentavos === D4), true); // o desconto não entra no valor de cada profissional
 });
 
-t.teste('horário fora do permitido recusado (8h às 10:45); 2h só até 30 m²', async () => {
-  await lancaCodigo(() => cotar(PED([AT({ duracaoHoras: 8, horaInicio: '10:45', cienteDuracaoMenor: true })])), 'DATA_INVALIDA');
-  await lancaCodigo(() => cotar(PED([AT({ duracaoHoras: 2, cienteDuracaoMenor: true })])), 'DADOS_INVALIDOS');
-  assert.equal(cotar(PED([AT({ duracaoHoras: 2, caracteristicas: RES(30) })])).totalCentavos, 13800);
+t.teste('6.4: desconto do pacote uma vez sobre o total, discriminado (3 ou 4: R$ 20; 5: R$ 40)', () => {
+  assert.deepEqual([2, 3, 4, 5].map((n) => cotar(pacote(n)).descontos.map((d) => [d.descricao, d.centavos])), [[], [['Desconto do pacote', 2000]], [['Desconto do pacote', 2000]], [['Desconto do pacote', 4000]]]);
+});
+
+t.teste('7.1: sem local para a refeição soma R$ 25 só na diária correspondente, uma vez (não duplica)', () => {
+  const p = pacote(3);
+  p.atendimentos[1].localRefeicao = false;
+  const r = cotar(p);
+  assert.deepEqual(r.atendimentos.map((a) => a.taxas.refeicao), [0, 2500, 0]);
+  assert.deepEqual(r.atendimentos.map((a) => a.itens.filter((i) => i.codigo === 'sem_refeicao').length), [0, 1, 0]);
+  assert.equal(r.subtotalCentavos, 3 * D4 + 2500);
+  assert.equal(cotar(PED([AT({ localRefeicao: true })])).atendimentos[0].itens.some((i) => i.codigo === 'sem_refeicao'), false);
+});
+
+t.teste('6.4: pagamento integral antecipado (100%) gera UMA parcela na confirmação com o total exato; os descontos não mudam', () => {
+  const duas = cotar(pacote(5));
+  const integral = cotar(pacote(5, { pagamentoPacote: 'integral' }));
+  assert.equal(integral.totalCentavos, duas.totalCentavos);
+  assert.deepEqual(integral.descontos, duas.descontos);
+  assert.deepEqual(integral.parcelas, [{ parcela: 'integral', marco: 'confirmacao', valorCentavos: 5 * D4 - 4000, venceEm: '2026-10-09', venceAs: '14:00' }]);
+  assert.equal(integral.pagamentoPacote, 'integral');
+  assert.equal(duas.pagamentoPacote, 'duas_etapas');
+  assert.equal(cotar(PED([AT()])).pagamentoPacote, null);
+});
+
+t.teste('6.4: duas etapas fecha nos centavos (50% + o resto = total, com total ímpar) e, no pacote de 5, a 2ª parcela vence antes da 3ª diária', () => {
+  const p = calcularParcelas({ modalidade: 'pacote', datas: datasTer, totalCentavos: 83501, forma: 'duas_etapas' }, CFG);
+  assert.deepEqual(p.map((x) => x.valorCentavos), [41751, 41750]);
+  assert.equal(p[0].valorCentavos + p[1].valorCentavos, 83501);
+  const r = cotar(pacote(5));
+  assert.equal(r.parcelas[0].valorCentavos + r.parcelas[1].valorCentavos, r.totalCentavos);
+  assert.equal(r.parcelas[1].marcoData, datasTer[2]); // 3ª diária (27/10)
+  assert.equal(r.parcelas[1].venceEm < datasTer[2], true); // vence antes dela
+  assert.equal(r.parcelas[1].venceEm > datasTer[1], true); // e depois da 2ª
+  // pedido antigo (sem a forma): continua em duas etapas
+  assert.deepEqual(calcularParcelas({ modalidade: 'pacote', datas: datasTer, totalCentavos: 83501 }, CFG).map((x) => x.parcela), ['metade_1', 'metade_2']);
+});
+
+t.teste('6.4: pacote novo exige a forma de pagamento (duas etapas ou integral)', async () => {
+  for (const ruim of [undefined, '', 'parcelado', 'cartao']) {
+    const e = await lancaCodigo(() => cotar(pacote(3, { pagamentoPacote: ruim })), 'DADOS_INVALIDOS');
+    assert.match(e.message, /Escolha a forma de pagamento do pacote/);
+  }
+});
+
+t.teste('6.4: validade de 30 dias corridos a partir da primeira diária (o 30º dia entra, o 31º não)', async () => {
+  const com = (ultima) => pacote(2, {}).atendimentos.map((a, i) => (i === 1 ? { ...a, data: ultima } : a));
+  const ped = (ultima) => PED(com(ultima), { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'duas_etapas' });
+  assert.equal(cotar(ped('2026-11-12')).atendimentos.length, 2); // 13/10 + 30 dias = 12/11
+  const e = await lancaCodigo(() => cotar(ped('2026-11-13')), 'DADOS_INVALIDOS'); // 31 dias
+  assert.match(e.message, /Todas as datas do pacote devem ficar dentro de 30 dias corridos a partir da primeira diária/);
+  // a ordem informada não importa: vale a mais antiga contra a mais nova
+  const inv = PED([AT({ data: '2026-11-13' }), AT({ data: '2026-10-13' })], { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'integral' });
+  await lancaCodigo(() => cotar(inv), 'DADOS_INVALIDOS');
+  // semanal com 5 diárias cabe (28 dias)
+  assert.equal(cotar(pacote(5)).atendimentos.length, 5);
+});
+
+t.teste('F1: frequência do pacote só semanal e datas avulsas; quinzenal e mensal recusadas em pedido novo', async () => {
+  for (const f of ['semanal', 'datas']) assert.equal(cotar(pacote(2, { frequencia: f })).frequencia, f);
+  for (const f of ['quinzenal', 'mensal', 'diaria', undefined]) {
+    const e = await lancaCodigo(() => cotar(pacote(2, { frequencia: f })), 'DADOS_INVALIDOS');
+    assert.match(e.message, /Escolha a frequência/);
+  }
+});
+
+t.teste('17.2: cupom de primeira contratação incide em UMA diária; com o desconto do pacote conforme o campo "acumula"', () => {
+  const BEM = (extra) => CUPOM({ codigo: 'BEMVINDA', primeiraContratacao: true, tipo: 'percentual', valor: 20, ...extra });
+  // não acumula: o cupom substitui o desconto do pacote; 20% de UMA diária (R$ 35,00), não das 4
+  const sem = cotar({ ...pacote(4), cupom: 'BEMVINDA' }, { cupom: BEM({ acumula: false }), primeiraContratacao: true });
+  assert.deepEqual(sem.descontos.map((d) => [d.codigo, d.centavos]), [['cupom', 3500]]);
+  // acumula: desconto do pacote + cupom sobre uma diária
+  const com = cotar({ ...pacote(4), cupom: 'BEMVINDA' }, { cupom: BEM({ acumula: true }), primeiraContratacao: true });
+  assert.deepEqual(com.descontos.map((d) => [d.codigo, d.centavos]), [['quantidade', 2000], ['cupom', 3500]]);
+  assert.equal(com.totalCentavos, 4 * D4 - 2000 - 3500);
+  // a diária elegível é a primeira do pacote, mesmo com uma mais cara depois
+  const p = pacote(3); p.atendimentos[2].localRefeicao = false;
+  assert.equal(cotar({ ...p, cupom: 'BEMVINDA' }, { cupom: BEM({ acumula: true }), primeiraContratacao: true }).descontos.at(-1).centavos, 3500);
+});
+
+// ---------------------------------------------------------------- 8 e 8.5: duração contratada x estimada
+t.teste('8: duração inferior não é mais erro da cotação; a cotação informa estimada, contratada e se ficou insuficiente', () => {
+  const menor = AT({ caracteristicas: RES(80, AMB(2)), duracaoHoras: 4 }); // estimativa 8h
+  const r = cotar(PED([menor]));
+  assert.deepEqual(r.duracao, { estimadaHoras: 8, excedente: false, contratadaHoras: 4, insuficiente: true, ciente: false });
+  assert.equal(r.atendimentos[0].duracaoRecomendadaHoras, 8);
+  assert.equal(cotar(PED([menor], { cienteDuracao: true })).duracao.ciente, true);
+  // compatível ou maior: nada a confirmar
+  assert.equal(cotar(PED([AT({ caracteristicas: RES(80, AMB(2)), duracaoHoras: 8 })])).duracao.insuficiente, false);
+  assert.equal(cotar(PED([AT({ duracaoHoras: 8 })])).duracao.insuficiente, false);
+});
+
+t.teste('8.5: depois de configurar a modalidade, mais profissionais ou mais diárias cobrem a estimativa (não repete o alerta); se não cobrem, continua insuficiente', () => {
+  const car = RES(80, AMB(2)); // 8h
+  const multi = (durs) => cotar(PED(durs.map((d) => AT({ caracteristicas: car, duracaoHoras: d })), { modalidade: 'multi_profissional' })).duracao;
+  assert.deepEqual(multi([4, 4]), { estimadaHoras: 8, excedente: false, contratadaHoras: 8, insuficiente: false, ciente: false });
+  assert.equal(multi([4, 6]).insuficiente, false);
+  // empresarial de 30 m² com 5 ambientes: estimativa 4h; uma diária de 2h não cobre, duas profissionais de 2h cobrem
+  const emp = (durs) => cotar(PED(durs.map((d) => AT({ servico: 'empresarial', caracteristicas: RES(30, AMB(5)), duracaoHoras: d })), { segmento: 'empresa', modalidade: durs.length > 1 ? 'multi_profissional' : 'avulsa' })).duracao;
+  assert.deepEqual([emp([2]).estimadaHoras, emp([2]).contratadaHoras, emp([2]).insuficiente], [4, 2, true]);
+  assert.equal(emp([2, 2]).insuficiente, false);
+  const pac = PED(datasTer.slice(0, 2).map((data) => AT({ data, caracteristicas: car, duracaoHoras: 4 })), { modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'integral' });
+  assert.equal(cotar(pac).duracao.insuficiente, false);
+  // só as horas do MESMO serviço contam (a passadoria do outro card não cobre a limpeza)
+  const misto = PED([AT({ caracteristicas: car, duracaoHoras: 4 }), AT({ servico: 'passadoria', caracteristicas: undefined, duracaoHoras: 8 })], { modalidade: 'multi_profissional' });
+  assert.deepEqual([cotar(misto).duracao.contratadaHoras, cotar(misto).duracao.insuficiente], [4, true]);
+});
+
+t.teste('8.4 e 8.5: estimativa acima de 8h: uma diária de 8h continua insuficiente; duas profissionais ou duas diárias resolvem', () => {
+  const mud = RES(60, AMB(2), { mobiliado: 'vazio', condicao: 'intensa' }); // 10 horas estimadas
+  const um = cotar(PED([AT({ servico: 'pre_pos_mudanca', caracteristicas: mud, duracaoHoras: 8 })])).duracao;
+  assert.deepEqual(um, { estimadaHoras: 10, excedente: true, contratadaHoras: 8, insuficiente: true, ciente: false });
+  const dois = (durs) => cotar(PED(durs.map((d) => AT({ servico: 'pre_pos_mudanca', caracteristicas: mud, duracaoHoras: d })), { modalidade: 'multi_profissional' })).duracao;
+  assert.equal(dois([4, 4]).insuficiente, true); // 8 < 10
+  assert.equal(dois([4, 6]).insuficiente, false); // 10
+  // sem número (residencial acima da tabela): insuficiente enquanto a soma não passa de 8h
+  const grande = RES(110, AMB(11));
+  const res = (durs) => cotar(PED(durs.map((d) => AT({ caracteristicas: grande, duracaoHoras: d })), durs.length > 1 ? { modalidade: 'multi_profissional' } : {})).duracao;
+  assert.deepEqual([res([8]).insuficiente, res([4, 4]).insuficiente, res([4, 6]).insuficiente], [true, true, false]);
+  assert.deepEqual(avaliarDuracao(PED([AT({ caracteristicas: undefined })]), CFG), { estimadaHoras: null, excedente: false, contratadaHoras: 4, insuficiente: false, ciente: false });
+});
+
+t.teste('12, eventos: mesma avaliação (fórmula do serviço não muda); acima da tabela orienta mais profissionais ou diárias', () => {
+  const ev = { metragem: 200, ambientesTotal: 8, momento: 'depois', condicao: 'moderado', animais: SEM_ANIMAIS };
+  assert.deepEqual(recomendarDuracao('pre_pos_evento', ev, 'residencial', CFG), { horas: null, estimadaHoras: null, excedente: true, orientacao: 'mais_profissionais' });
+  assert.equal(cotar(PED([AT({ servico: 'pre_pos_evento', caracteristicas: ev, duracaoHoras: 8 })])).duracao.insuficiente, true);
+});
+
+// ---------------------------------------------------------------- 16.1: mesmo dia, com relógio simulado
+t.teste('16.1: solicitar pro mesmo dia: só horários futuros, dentro do expediente e que caibam na duração (terça 06/10)', () => {
+  const q = (agora, dur = 4) => horariosSolicitaveis(dur, HOJE, { hoje: HOJE, agora }, CFG);
+  // manhã (07:10): o dia inteiro ainda cabe
+  assert.deepEqual([q('07:10')[0], q('07:10').at(-1)], ['08:00', '14:30']);
+  // 09:40: a partir de 09:45; 4h cabe até 14:30
+  assert.deepEqual([q('09:40')[0], q('09:40').at(-1)], ['09:45', '14:30']);
+  assert.equal(q('09:45')[0], '10:00'); // o horário de agora não é futuro
+  // fim do expediente: 4h não cabe depois das 14:30; 2h (onde existe) ainda cabe até 16:30
+  assert.deepEqual(q('14:30'), []);
+  assert.deepEqual(q('16:00', 2), ['16:15', '16:30']);
+  assert.deepEqual(q('16:30', 2), []);
+  assert.deepEqual(q('18:45', 2), []);
+  // 8h: às 10:31 já não há mais horário hoje
+  assert.deepEqual([q('10:29', 8), q('10:31', 8)], [['10:30'], []]);
+  // outro dia não é filtrado pela hora de agora
+  assert.equal(horariosSolicitaveis(4, '2026-10-07', { hoje: HOJE, agora: '17:00' }, CFG).length, horariosPermitidos(4, '2026-10-07', CFG).length);
+});
+
+t.teste('16.1: sábado vale a regra do sábado (expediente próprio, se houver); domingo e bloqueios continuam fora, inclusive hoje', () => {
+  const SAB = '2026-10-10'; const DOM = '2026-10-11';
+  assert.equal(motivoDataV3(HOJE, HOJE, CFG), null); // hoje pode
+  assert.equal(motivoDataV3(SAB, SAB, CFG), null);
+  assert.match(motivoDataV3(DOM, DOM, CFG), /não atendemos domingo/);
+  assert.equal(motivoDataV3('2026-10-05', HOJE, CFG), 'data no passado');
+  const c = structuredClone(CFG); c.horariosTrabalho.fimExpedienteSabado = '13:00';
+  assert.deepEqual(horariosSolicitaveis(4, SAB, { hoje: SAB, agora: '08:10' }, c), ['08:15', '08:30', '08:45', '09:00']);
+  assert.deepEqual(horariosSolicitaveis(4, SAB, { hoje: SAB, agora: '09:00' }, c), []);
+  c.datasBloqueadas = [HOJE];
+  assert.equal(motivoDataV3(HOJE, HOJE, c), 'a Prime não atende nesta data');
+  // remarcação e v2 seguem com a antecedência de 1 dia (regrasCalendario não mudou)
+  assert.equal(CFG.regrasCalendario.antecedenciaMinimaDias, 1);
+});
+
+t.teste('16.1: o servidor reconfere com o relógio dele: hoje com horário futuro passa, horário que já passou é recusado, domingo é recusado', async () => {
+  const hoje = (horaInicio, agora, extra = {}) => cotar(PED([AT({ data: HOJE, horaInicio, ...extra })]), { agora });
+  assert.equal(hoje('10:00', '09:59').atendimentos[0].data, HOJE);
+  const e = await lancaCodigo(() => hoje('10:00', '10:00'), 'DATA_INVALIDA');
+  assert.match(e.message, /o horário 10:00 já passou/);
+  await lancaCodigo(() => hoje('08:00', '13:00'), 'DATA_INVALIDA');
+  await lancaCodigo(() => hoje('15:00', '09:00'), 'DATA_INVALIDA'); // futuro, mas 4h não cabe às 15:00
+  await lancaCodigo(() => cotarV3(PED([AT({ data: '2026-10-11', horaInicio: '10:00' })]), { hoje: '2026-10-11', agora: '08:00' }, CFG), 'DATA_INVALIDA');
+  // amanhã não olha a hora
+  assert.equal(cotar(PED([AT({ data: '2026-10-07', horaInicio: '08:00' })]), { agora: '17:00' }).totalCentavos, D4);
+});
+
+t.teste('horário fora do permitido recusado (8h às 10:45); 2h só até 30 m² onde a 2h existe', async () => {
+  await lancaCodigo(() => cotar(PED([AT({ duracaoHoras: 8, horaInicio: '10:45' })])), 'DATA_INVALIDA');
+  const emp = (metragem) => PED([AT({ servico: 'empresarial', caracteristicas: RES(metragem), duracaoHoras: 2 })], { segmento: 'empresa' });
+  await lancaCodigo(() => cotar(emp(45)), 'DADOS_INVALIDOS');
+  assert.equal(cotar(emp(30)).totalCentavos, 13800 + 1000);
 });
 
 await t.fim();
