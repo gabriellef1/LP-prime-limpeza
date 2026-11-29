@@ -33,6 +33,20 @@ const RE_HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 // ---------------------------------------------------------------- recomendação de duração
 
+/** Serviços sem a pergunta de animais (definitivo 9 e 10). */
+export const SERVICOS_SEM_ANIMAIS = ['empresarial', 'condominial'];
+
+/**
+ * Definitivo 9 e 10: empresarial e condominial têm ambientes próprios (PRECOS.v3.ambientesPorServico: tipos e pesos, pesos
+ * SUGERIDOS e editáveis). Devolve a configuração com os ambientes do serviço no lugar dos residenciais; as funções de
+ * ambiente e de faixa continuam as mesmas. Mesma regra em privado.v3_cfg_amb.
+ */
+export function cfgAmbientes(servico, cfg) {
+  const x = cfg.PRECOS.v3.ambientesPorServico?.[servico];
+  if (!objeto(x) || !Array.isArray(x.tipos) || !x.tipos.length) return cfg;
+  return { ...cfg, PRECOS: { ...cfg.PRECOS, v3: { ...cfg.PRECOS.v3, ambientes: { ...cfg.PRECOS.v3.ambientes, tipos: x.tipos }, pesosAmbientes: x.pesos || {} } } };
+}
+
 /** Ambientes ponderados (banheiro e cozinha pesam mais). Só os tipos configurados entram. */
 export function ambientesPonderados(ambientes, cfg) {
   const V = cfg.PRECOS.v3;
@@ -121,6 +135,7 @@ export function recomendarDuracao(servico, car, segmento, cfg) {
     return f ? certo(f.horas) : acima(Math.ceil(c.comparavel / 12000) * 2, 'dividir_diarias');
   }
   if (!inteiro(car.metragem) || car.metragem < 1) return vazio;
+  cfg = cfgAmbientes(servico, cfg);
   const tabela = V.faixas[segmento === 'empresa' ? 'empresa' : 'residencial'];
   const evento = servico === 'pre_pos_evento';
   const amb = evento ? (inteiro(car.ambientesTotal) ? car.ambientesTotal : 0) : ambientesPonderados(car.ambientes, cfg);
@@ -142,6 +157,7 @@ export function recomendarDuracao(servico, car, segmento, cfg) {
 
 /** @returns {string[]} erros legíveis (mesmas mensagens e ordem no SQL). */
 export function validarCaracteristicas(servico, car, cfg) {
+  cfg = cfgAmbientes(servico, cfg);
   const V = cfg.PRECOS.v3;
   const P = cfg.PRECOS;
   const e = [];
@@ -169,6 +185,8 @@ export function validarCaracteristicas(servico, car, cfg) {
     }
   }
   const a = car.animais;
+  // empresarial e condominial não perguntam sobre animais (9 e 10): ausente vale; se vier, segue a mesma conferência
+  if (SERVICOS_SEM_ANIMAIS.includes(servico) && (a === undefined || (objeto(a) && a.tem !== true))) return e;
   if (!objeto(a) || typeof a.tem !== 'boolean') e.push('Responda se há animais no local');
   else if (a.tem) {
     const n = ['caes', 'gatos', 'outros'].map((k) => a[k]);

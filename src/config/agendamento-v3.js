@@ -153,6 +153,16 @@ export const T3 = {
     intenso: ['Intenso', 'Maior volume de resíduos e necessidade de limpeza mais detalhada.'],
   },
   metragem: 'Metragem aproximada (m²)',
+  // definitivo 9 e 10: formulários do empresarial e do condominial (sem perguntas residenciais nem animais)
+  empresarialTitulo: 'Informações do ambiente empresarial',
+  condominialTitulo: 'Informações das áreas condominiais',
+  espacosDescricao: 'Informe os espaços que deverão ser considerados na estimativa.',
+  metragemCondominial: 'Qual é a área aproximada a ser limpa?',
+  metragemCondominialAjuda: 'Informe a metragem aproximada das áreas comuns que receberão a limpeza, e não a área total do condomínio.',
+  ambientesServico: {
+    empresarial: { salasEscritorios: 'Salas e escritórios', banheiros: 'Banheiros', copasCozinhas: 'Copas e cozinhas', recepcao: 'Recepção', circulacao: 'Áreas de circulação', outros: 'Outros ambientes' },
+    condominial: { hallRecepcao: 'Hall e recepção', corredores: 'Corredores', escadarias: 'Escadarias', elevadores: 'Elevadores', banheirosComuns: 'Banheiros comuns', salaoFestas: 'Salão de festas', outras: 'Outras áreas comuns' },
+  },
   metragemAjuda: 'Não precisa ser exata. Uma estimativa aproximada já é suficiente.',
   ambientes: { quartos: 'Quartos', banheiros: 'Banheiros', salas: 'Salas', cozinhas: 'Cozinhas', areaExterna: 'Área externa' },
   animais: 'Há animais no local?',

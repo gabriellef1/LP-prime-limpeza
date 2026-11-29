@@ -13,7 +13,7 @@ import { campo } from '../form.js';
 import { selo } from '../comum.js';
 import { formatarBRL } from '../../domain/dinheiro.js';
 import { formatarData, formatarDataCurta, formatarInstante } from '../../domain/calendario.js';
-import { calcularParcelas, totalAmbientes } from '../../domain/agendamento-v3.js';
+import { calcularParcelas, totalAmbientes, cfgAmbientes } from '../../domain/agendamento-v3.js';
 import { CONFIG_PRECOS as CFG } from '../../config/precos.js';
 import { SERVICOS_AGENDAMENTO as SERVICOS } from '../../config/agendamento.js';
 import { T3 } from '../../config/agendamento-v3.js';
@@ -41,7 +41,8 @@ export function detalhesSolicitacaoV3(p, c, atendimentos) {
   if (p.dadosInformados) flags.push(el('p', { class: 'alerta alerta-aviso', text: 'Enviada sem login por quem informou um CPF/CNPJ já cadastrado: conferir os dados informados antes de confirmar.' }));
   const linhasAt = atendimentos.map((a) => {
     const car = a.caracteristicas || {};
-    const medida = a.servico === 'passadoria' ? `${car.pecas || '?'} peças` : [car.metragem ? `${car.metragem} m²` : '', a.servico === 'pre_pos_evento' ? (car.ambientesTotal ? qtdAmb(car.ambientesTotal) : '') : (car.ambientes ? qtdAmb(totalAmbientes(car.ambientes, CFG)) : '')].filter(Boolean).join(' · ');
+    const pecas = car.pecasPorTipo ? Object.values(car.pecasPorTipo).reduce((t, v) => t + (Number(v) || 0), 0) : car.pecas; // passadoria nova (por categoria) ou antiga
+    const medida = a.servico === 'passadoria' ? `${pecas || '?'} peças` : [car.metragem ? `${car.metragem} m²` : '', a.servico === 'pre_pos_evento' ? (car.ambientesTotal ? qtdAmb(car.ambientesTotal) : '') : (car.ambientes ? qtdAmb(totalAmbientes(car.ambientes, cfgAmbientes(a.servico, CFG))) : '')].filter(Boolean).join(' · ');
     const dur = a.duracaoMinutos / 60;
     const rec = a.duracaoRecomendadaHoras;
     return el('li', { dataset: { atendimentoV3: a.id } }, [

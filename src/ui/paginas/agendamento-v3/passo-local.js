@@ -15,7 +15,7 @@ import { campo } from '../../form.js';
 import { ICONE_LAMPADA } from '../../icones.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { T3 } from '../../../config/agendamento-v3.js';
-import { recomendarDuracao, validarCaracteristicas, duracoesDoServico } from '../../../domain/agendamento-v3.js';
+import { recomendarDuracao, validarCaracteristicas, duracoesDoServico, cfgAmbientes, SERVICOS_SEM_ANIMAIS } from '../../../domain/agendamento-v3.js';
 import { estado, salvar, passadoria } from './estado.js';
 
 const P = CFG.PRECOS;
@@ -27,6 +27,8 @@ export function caracteristicasPadrao(servico) {
   const animais = { tem: null, caes: 0, gatos: 0, outros: 0, outrosQual: '' };
   if (servico === 'passadoria') return { pecasPorTipo: Object.fromEntries(V3.passadoria.categorias.map((k) => [k, 0])), animais };
   if (servico === 'pre_pos_evento') return { metragem: '', momento: '', ambientesTotal: 0, condicao: '', animais };
+  // definitivo 9 e 10: empresarial e condominial com os ambientes próprios e sem animais
+  if (SERVICOS_SEM_ANIMAIS.includes(servico)) return { metragem: '', ambientes: Object.fromEntries(cfgAmbientes(servico, CFG).PRECOS.v3.ambientes.tipos.map((k) => [k, 0])) };
   const c = { metragem: '', ambientes: { quartos: 0, banheiros: 0, salas: 0, cozinhas: 0, areaExterna: 0 }, animais };
   if (servico === 'pre_pos_mudanca') Object.assign(c, { mobiliado: '', condicao: '' });
   return c;
@@ -40,6 +42,7 @@ export function caracteristicasParaEnvio(servico, c) {
   const n = (v) => (v === '' || v === null || v === undefined ? undefined : Number(v));
   if (servico === 'passadoria') return { pecasPorTipo: { ...(c.pecasPorTipo || {}) }, animais };
   if (servico === 'pre_pos_evento') return { metragem: n(c.metragem), momento: c.momento, ambientesTotal: c.ambientesTotal, ...(c.momento === 'depois' ? { condicao: c.condicao } : {}), animais };
+  if (SERVICOS_SEM_ANIMAIS.includes(servico)) return { metragem: n(c.metragem), ambientes: { ...c.ambientes } };
   const r = { metragem: n(c.metragem), ambientes: { ...c.ambientes }, animais };
   if (servico === 'pre_pos_mudanca') Object.assign(r, { mobiliado: c.mobiliado, condicao: c.condicao });
   return r;
@@ -105,14 +108,27 @@ export function passoLocal(ctx) {
         aoMudar: (v) => { c.momento = v; if (v === 'antes') c.condicao = ''; mudou(); desenharCondicaoEvento(); },
       }).raiz);
     }
+    const semAnimais = SERVICOS_SEM_ANIMAIS.includes(r.servico);
+    if (semAnimais) {
+      blocos.push(el('div', { class: 'cabeca-passadoria', dataset: { formulario: r.servico } }, [
+        el('h3', { class: 'subtitulo-passo', text: r.servico === 'condominial' ? T3.condominialTitulo : T3.empresarialTitulo }), el('p', { class: 'sub-passo', text: T3.espacosDescricao })]));
+    }
+    const condominial = r.servico === 'condominial';
     const m = campo({
-      id: 'metragem', rotulo: r.servico === 'pre_pos_evento' ? T3.metragemEspaco : T3.metragem, ajuda: T3.metragemAjuda, tipo: 'number', valor: c.metragem,
+      id: 'metragem', rotulo: r.servico === 'pre_pos_evento' ? T3.metragemEspaco : condominial ? T3.metragemCondominial : T3.metragem,
+      ajuda: condominial ? T3.metragemCondominialAjuda : T3.metragemAjuda, tipo: 'number', valor: c.metragem,
       attrs: { min: P.metragem.minimo, max: P.metragem.maximo, step: 1, inputmode: 'numeric' },
     });
     m.input.addEventListener('input', () => { c.metragem = m.input.value; mudou(); });
     blocos.push(m.raiz);
     if (r.servico === 'pre_pos_evento') {
       blocos.push(contador({ id: 'ambientesTotal', rotulo: T3.ambientesEvento, valor: c.ambientesTotal, min: 0, max: V3.ambientes.maximoTotalEventos, aoMudar: (v) => { c.ambientesTotal = v; mudou(); } }));
+    } else if (semAnimais) {
+      const tipos = cfgAmbientes(r.servico, CFG).PRECOS.v3.ambientes.tipos;
+      blocos.push(el('div', { class: 'contadores contadores-2' }, tipos.map((k) => contador({
+        id: `ambiente-${k}`, rotulo: T3.ambientesServico[r.servico][k], valor: c.ambientes[k] || 0, max: V3.ambientes.maximoPorTipo,
+        aoMudar: (v) => { c.ambientes[k] = v; mudou(); },
+      }))));
     } else {
       blocos.push(el('p', { class: 'pergunta', text: 'Quantidade de ambientes' }),
         el('div', { class: 'contadores' }, V3.ambientes.tipos.map((k) => contador({
@@ -161,6 +177,8 @@ export function passoLocal(ctx) {
     }))), qual);
     desenharQual();
   };
+  const semAnimaisSrv = SERVICOS_SEM_ANIMAIS.includes(r.servico);
+  if (!c.animais) c.animais = { tem: null, caes: 0, gatos: 0, outros: 0, outrosQual: '' };
   const animais = simNao({ nome: 'animais', legenda: T3.animais, valor: c.animais.tem, aoMudar: (v) => { c.animais.tem = v; salvar(); desenharAnimais(); } });
   desenharAnimais();
 
@@ -232,7 +250,7 @@ export function passoLocal(ctx) {
 
   return moldura({
     passo: 'local', titulo: T3.tituloLocal, aoVoltar: ctx.voltar, aoAvancar: ctx.avancar,
-    corpo: [el('div', { class: 'bloco-medida' }, blocos), animais.raiz, qtdAnimais, refeicao.raiz, el('hr', { class: 'divisoria' }), duracoes, quadro],
+    corpo: [el('div', { class: 'bloco-medida' }, blocos), semAnimaisSrv ? null : animais.raiz, semAnimaisSrv ? null : qtdAnimais, refeicao.raiz, el('hr', { class: 'divisoria' }), duracoes, quadro],
     validar: () => {
       const f = faltaLocal();
       if (!f) return true;

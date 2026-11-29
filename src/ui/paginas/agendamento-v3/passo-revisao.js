@@ -17,7 +17,7 @@ import { VERSAO_CONDICOES, VERSAO_LEGAL } from '../../../config/legal.js';
 import { SERVICOS_AGENDAMENTO as SERVICOS, ONDE } from '../../../config/agendamento.js';
 import { T3 } from '../../../config/agendamento-v3.js';
 import { formatarBRL } from '../../../domain/dinheiro.js';
-import { totalAmbientes } from '../../../domain/agendamento-v3.js';
+import { totalAmbientes, cfgAmbientes } from '../../../domain/agendamento-v3.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { estado, salvar, logada, apagarRascunho, novoRascunho, trocarRascunho } from './estado.js';
 import { montarPedido, linhas, resolverEndereco, cienteDuracao } from './pedido.js';
@@ -35,7 +35,7 @@ function resumoMedida(r) {
   const partes = [ONDE[r.segmento === 'empresa' ? 'empresa' : 'residencial'].titulo];
   if (r.servico === 'passadoria') { const n = totalPecas(c); partes.push(`${n} ${n === 1 ? 'peça' : 'peças'}`); } else {
     if (c.metragem) partes.push(`${c.metragem} m²`);
-    const n = r.servico === 'pre_pos_evento' ? c.ambientesTotal : totalAmbientes(c.ambientes, CFG);
+    const n = r.servico === 'pre_pos_evento' ? c.ambientesTotal : totalAmbientes(c.ambientes, cfgAmbientes(r.servico, CFG));
     if (n) partes.push(`${n} ${n === 1 ? 'ambiente' : 'ambientes'}`);
   }
   return partes.join(' • ');

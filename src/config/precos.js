@@ -83,6 +83,14 @@ export const PRECOS = {
       empresa: [{ horas: 2, metragem: 40, ambientes: 4 }, { horas: 4, metragem: 60, ambientes: 6 }, { horas: 6, metragem: 90, ambientes: 9 }, { horas: 8, metragem: 130, ambientes: 11 }],
     },
     pesosAmbientes: { quartos: 1, banheiros: 1.5, salas: 1, cozinhas: 1.5, areaExterna: 1 },
+    // Definitivo 9 e 10 (28/11/2026): ambientes do empresarial e do condominial, com pesos SUGERIDOS pela equipe técnica
+    // (resposta 4 da Isa: "pode sugerir dps ajusto"). Mesma tabela de faixas da empresa. Editáveis no painel.
+    ambientesPorServico: {
+      empresarial: { tipos: ['salasEscritorios', 'banheiros', 'copasCozinhas', 'recepcao', 'circulacao', 'outros'],
+        pesos: { salasEscritorios: 1, banheiros: 1.5, copasCozinhas: 1.5, recepcao: 1, circulacao: 0.5, outros: 1 } },
+      condominial: { tipos: ['hallRecepcao', 'corredores', 'escadarias', 'elevadores', 'banheirosComuns', 'salaoFestas', 'outras'],
+        pesos: { hallRecepcao: 1, corredores: 0.5, escadarias: 1, elevadores: 0.5, banheirosComuns: 1.5, salaoFestas: 2, outras: 1 } },
+    },
     subidaMaximaPorAmbientes: 1,
     ambientes: { tipos: ['quartos', 'banheiros', 'salas', 'cozinhas', 'areaExterna'], maximoPorTipo: 20, maximoTotalEventos: 50 },
     // condição do evento "após": faixas a somar (fórmula própria do serviço, seção 12 do definitivo)
