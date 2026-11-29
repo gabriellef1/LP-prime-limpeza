@@ -58,11 +58,14 @@ export async function local(p, servico = 'residencial', { refeicao = 'sim', extr
     await p.fill('#pecas-diaADia', '30'); await p.locator('#pecas-diaADia').blur();
   } else {
     await p.fill('#metragem', '45');
-    if (servico === 'pre_pos_evento') { await marcar(p, 'momento', 'antes'); for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Aumentar quantidade aproximada de ambientes utilizados' }).click(); } else await p.getByRole('button', { name: 'Aumentar quartos' }).click();
+    if (servico === 'pre_pos_evento') { await marcar(p, 'momento', 'antes'); for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Aumentar quantidade aproximada de ambientes utilizados' }).click(); }
+    else if (servico === 'empresarial') await p.getByRole('button', { name: 'Aumentar salas e escritórios' }).click();
+    else if (servico === 'condominial') await p.getByRole('button', { name: 'Aumentar corredores' }).click();
+    else await p.getByRole('button', { name: 'Aumentar quartos' }).click();
     if (servico === 'pre_pos_mudanca') { await marcar(p, 'mobiliado', 'mobiliado'); await marcar(p, 'condicao', 'leve'); }
   }
   if (extra) await extra();
-  if (servico !== 'passadoria' || await p.locator('input[name=animais]').count()) await marcar(p, 'animais', 'nao');
+  if (await p.locator('input[name=animais]').count()) await marcar(p, 'animais', 'nao'); // empresarial e condominial não perguntam
   await marcar(p, 'localRefeicao', refeicao);
   await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
 }

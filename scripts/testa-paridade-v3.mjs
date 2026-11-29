@@ -272,6 +272,11 @@ t.teste('V2: validação do endereço novo (campos do item 7, ponto de referênc
     ...TIPOS_COM_UNIDADE.map((tipoImovel) => [{ ...e, tipoImovel, complemento: 'Sala 4' }, TIPOS_IMOVEL.residencial.includes(tipoImovel) ? 'residencial' : 'empresa']),
     [{ ...e, tipoImovel: 'Casa', complemento: '' }, 'residencial'], [{ ...e, tipoImovel: 'Loja', complemento: undefined }, 'empresa'], [{ ...e, tipoImovel: 'Condomínio residencial', complemento: '' }, 'residencial'],
     [{ ...e, tipoImovel: 'Apartamento', complemento: 'x'.repeat(61) }, 'residencial'], [{ ...e, tipoImovel: 'Apartamento', complemento: '', numero: '' }, 'residencial'],
+    // definitivo 2.4: razão social e CNPJ da empresa do imóvel (opcionais; quando vêm, validados)
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: ' Empresa  Exemplo Ltda ', empresaCnpj: '11.222.333/0001-81' }, 'empresa'],
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: 'Empresa Exemplo', empresaCnpj: '11222333000182' }, 'empresa'],
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: '', empresaCnpj: '11222333000181' }, 'empresa'],
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: 'X', empresaCnpj: '' }, 'empresa'],
   ];
   for (const [end, seg] of casos) {
     const n = normalizarEnderecoV3(end);

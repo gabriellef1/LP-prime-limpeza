@@ -258,6 +258,7 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     listarPrecos: (o) => rpc('listar_precos', {}, o),
     editarHorariosTrabalho: (d, o) => rpc('editar_horarios_trabalho', { p_dados: d, p_chave: o?.chave ?? null }, o),
     editarPassadoria: (d, o) => rpc('editar_passadoria', { p_dados: d, p_chave: o?.chave ?? null }, o),
+    editarPesosAmbientes: (d, o) => rpc('editar_pesos_ambientes', { p_dados: d, p_chave: o?.chave ?? null }, o),
     reprocessarEvento: (id, o) => rpc('reprocessar_evento', { p_dados: { id: uuid(id) }, p_chave: o?.chave ?? null }, o),
     registrarContatoManual: (d, o) => rpc('registrar_contato_manual', { p_dados: d, p_chave: o?.chave ?? null }, o),
     listarAtendimentos: (f = {}, o) => rpc('listar_atendimentos', { p_filtro: f }, o),

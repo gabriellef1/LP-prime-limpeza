@@ -358,6 +358,14 @@ export function validarEnderecoV3(e = {}, tiposDoSegmento = [], tiposComUnidade 
   if (tiposComUnidade.includes(String(e.tipoImovel ?? '').trim()) && !String(e.complemento ?? '').trim() && !erros.complemento) {
     erros.complemento = 'Informe a identificação da unidade (bloco, torre, andar, apartamento ou sala).';
   }
+  // definitivo 2.4: razão social e CNPJ da empresa do imóvel, quando informados (mesma regra de privado.v3_endereco)
+  const rz = String(e.empresaRazaoSocial ?? '').trim().replace(/\s+/g, ' ');
+  const cj = normalizarCNPJ(e.empresaCnpj ?? '');
+  if (rz || cj) {
+    if (rz.length < 2 || rz.length > 120) erros.empresaRazaoSocial = 'Informe a razão social';
+    const ec = validarCNPJ(cj);
+    if (ec) erros.empresaCnpj = ec;
+  }
   const pr = String(e.pontoReferencia ?? '').trim().replace(/\s+/g, ' ');
   if (pr.length > 120) erros.pontoReferencia = 'Máximo de 120 caracteres';
   const t = String(e.tipoImovel ?? '').trim();

@@ -357,7 +357,7 @@ t.teste('V6 cupom consumido só na confirmação; condição comercial e faturam
   assert.equal(negado.error?.message, 'ATOR_SEM_PERMISSAO');
   await rpcP(PRIME_ADM, 'salvar_faturamento', { p_cliente: cli.id, p_dados: { autorizado: true, forma: 'transferencia', prazoDias: 10, nf: true } });
   const eu = await entrar({ email: emp.email, senha: emp.cnpj.slice(0, 6) });
-  const ped = PED({ segmento: 'empresa' }, { servico: 'empresarial' });
+  const ped = PED({ segmento: 'empresa' }, { servico: 'empresarial', caracteristicas: { metragem: 45, ambientes: { salasEscritorios: 2 } } });
   const dados = { pedido: ped, enderecosNovos: { 'novo:0': { ...ENDN, tipoImovel: 'Escritório', uso: 'salvar' } } };
   const cot = await eu.rpc('cotar_v3', { p_dados: dados });
   assert.ifError(cot.error);

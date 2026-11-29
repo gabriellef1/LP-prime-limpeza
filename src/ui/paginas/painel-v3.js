@@ -250,6 +250,22 @@ export async function blocosConfigV3(admin, recarregar) {
         return res;
       }, recarregar, 'btn-primario')]));
   }
+  // resposta 4 da Isa: pesos SUGERIDOS dos ambientes do empresarial e do condominial, editáveis
+  for (const srv of ['empresarial', 'condominial']) {
+    const AP = CFG.PRECOS.v3.ambientesPorServico?.[srv];
+    if (!AP) continue;
+    anexar(bloco, el('h3', { text: `Pesos dos ambientes: ${SERVICOS[srv].nome}` }), el('p', { class: 'mudo', text: 'Quanto cada ambiente conta na estimativa da duração (1 = um ambiente comum). Vale pros pedidos novos.' }),
+      el('dl', { class: 'dados-travados', dataset: { config: `pesos-${srv}` } }, AP.tipos.flatMap((k) => [el('dt', { text: T3.ambientesServico[srv][k] }), el('dd', { text: String(AP.pesos[k] ?? 1).replace('.', ',') })])));
+    if (admin) {
+      const cp = Object.fromEntries(AP.tipos.map((k) => [k, campo({ id: `peso-${srv}-${k}`, rotulo: T3.ambientesServico[srv][k], tipo: 'number', valor: AP.pesos[k] ?? 1, attrs: { min: 0.5, max: 5, step: 0.5 } })]));
+      anexar(bloco, el('details', {}, [el('summary', { text: 'Alterar pesos', class: 'u-clicavel' }), ...Object.values(cp).map((c) => c.raiz),
+        acao('Salvar pesos', async () => {
+          const res = await api.editarPesosAmbientes({ servico: srv, pesos: Object.fromEntries(Object.entries(cp).map(([k, c]) => [k, Number(c.input.value)])) });
+          if (res?.pesos) AP.pesos = res.pesos;
+          return res;
+        }, recarregar, 'btn-primario')]));
+    }
+  }
   // conteúdo do agendamento
   const area = el('textarea', { id: 'conteudo-agendamento', rows: 14, class: 'texto-json', 'aria-label': 'Tipos de imóvel e "Ver mais" de cada serviço', readonly: !admin }, []);
   area.value = JSON.stringify(conteudo, null, 2);
