@@ -882,3 +882,4 @@ Migration `20261130100000_clientes_d.sql` (aditiva: tabelas `config_clientes` e 
 - **Alertas nas outras telas (14.1):** lista (por escrito), Recuperação (só ícone com o motivo no título), Solicitações e Agenda e Escala (ícone ao lado do nome, buscado em lote por `alertas_clientes`, sem mudar o layout). Cabeçalho do perfil e agendamento interno vêm nas fases E e I.
 - **Ocorrências e Relacionamento** saíram das abas (a spec pede três) e continuam por link no rodapé da página.
 
+- **Revisão do Codex (fase D):** corrigidos: pedido em rascunho contava como envio (cliente definitivo e reativação); envio direto depois de parado mais de 1 hora não contava como recuperado. Performance da lista medida no homolog com os 3.290 clientes reais: 0,5 a 0,8 s por página (sem otimização agora; registrado).
