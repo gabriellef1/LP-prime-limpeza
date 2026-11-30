@@ -4,7 +4,7 @@
 import { STORES, NOMES_STORES } from './stores.js';
 
 const NOME_DB = 'prime-mock';
-const VERSAO = 10; // 2: store credenciais; 3: execucoes, mensagens e limites (motor de automações v2); 4: agendamento v3; 5: painel v2; 6: Agenda e Escala; 7: alterações depois do envio; 8: autorização de CEP; 9: rascunhos; 10: alertas e prazos de Clientes
+const VERSAO = 11; // 2: store credenciais; 3: execucoes, mensagens e limites (motor de automações v2); 4: agendamento v3; 5: painel v2; 6: Agenda e Escala; 7: alterações depois do envio; 8: autorização de CEP; 9: rascunhos; 10: alertas e prazos de Clientes; 11: perfil da cliente e detalhe do imóvel
 
 function req(r) {
   return new Promise((ok, erro) => { r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); });

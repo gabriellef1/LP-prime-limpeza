@@ -29,7 +29,7 @@ export function alertasCliente(alertas = [], { soIcone = false } = {}) {
     : el('span', { class: `selo ${TOM_ALERTA[a.tipo] === 'erro' ? 'selo-erro' : TOM_ALERTA[a.tipo] === 'aviso' ? 'selo-atencao' : ''} cl-alerta`, title: a.motivo }, [icone(IC_ALERTA[a.tipo], { pequeno: true }), ` ${TIPOS_ALERTA[a.tipo]}`]))));
 }
 
-function indicador({ ic, titulo, valor, unidade, sub, ativo, aoClicar, tom = '' }) {
+export function indicador({ ic, titulo, valor, unidade, sub, ativo, aoClicar, tom = '' }) {
   const b = el('button', { type: 'button', class: `cl-ind ${tom}`, 'aria-pressed': String(!!ativo), dataset: { indicador: titulo } }, [
     el('span', { class: 'cl-ind-ic', 'aria-hidden': 'true' }, [icone(ic)]),
     el('span', { class: 'cl-ind-txt' }, [el('span', { class: 'cl-ind-tit', text: titulo }), el('b', {}, [String(valor), unidade ? el('small', { text: ` ${unidade}` }) : null]), sub ? el('span', { class: 'cl-ind-sub', text: sub }) : null]),
@@ -39,7 +39,7 @@ function indicador({ ic, titulo, valor, unidade, sub, ativo, aoClicar, tom = '' 
   return b;
 }
 
-function paginacao({ total, pagina, limite, rotulo, aoMudar }) {
+export function paginacao({ total, pagina, limite, rotulo, aoMudar }) {
   const paginas = Math.max(1, Math.ceil(total / limite));
   const ini = total ? (pagina - 1) * limite + 1 : 0; const fim = Math.min(total, pagina * limite);
   const btn = (txt, p, extra = {}) => { const b = el('button', { type: 'button', class: 'cl-pag-btn', disabled: p < 1 || p > paginas || null, 'aria-current': p === pagina && !extra.nav ? 'page' : null, 'aria-label': extra.rot || `Página ${p}`, text: txt }); b.addEventListener('click', () => aoMudar({ pagina: p })); return b; };
@@ -54,13 +54,13 @@ function paginacao({ total, pagina, limite, rotulo, aoMudar }) {
   ]);
 }
 
-function seletor(rotulo, valor, opcoes, aoMudar) {
+export function seletor(rotulo, valor, opcoes, aoMudar) {
   const s = el('select', { class: 'cl-filtro', 'aria-label': rotulo }, [el('option', { value: '', text: rotulo }), ...opcoes.map(([v, t]) => el('option', { value: v, selected: v === valor || null, text: t }))]);
   s.addEventListener('change', () => aoMudar(s.value));
   return s;
 }
 
-function tabela(colunas, linhas, { rotulo, vazioTexto }) {
+export function tabela(colunas, linhas, { rotulo, vazioTexto }) {
   if (!linhas.length) return vazio(vazioTexto);
   return el('div', { class: 'p-tabela-wrap' }, [el('table', { class: 'p-tabela cl-tabela', 'aria-label': rotulo }, [
     el('thead', {}, [el('tr', {}, colunas.map((c) => el('th', { scope: 'col', text: c })))]),
@@ -69,7 +69,7 @@ function tabela(colunas, linhas, { rotulo, vazioTexto }) {
 }
 
 /** Menu de três pontos (Ações) com as ações compatíveis. */
-function menuAcoes(rotulo, itens) {
+export function menuAcoes(rotulo, itens) {
   const b = el('button', { type: 'button', class: 'ae-icone-btn ae-mais', 'aria-label': `Ações: ${rotulo}`, 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [icone('mais')]);
   b.addEventListener('click', () => {
     let fecharMenu = () => {};

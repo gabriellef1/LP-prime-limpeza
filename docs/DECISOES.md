@@ -883,3 +883,16 @@ Migration `20261130100000_clientes_d.sql` (aditiva: tabelas `config_clientes` e 
 - **Ocorrências e Relacionamento** saíram das abas (a spec pede três) e continuam por link no rodapé da página.
 
 - **Revisão do Codex (fase D):** corrigidos: pedido em rascunho contava como envio (cliente definitivo e reativação); envio direto depois de parado mais de 1 hora não contava como recuperado. Performance da lista medida no homolog com os 3.290 clientes reais: 0,5 a 0,8 s por página (sem otimização agora; registrado).
+
+## Perfil da cliente, fase E (01/12/2026)
+Migration `20261201100000_perfil_e.sql` (aditiva: tabelas `perfil_cliente` e `imoveis_detalhe`, funções novas). Telas em `src/ui/painel2/perfil.js`, mock em `src/app/casos-perfil.js`, rateio em `src/domain/rateio.js`.
+- **Sete abas na ordem da spec** com o mesmo cabeçalho; Pacotes, Financeiro, Contratos e Reclamações ganham conteúdo nas fases F, G e H (até lá mostram aviso curto).
+- **Valor proporcional da diária de pacote (8.2):** líquido do pedido rateado pelos valores brutos das diárias não canceladas (maior resto, fecha no centavo; paridade JS x SQL). O cupom de primeira contratação fica só na primeira diária. É informativo: nenhuma cobrança por diária é criada.
+- **Pagamento na lista:** avulso mostra a cobrança da diária (Pago, Em aberto, Em atraso); pacote mostra "Via pacote" com a situação do pacote (aberto ou atraso) e abre a cobrança do pacote. A situação operacional não depende do financeiro.
+- **Situação financeira do cabeçalho:** em dia, pendente no prazo ou valor em atraso, pelo valor líquido das cobranças (`valor_centavos`), independente do período filtrado.
+- **Preferências e orientações:** profissional de preferência (sem garantia) separada da profissional fixa (vínculo da Agenda); orientações gerais e observações internas no Resumo, com histórico; observação interna nunca vai pra cliente nem pra profissional; texto livre não gera desconto.
+- **Edição de dados:** nome, telefone e e-mail pela Prime, com bloqueio de duplicidade e registro na auditoria; documento não muda por aqui.
+- **Imóveis:** características, acesso (sensível, só Prime), orientações e observações por imóvel em `imoveis_detalhe`; cobertura calculada pela configuração vigente (sem valor fixo gravado); endereço eventual (`uso_unico`) só no histórico interno; principal só entre imóveis salvos e ativos.
+- **+ Novo agendamento e + Novo imóvel** levam ao autoagendamento até a fase I (agendamento interno).
+- **Revisão do Codex (fase E):** corrigidos: taxa de sábado somada duas vezes no rateio; cupom de primeira contratação espalhado nas diárias; desconto subtraído de novo do valor da cobrança. Registrado: duplicidade de telefone/e-mail sob edição concorrente (sem índice único; ver PENDENCIAS).
+
