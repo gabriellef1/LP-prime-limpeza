@@ -51,6 +51,7 @@
   --cor-escuro-texto:var(--neutro-0);
   --cor-escuro-texto-2:var(--marinho-100);
   --cor-veu:rgba(20,18,54,.42);
+  --cor-perolado:var(--dourado-50); /* faixa clara quente da home, alterna com o claro e o marinho */
 
   /* paleta de dados (gráficos): marca e neutros, separados também por luminosidade */
   --dado-1:var(--marinho-700); --dado-2:var(--dourado-400); --dado-3:var(--marinho-300); --dado-4:var(--neutro-500); --dado-5:var(--dourado-200);
@@ -71,7 +72,7 @@
   --alvo:44px;
 
   /* ---------- forma ---------- */
-  --r-campo:6px; --r-cartao:10px; --r-pilula:999px;
+  --r-campo:6px; --r-cartao:10px; --r-foto:24px; --r-pilula:999px;
   --borda:1px solid var(--cor-borda);
   --sombra-1:0 1px 2px rgba(31,29,26,.06),0 2px 6px rgba(31,29,26,.06);
   --sombra-2:0 12px 32px rgba(31,29,26,.14),0 2px 6px rgba(31,29,26,.08);
@@ -80,6 +81,8 @@
 
   /* ---------- movimento ---------- */
   --dur-1:120ms; --dur-2:200ms; --curva:cubic-bezier(.2,0,0,1);
+  /* home: entrada ao rolar (uma vez, 300 ms, itens do bloco em sequência de 60 ms) */
+  --dur-3:300ms; --escalona:60ms;
 
   /* ---------- densidade (site respirado) ---------- */
   --fs-corpo:var(--fs-16); --lh-corpo:var(--lh-16);
@@ -96,4 +99,4 @@
   --pad-cartao:var(--e-4); --pad-campo-y:var(--e-2); --pad-campo-x:var(--e-3);
   --secao:var(--e-6);
 }
-@media (prefers-reduced-motion:reduce){ :root{ --dur-1:0ms; --dur-2:0ms; } }
+@media (prefers-reduced-motion:reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --escalona:0ms; } }

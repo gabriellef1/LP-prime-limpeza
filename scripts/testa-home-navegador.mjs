@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { criarSuite, assert } from './lib-teste.mjs';
 import { abrirNavegador } from './pw.mjs';
+import { montar } from './home/monta-fotos-html.mjs';
+import { FOTOS_HOME } from '../src/config/fotos-home.js';
 
 const t = criarSuite('home nova (navegador)');
 const ORDEM = ['inicio', 'diferenciais', 'voce-ja-passou', 'sobre', 'servicos', 'como-funciona-diaria', 'nao-realizamos', 'como-funciona', 'calculadora', 'por-que', 'pacotes', 'avaliacoes', 'onde-atendemos', 'faq', 'agendar'];
@@ -25,8 +27,8 @@ const bases = externa ? [['preview', externa]] : [['github', servidores[0].base]
 const b = await abrirNavegador();
 
 const PRIME_SEM_DADOS = "export const PRIME = { pix: { chave: 'PREENCHER', nomeRecebedor: 'PREENCHER', cidadeRecebedor: 'PREENCHER' }, whatsapp: 'PREENCHER', email: 'PREENCHER', endereco: 'PREENCHER' };";
-async function pagina(base, { largura = 1440, dev = false, semDados = false } = {}) {
-  const ctx = await b.newContext({ viewport: { width: largura, height: 900 }, reducedMotion: 'reduce' });
+async function pagina(base, { largura = 1440, dev = false, semDados = false, movimento = false } = {}) {
+  const ctx = await b.newContext({ viewport: { width: largura, height: 900 }, reducedMotion: movimento ? 'no-preference' : 'reduce' });
   if (semDados) await ctx.route('**/src/config/prime.js', (r) => r.fulfill({ body: PRIME_SEM_DADOS, contentType: 'text/javascript' }));
   const p = await ctx.newPage();
   p.erros = []; p.quebradas = [];
@@ -145,6 +147,64 @@ for (const [rotulo, base] of bases) {
     const p = await pagina(base);
     const pulos = await p.evaluate(() => { const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter((h) => h.offsetParent); const r = []; let ant = 0; for (const h of hs) { const n = Number(h.tagName[1]); if (ant && n > ant + 1) r.push(`${h.tagName}:${h.textContent.trim().slice(0, 30)}`); ant = n; } return r; });
     assert.deepEqual(pulos, [], 'sem pular nível de título');
+  });
+}
+
+if (!externa) t.teste('fotos: index.html em dia com src/config/fotos-home.js (8 a 12 fotos, origem e licença registradas)', async () => {
+  const html = readFileSync('index.html', 'utf8');
+  const { novo, usadas } = montar(html);
+  assert.ok(novo === html, 'index.html desatualizado: rode node scripts/home/monta-fotos-html.mjs');
+  assert.ok(FOTOS_HOME.length >= 8 && FOTOS_HOME.length <= 12, `${FOTOS_HOME.length} fotos`);
+  assert.deepEqual([...new Set(usadas)].sort(), FOTOS_HOME.map((f) => f.chave).sort(), 'toda foto do config aparece na página');
+  const doc = readFileSync('docs/FOTOS-HOME.md', 'utf8');
+  for (const f of FOTOS_HOME) { assert.ok(f.origem && f.licenca && f.alt.length > 20, `${f.chave}: origem, licença e alt`); assert.ok(doc.includes(f.origem), `${f.chave}: origem em docs/FOTOS-HOME.md`); }
+});
+
+for (const [rotulo, base] of bases) {
+  t.teste(`${rotulo}: fotos com AVIF e WebP, sizes, width/height e alt; só a do topo com prioridade, o resto lazy; curvas decorativas`, async () => {
+    const p = await pagina(base);
+    const fotos = await p.evaluate(() => [...document.querySelectorAll('main picture')].map((pic) => {
+      const img = pic.querySelector('img');
+      return { tipos: [...pic.querySelectorAll('source')].map((s) => `${s.type}|${s.sizes ? 'sizes' : ''}|${s.srcset.split(',').length}`), alt: img.alt, w: img.getAttribute('width'), h: img.getAttribute('height'), lazy: img.loading, prio: img.getAttribute('fetchpriority'), topo: !!pic.closest('.hero') };
+    }));
+    assert.ok(fotos.length >= 8, `${fotos.length} fotos`);
+    for (const f of fotos) {
+      assert.deepEqual(f.tipos.map((x) => x.split('|').slice(0, 2).join('|')), ['image/avif|sizes', 'image/webp|sizes']);
+      assert.ok(f.tipos.every((x) => Number(x.split('|')[2]) >= 3), 'ao menos 3 larguras');
+      assert.ok(f.alt.length > 20 && Number(f.w) > 0 && Number(f.h) > 0, `alt/width/height: ${f.alt}`);
+      if (f.topo) { assert.equal(f.prio, 'high'); assert.notEqual(f.lazy, 'lazy'); } else { assert.equal(f.lazy, 'lazy'); assert.equal(f.prio, null); }
+    }
+    assert.equal(fotos.filter((f) => f.topo).length, 1, 'uma foto no topo');
+    // carrega todas (rola) e confere que nenhuma quebrou
+    await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } });
+    await p.waitForLoadState('networkidle');
+    assert.equal(await p.evaluate(() => [...document.querySelectorAll('main img')].filter((i) => !i.complete || !i.naturalWidth).length), 0, 'todas as imagens carregaram');
+    const curvas = await p.evaluate(() => [...document.querySelectorAll('main img[src*="curva-"]')].map((i) => i.alt));
+    assert.ok(curvas.length >= 3 && curvas.every((a) => a === ''), 'curvas SVG decorativas com alt vazio');
+    assert.deepEqual(p.erros, []); assert.deepEqual(p.quebradas, []);
+  });
+
+  t.teste(`${rotulo}: entrada ao rolar só abaixo da dobra, uma vez; com movimento reduzido nada fica escondido`, async () => {
+    const p = await pagina(base, { movimento: true });
+    const estado = await p.evaluate(() => ({ topo: document.querySelectorAll('.hero .entra-espera').length, abaixo: document.querySelectorAll('.entra-espera').length }));
+    assert.equal(estado.topo, 0, 'nada do topo começa escondido');
+    assert.ok(estado.abaixo > 10, `itens abaixo da dobra marcados: ${estado.abaixo}`);
+    await p.locator('#servicos').scrollIntoViewIfNeeded();
+    await p.waitForFunction(() => document.querySelectorAll('#servicos .service-slide.entrou').length >= 3);
+    await p.waitForTimeout(800);
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#servicos .service-slide.entrou')).opacity), '1');
+    // rola até o fim: tudo entra; a página nunca fica com bloco invisível
+    await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 300) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)); } scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }); });
+    await p.waitForTimeout(800);
+    assert.equal(await p.evaluate(() => document.querySelectorAll('.entra-espera:not(.entrou)').length), 0, 'tudo entrou');
+    // salto instantâneo direto ao rodapé (link de âncora): nada do que ficou acima pode sobrar escondido
+    const s = await pagina(base, { movimento: true });
+    await s.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await s.waitForTimeout(600);
+    assert.equal(await s.evaluate(() => [...document.querySelectorAll('.entra-espera:not(.entrou)')].filter((e) => e.getBoundingClientRect().bottom < innerHeight).length), 0, 'salto: nada escondido acima ou na tela');
+    const r = await pagina(base);
+    assert.equal(await r.evaluate(() => document.querySelectorAll('.entra-espera').length), 0, 'reduced-motion: nada marcado');
+    assert.equal(await r.evaluate(() => getComputedStyle(document.querySelector('.hero-foto img')).transform), 'none', 'reduced-motion: foto do topo parada');
   });
 }
 
