@@ -401,7 +401,8 @@ language plpgsql stable security definer set search_path = '' as $$
 declare s jsonb := privado.ator(); p public.pedidos;
 begin
   select * into p from public.pedidos where id = p_pedido;
-  if not found or not (s ->> 'ator' = 'prime' or (s ->> 'ator' = 'cliente' and p.cliente_id = (s ->> 'id')::uuid)) then
+  -- coalesce: cliente sem vínculo (id nulo) daria NULL e passaria pelo "not"
+  if not found or not coalesce(s ->> 'ator' = 'prime' or (s ->> 'ator' = 'cliente' and s ->> 'id' is not null and p.cliente_id = (s ->> 'id')::uuid), false) then
     perform privado.erro('NAO_ENCONTRADO', 'Solicitação não encontrada');
   end if;
   return (select coalesce(jsonb_agg(privado.j_alteracao(a) order by a.criado_em desc), '[]') from public.pedidos_alteracoes a where a.pedido_id = p_pedido);

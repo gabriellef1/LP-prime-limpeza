@@ -4,7 +4,7 @@
 // pela área atendida (item 6). Pacote com endereço novo: "Novo endereço no pacote" (item 46); a Prime valida.
 // Definitivo: cada card só oferece as durações do serviço dele (D1); endereço "Usar somente nesta contratação" num pacote
 // bloqueia com a mensagem do 5.2; a duração insuficiente é conferida uma vez só, na revisão (8.5), sem alerta por card (G1).
-import { el, trocar, cardsEscolha, moldura, svg, contador, simNao } from './ui.js';
+import { el, trocar, cardsEscolha, moldura, svg, contador, contadorDigitavel, simNao } from './ui.js';
 import { iconeHTML } from '../../ds/icones.js';
 import { campo, aplicarErros } from '../../form.js';
 import { seletorHorario } from './seletor-horario.js';
@@ -21,6 +21,8 @@ import { enderecoEmLinha } from './passo-endereco.js';
 import { rotuloData, horariosDaData } from './passo-datas.js';
 
 const P = CFG.PRECOS;
+/** O imóvel novo da diária está pronto pra este serviço (endereço concluído e características do serviço conferidas)? */
+const imovelPronto = (e, servico) => !!(e?.concluido && e.carOk?.[servico] && e.carPorServico?.[servico]);
 
 /** Opções de endereço: o da etapa 3, os salvos (cliente logada), os novos já criados nos cards e "Outro endereço". */
 function opcoesEndereco(ctx) {
@@ -61,7 +63,7 @@ export function faltaConfiguracao(ctx) {
       if (!reg || reg.sobConsulta) return `${l.rotulo}: ${T3.foraArea}`;
       if (!e.uso) return `${l.rotulo}: escolha como deseja utilizar este endereço`;
       if (r.modalidade === 'pacote' && e.uso === 'unico') return `${l.rotulo}: ${T3.enderecoEventualPacote}`;
-      if (!e.concluido) return `${l.rotulo}: conclua o cadastro do imóvel (${T3.concluirImovel})`;
+      if (!imovelPronto(e, l.servico)) return `${l.rotulo}: conclua o cadastro do imóvel (${T3.concluirImovel})`;
     }
     if (!resolverEndereco(l.endereco, ctx)) return `${l.rotulo}: escolha o endereço`;
   }
@@ -113,12 +115,12 @@ export function passoConfiguracao(ctx) {
       // D1: a duração que o novo serviço não oferece cai pra menor que ele tem
       if (!duracoesDoServico(x.servico, CFG).includes(Number(l.duracaoHoras))) x.duracaoHoras = duracoesDoServico(x.servico, CFG).find((h) => h >= l.duracaoHoras) || duracoesDoServico(x.servico, CFG)[0];
       // o imóvel novo desta diária refaz as características no serviço novo
-      if (l.endereco.startsWith('extra:')) { const e = r.enderecosExtras[Number(l.endereco.slice(6))]; if (e?.concluido) Object.assign(e, { concluido: false, parte: 2, caracteristicas: null }); }
+      // o imóvel novo guarda as características por serviço: no serviço novo a parte 2 volta (as do outro ficam)
       r.cienteFinal = false; salvar(); desenhar();
     });
     // definitivo 15.1: Meus imóveis (os já cadastrados e os novos deste pedido) e "+ Cadastrar novo imóvel"
     const opcoes = opcoesEndereco(ctx).filter(([v]) => v !== 'outro' && !(v.startsWith('extra:') && !r.enderecosExtras[Number(v.slice(6))]?.concluido));
-    const extraAtual = l.endereco.startsWith('extra:') && !r.enderecosExtras[Number(l.endereco.slice(6))]?.concluido;
+    const extraAtual = l.endereco.startsWith('extra:') && !imovelPronto(r.enderecosExtras[Number(l.endereco.slice(6))], l.servico);
     const imoveis = cardsEscolha({
       nome: `imovel-${l.chave}`, legenda: T3.meusImoveis, valor: extraAtual ? '' : l.endereco, colunas: 1, classe: 'cards-imoveis',
       opcoes: opcoes.map(([v, rot]) => ({ valor: v, titulo: rot })),
@@ -145,7 +147,7 @@ export function passoConfiguracao(ctx) {
     const extra = extraAtual ? formularioExtra(Number(l.endereco.slice(6)), l) : null;
     // recomendação do imóvel novo desta diária (15.3): recalculada com as características dele
     const e2 = l.endereco.startsWith('extra:') ? r.enderecosExtras[Number(l.endereco.slice(6))] : null;
-    const rec = e2?.concluido && e2.caracteristicas ? recomendarDuracao(l.servico, caracteristicasParaEnvio(l.servico, e2.caracteristicas), r.segmento, CFG) : null;
+    const rec = imovelPronto(e2, l.servico) ? recomendarDuracao(l.servico, caracteristicasParaEnvio(l.servico, e2.carPorServico[l.servico]), r.segmento, CFG) : null;
     const recLinha = rec?.horas ? el('p', { class: 'nota-discreta', dataset: { recomendacaoDiaria: String(rec.horas) }, text: T3.tempoRecomendado(rec.horas) }) : null;
     corpo.append(sServ.raiz, blocoImoveis, ...(extra ? [extra] : []), sDur.raiz, ...(recLinha ? [recLinha] : []),
       el('div', { class: 'campo' }, [el('span', { class: 'rotulo-campo', text: 'Horário' }), hora.raiz]));
@@ -174,7 +176,7 @@ export function passoConfiguracao(ctx) {
     const cancelar = el('button', { type: 'button', class: 'btn-terciario', text: 'Cancelar o cadastro', on: { click: () => {
       const x = r.itens[chaveLinha]; if (x) x.endereco = 'principal'; salvar(); desenhar();
     } } });
-    if ((e.parte || 1) === 2) { trocar(caixa, ...parte2(e, l, chaveLinha, cancelar)); return caixa; }
+    if ((e.parte || 1) === 2 || e.concluido) { trocar(caixa, ...parte2(e, l, chaveLinha, cancelar)); return caixa; }
     const status = el('div', { class: 'status-cep', 'aria-live': 'polite' });
     const cep = campo({ id: `cep-${chaveLinha}`, rotulo: 'CEP', valor: V.mascaraCEP(e.cep), mascara: V.mascaraCEP, attrs: { inputmode: 'numeric', maxlength: 9 } });
     let ultimo = '';
@@ -229,23 +231,43 @@ export function passoConfiguracao(ctx) {
   /** Parte 2: características do imóvel para o serviço da diária, o uso e "Concluir e usar nesta diária". */
   function parte2(e, l, chaveLinha, cancelar) {
     const srv = l.servico;
-    const car = (e.caracteristicas ||= caracteristicasPadrao(srv));
+    // características por serviço (o mesmo imóvel pode servir a diárias de serviços diferentes)
+    const car = ((e.carPorServico ||= {})[srv] ||= caracteristicasPadrao(srv));
     const campos = [];
-    if (srv !== 'passadoria') {
-      const m = campo({ id: `met-${chaveLinha}`, rotulo: srv === 'condominial' ? T3.metragemCondominial : T3.metragem, tipo: 'number', valor: car.metragem, attrs: { min: 1, max: 2000, step: 1, inputmode: 'numeric' } });
+    if (srv === 'passadoria') {
+      for (const k of CFG.PRECOS.v3.passadoria.categorias) {
+        campos.push(contadorDigitavel({ id: `pecas-${chaveLinha}-${k}`, rotulo: T3.categoriasPecas[k][0], sub: T3.categoriasPecas[k][1], valor: car.pecasPorTipo?.[k] || 0, min: 0, max: CFG.PRECOS.v3.passadoria.maximoPorCategoria, aoMudar: (v) => { car.pecasPorTipo[k] = v; salvar(); } }));
+      }
+    } else {
+      const m = campo({ id: `met-${chaveLinha}`, rotulo: srv === 'condominial' ? T3.metragemCondominial : srv === 'pre_pos_evento' ? T3.metragemEspaco : T3.metragem, tipo: 'number', valor: car.metragem, attrs: { min: 1, max: 2000, step: 1, inputmode: 'numeric' } });
       m.input.addEventListener('input', () => { car.metragem = m.input.value; salvar(); });
       campos.push(m.raiz);
       if (srv === 'pre_pos_evento') {
+        campos.push(cardsEscolha({ nome: `momento-${chaveLinha}`, legenda: T3.momentoEvento, valor: car.momento, colunas: 2, opcoes: ['antes', 'depois'].map((k) => ({ valor: k, titulo: T3.momentos[k] })),
+          aoMudar: (v) => { car.momento = v; if (v === 'antes') car.condicao = ''; salvar(); desenhar(); } }).raiz);
         campos.push(contador({ id: `amb-${chaveLinha}`, rotulo: T3.ambientesEvento, valor: car.ambientesTotal || 0, max: CFG.PRECOS.v3.ambientes.maximoTotalEventos, aoMudar: (v) => { car.ambientesTotal = v; salvar(); } }));
+        if (car.momento === 'depois') campos.push(cardsEscolha({ nome: `condicao-${chaveLinha}`, legenda: T3.condicaoEvento, valor: car.condicao, colunas: 3, opcoes: Object.entries(T3.opcoesCondicaoEvento).map(([k, [t, sb]]) => ({ valor: k, titulo: t, sub: sb })), aoMudar: (v) => { car.condicao = v; salvar(); } }).raiz);
       } else {
         const tiposAmb = cfgAmbientes(srv, CFG).PRECOS.v3.ambientes.tipos;
         const rot = SERVICOS_SEM_ANIMAIS.includes(srv) ? T3.ambientesServico[srv] : T3.ambientes;
         campos.push(el('div', { class: 'contadores' }, tiposAmb.map((kk) => contador({ id: `amb-${chaveLinha}-${kk}`, rotulo: rot[kk], valor: car.ambientes?.[kk] || 0, max: CFG.PRECOS.v3.ambientes.maximoPorTipo, aoMudar: (v) => { car.ambientes[kk] = v; salvar(); } }))));
+        if (srv === 'pre_pos_mudanca') {
+          campos.push(cardsEscolha({ nome: `mobiliado-${chaveLinha}`, legenda: T3.imovelEsta, valor: car.mobiliado, colunas: 3, opcoes: Object.entries(T3.mobiliado).map(([k, v]) => ({ valor: k, titulo: v })), aoMudar: (v) => { car.mobiliado = v; salvar(); } }).raiz);
+          campos.push(cardsEscolha({ nome: `condicao-${chaveLinha}`, legenda: T3.condicaoMudanca, valor: car.condicao, colunas: 3, opcoes: Object.entries(T3.opcoesCondicaoMudanca).map(([k, [t, sb]]) => ({ valor: k, titulo: t, sub: sb })), aoMudar: (v) => { car.condicao = v; salvar(); } }).raiz);
+        }
       }
     }
     if (!SERVICOS_SEM_ANIMAIS.includes(srv)) {
       car.animais ||= { tem: null, caes: 0, gatos: 0, outros: 0, outrosQual: '' };
-      campos.push(simNao({ nome: `animais-${chaveLinha}`, legenda: T3.animais, valor: car.animais.tem, aoMudar: (v) => { car.animais.tem = v; if (!v) Object.assign(car.animais, { caes: 0, gatos: 0, outros: 0 }); salvar(); } }).raiz);
+      campos.push(simNao({ nome: `animais-${chaveLinha}`, legenda: T3.animais, valor: car.animais.tem, aoMudar: (v) => { car.animais.tem = v; if (!v) Object.assign(car.animais, { caes: 0, gatos: 0, outros: 0, outrosQual: '' }); salvar(); desenhar(); } }).raiz);
+      if (car.animais.tem === true) {
+        campos.push(el('div', { class: 'contadores' }, ['caes', 'gatos', 'outros'].map((k) => contador({ id: `animal-${chaveLinha}-${k}`, rotulo: T3.animaisTipos[k], valor: car.animais[k] || 0, max: 20, aoMudar: (v) => { car.animais[k] = v; salvar(); if (k === 'outros') desenhar(); } }))));
+        if (car.animais.outros > 0) {
+          const q = campo({ id: `qual-${chaveLinha}`, rotulo: T3.animalQual, valor: car.animais.outrosQual, attrs: { maxlength: 60 } });
+          q.input.addEventListener('input', () => { car.animais.outrosQual = q.input.value; salvar(); });
+          campos.push(q.raiz);
+        }
+      }
     }
     const eventual = el('div', { class: 'aviso-eventual', 'aria-live': 'polite' }); // 5.2 e 15.4
     const avisarEventual = () => trocar(eventual, e.uso === 'unico' && r.modalidade === 'pacote' ? el('p', { class: 'alerta alerta-aviso', role: 'alert', dataset: { aviso: 'endereco-eventual-pacote' }, text: T3.enderecoEventualPacote }) : null);
@@ -267,7 +289,7 @@ export function passoConfiguracao(ctx) {
       const rec = recomendarDuracao(srv, env, r.segmento, CFG);
       const x = (r.itens[chaveLinha] ||= {});
       if (rec.horas && duracoesDoServico(srv, CFG).includes(rec.horas)) x.duracaoHoras = rec.horas;
-      e.concluido = true; r.cienteFinal = false; salvar(); desenhar();
+      (e.carOk ||= {})[srv] = true; e.concluido = true; e.parte = 2; r.cienteFinal = false; salvar(); desenhar();
       lista.querySelector(`[data-linha="${chaveLinha}"] summary`)?.focus();
     } } });
     return [el('p', { class: 'subtitulo-passo', text: T3.parteCaracteristicas }), ...campos, uso.raiz, eventual, erro,

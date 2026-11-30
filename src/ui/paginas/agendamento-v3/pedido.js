@@ -69,8 +69,8 @@ export function montarPedido(ctx) {
   const atendimentos = linhas().map((l, i) => {
     const e = resolverEndereco(l.endereco, ctx);
     // o imóvel novo cadastrado na diária (15.2) leva as próprias características no atendimento, não no endereço
-    const carImovel = e?.novo?.caracteristicas;
-    if (e?.novo) { const { caracteristicas: _c, parte: _p, concluido: _k, ...end } = e.novo; novos[e.ref] = end; }
+    const carImovel = e?.novo?.carPorServico?.[l.servico];
+    if (e?.novo) { const { carPorServico: _c, carOk: _o, parte: _p, concluido: _k, ...end } = e.novo; novos[e.ref] = end; }
     const a = {
       servico: l.servico, duracaoHoras: Number(l.duracaoHoras), data: l.data, horaInicio: l.horaInicio,
       endereco: e ? { ref: e.ref, cep: e.endereco.cep || '', cidade: e.endereco.cidade, uf: e.endereco.uf } : null,

@@ -723,6 +723,44 @@ t.teste('V4 pacote semanal: a 1ª data gera as ocorrências, quantidade sincroni
   assert.deepEqual(p.erros, []);
 });
 
+t.teste('B 15.2 (revisão do Codex): imóvel novo numa diária de mudança pede mobiliado e condição; reaproveitado numa diária de passadoria pede as peças; animais com quantidade', async () => {
+  const p = await novaPagina(1440);
+  await ateModalidade(p);
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'frequencia', 'semanal'); await escolherData(p, diaUtil(3));
+  await p.getByRole('button', { name: 'Diminuir quantidade de diárias' }).click();
+  await horario(p, 'horario', '08', '00'); await marcar(p, 'manterHorario', 'sim');
+  await continuar(p); await p.waitForSelector('[data-passo=configuracao]');
+  const datas = await p.evaluate(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).datas);
+  const c2 = p.locator('details.card-config').nth(1); await c2.locator('summary').click();
+  await c2.locator('select[id^=serv-]').selectOption('pre_pos_mudanca');
+  await c2.getByRole('button', { name: '+ Cadastrar novo imóvel' }).click();
+  await p.locator(`#cep-${datas[1]}`).fill('32010000'); await p.waitForSelector('.endereco-extra [data-regiao=atendida]');
+  await p.fill(`#num-${datas[1]}`, '9'); await p.selectOption(`#tipo-${datas[1]}`, 'Casa');
+  await c2.getByRole('button', { name: 'Continuar para características' }).click();
+  await p.fill(`#met-${datas[1]}`, '60'); await c2.getByRole('button', { name: 'Aumentar quartos' }).click();
+  await marcar(p, `animais-${datas[1]}`, 'sim'); await marcar(p, `uso-${datas[1]}`, 'salvar');
+  await c2.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  assert.match(await c2.locator('.endereco-extra .erro-campo').last().textContent(), /imóvel|animais|condição|mobiliado/i, 'sem os campos da mudança não conclui');
+  await marcar(p, `mobiliado-${datas[1]}`, 'vazio'); await marcar(p, `condicao-${datas[1]}`, 'moderada');
+  await c2.getByRole('button', { name: 'Aumentar cães' }).click();
+  await c2.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  await p.waitForFunction(() => !document.querySelector('.endereco-extra'));
+  // diária 3: mesmo imóvel, serviço passadoria: a parte 2 volta pedindo as peças
+  const c3 = p.locator('details.card-config').nth(2); await c3.locator('summary').click();
+  await c3.locator('select[id^=serv-]').selectOption('passadoria');
+  await marcar(p, `imovel-${datas[2]}`, 'extra:0');
+  await c3.locator('.endereco-extra').waitFor();
+  assert.match(await c3.locator('.endereco-extra').innerText(), /Roupas do dia a dia/);
+  await p.fill(`#pecas-${datas[2]}-diaADia`, '20'); await p.locator(`#pecas-${datas[2]}-diaADia`).blur();
+  await marcar(p, `animais-${datas[2]}`, 'nao');
+  await c3.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  await p.waitForFunction(() => !document.querySelector('.endereco-extra'));
+  await continuar(p); await p.waitForSelector('[data-valor=total]');
+  assert.equal(await p.locator('.atendimento-revisao').count(), 3);
+  assert.deepEqual(p.erros, []);
+});
+
 t.teste('V4 várias profissionais: uma data, quantidade, "mesmo horário para as demais?" e cards por profissional com "+ Adicionar profissional"', async () => {
   const p = await novaPagina(375);
   await ateModalidade(p);
