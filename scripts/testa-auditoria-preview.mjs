@@ -77,7 +77,7 @@ t.teste('painel: nenhum texto livre vira HTML em nenhuma aba (e a marca aparece 
   // fase D: a lista com busca pela marca e a execução dos pedidos de dados ficaram em Acessos e cadastros e privacidade-legado
   for (const aba of ['solicitacoes', 'agenda', 'atribuir', 'pagamentos', 'acessos', 'cadastros', 'ocorrencias', 'relacionamento', 'avaliacoes', 'privacidade-legado', 'config', 'visao']) {
     await p.goto(`${BASE}painel/?aba=${aba}${aba === 'acessos' ? `&busca=${encodeURIComponent(M)}` : ''}`);
-    vistos += await semXss(p, `aba ${aba}`);
+    const nv = await semXss(p, `aba ${aba}`); vistos += nv; if (process.env.DEPURA) { console.log(`# ${aba}: ${nv} ${p.url()}`); await p.screenshot({ path: `${process.env.DEPURA}/${aba}.png` }); console.log(`#   console: ${p.console.slice(-3).join(" | ").slice(0, 400)} erros: ${p.erros.slice(-2).join(" | ").slice(0, 300)}`); }
   }
   await p.goto(`${BASE}painel/?aba=ocorrencias`); await semXss(p, 'ocorrências');
   await p.goto(`${BASE}acompanhamento/?pedido=${p1.id}`); vistos += await semXss(p, 'acompanhamento (Prime)');
