@@ -92,12 +92,16 @@ async function estado() {
 
 // ---------- o que cada papel PODE chamar (o resto tem que dar erro) ----------
 // agendamento v3: conteudo_agendamento (tipos de imóvel e "Ver mais") é público
-const PUBLICAS = ['conteudo_agendamento', 'cotar_solicitacao', 'cotar_v3', 'solicitar_v3', 'registrar_erro', 'registrar_funil', 'versao_condicoes', 'versao_legal'];
+// definitivo 3.2 e 22: autorização de CEP e rascunho funcionam pelo ticket do cadastro (sem login) ou pela sessão; sem um dos
+// dois, recusam ou devolvem vazio (o teste do agendamento v3 cobre ticket vinculado, outra cliente e o código)
+const PUBLICAS = ['conteudo_agendamento', 'cotar_solicitacao', 'cotar_v3', 'solicitar_v3', 'registrar_erro', 'registrar_funil', 'versao_condicoes', 'versao_legal',
+  'solicitar_autorizacao_cep', 'validar_codigo_cep', 'salvar_rascunho', 'meu_rascunho', 'descartar_rascunho'];
 const DE_TITULAR = ['definir_consentimento', 'meus_dados', 'pedir_exclusao', 'registrar_aceite', 'situacao_legal', 'reservar_upload_documento',
   'iniciar_cadastro_diarista', 'cadastrar_diarista', 'registrar_documento'];
 const PERMITIDAS = {
   // listar_* da cliente e da profissional devolvem só o que é dela (o oráculo de vazamento confere); com id que não existe, lista vazia
-  cliente: new Set([...PUBLICAS, ...DE_TITULAR, 'solicitar_atendimento', 'confirmar_autoagendamento', 'listar_pedidos', 'listar_ocorrencias', 'listar_documentos', 'meus_enderecos', 'substituir_endereco']),
+  cliente: new Set([...PUBLICAS, ...DE_TITULAR, 'solicitar_atendimento', 'confirmar_autoagendamento', 'listar_pedidos', 'listar_ocorrencias', 'listar_documentos', 'meus_enderecos', 'substituir_endereco',
+    'pedir_alteracao', 'listar_alteracoes']), // 23.3: a cliente dona pede e lê as alterações dela (o teste do v3 cobre a outra cliente)
   diarista: new Set([...PUBLICAS, ...DE_TITULAR, 'listar_atendimentos_da_diarista', 'obter_diarista', 'listar_documentos', 'listar_horas_extras', 'registrar_localizacao']),
 };
 // Estas recebem id de recurso: pro atacante, com o id da VÍTIMA, têm que dar erro mesmo sendo do papel dele.
