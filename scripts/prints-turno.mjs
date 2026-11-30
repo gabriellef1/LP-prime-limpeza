@@ -48,6 +48,20 @@ async function empresaPF(p, servico) {
   await p.fill('#cep', '30130010'); await p.waitForSelector('[data-regiao=atendida]'); await p.fill('#numero', '500'); await p.selectOption('#tipoImovel', 'Escritório'); await p.fill('#complemento', 'Sala 4');
 }
 const ROTEIROS = {
+  C: [
+    ['01-cep-fora-codigo', 'visual-16-validacoes.png', async (p) => {
+      await V3.inicio(p, base); await V3.cadastro(p, pessoa()); await p.waitForSelector('[data-passo=endereco]');
+      await p.fill('#cep', '35400000'); await p.waitForSelector('[data-regiao=nao-atendida]');
+      await p.getByRole('button', { name: 'Entrei em contato com a Prime' }).click(); await p.waitForSelector('input[id^=codigo-cep-]');
+    }],
+    ['02-rascunho-retomada', 'visual-14-rascunho.png', async (p) => {
+      const c = { ...pessoa(), cpf: '71460163079' };
+      await V3.inicio(p, base); await V3.cadastro(p, c); await p.waitForSelector('[data-passo=endereco]'); await V3.enderecoNovo(p);
+      await p.evaluate(() => localStorage.removeItem('prime.rascunho.agendamento.v3'));
+      await V3.inicio(p, base); await V3.entrarNoFluxo(p, c.email, '714601').catch(() => {});
+      await p.waitForSelector('dialog[data-dialogo=retomada]');
+    }],
+  ],
   B: [
     ['01-pf-imovel-empresarial', 'visual-12-pf-imovel-empresarial.png', async (p) => { await empresaPF(p, 'empresarial'); await p.locator('[data-bloco=imovel-empresarial]').scrollIntoViewIfNeeded(); }],
     ['02-empresarial', 'visual-04a-empresarial-contadores.png', async (p) => {

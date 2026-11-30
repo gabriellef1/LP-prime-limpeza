@@ -175,7 +175,7 @@ async function retomarRascunho() {
     return false;
   }
   if (!srv.etapa || srv.etapa === 'servico') return false;
-  const continuar = await escolherRetomada();
+  const continuar = await escolherRetomada(srv.etapa);
   if (continuar === 'continuar') {
     trocarRascunho({ ...novoRascunho(), ...srv.dados, ticket: r.ticket, ticketEm: r.ticketEm, chaveCadastro: r.chaveCadastro, contato: r.contato, passo: srv.etapa });
     return true;
@@ -183,13 +183,15 @@ async function retomarRascunho() {
   if (continuar === 'nova') { try { await api.descartarRascunho(logada() ? {} : { ticket: r.ticket }); } catch { /* fica pra depois */ } }
   return false;
 }
-function escolherRetomada() {
+function escolherRetomada(etapa) {
   return new Promise((resolver) => {
     let res = '';
     const nova = el('button', { type: 'button', class: 'btn btn-secundario', dataset: { acao: 'iniciar-nova' }, text: T3.retomadaNova });
     const cont = el('button', { type: 'button', class: 'btn btn-primario', dataset: { acao: 'continuar-rascunho' }, text: T3.retomadaContinuar });
     const d = el('dialog', { class: 'dialogo-confirmar', 'aria-labelledby': 'retomada-titulo', role: 'alertdialog', dataset: { dialogo: 'retomada' } }, [
-      el('h2', { id: 'retomada-titulo', text: T3.retomadaTitulo }), el('div', { class: 'dialogo-acoes' }, [nova, cont]),
+      el('h2', { id: 'retomada-titulo', text: T3.retomadaTitulo }), el('p', { text: T3.retomadaApoio }),
+      el('p', { class: 'mudo', dataset: { etapa } }, [el('strong', { text: 'Solicitação em andamento' }), el('br'), `Última etapa preenchida: ${T3.etapas[(ETAPA[etapa] || 1) - 1]}`]),
+      el('div', { class: 'dialogo-acoes acoes-retomada' }, [cont, nova]),
     ]);
     nova.addEventListener('click', () => { res = 'nova'; d.close(); });
     cont.addEventListener('click', () => { res = 'continuar'; d.close(); });

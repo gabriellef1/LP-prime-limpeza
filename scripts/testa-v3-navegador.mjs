@@ -288,7 +288,7 @@ t.teste('C 22: rascunho no servidor a cada etapa; recarregar devolve o endereço
   await p.fill('#entrar-identificador', email); await p.fill('#entrar-senha', '714601');
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
   await p.waitForSelector('dialog[data-dialogo=retomada]');
-  assert.match(await p.locator('dialog[data-dialogo=retomada]').innerText(), /Encontramos uma solicitação não concluída\.[\s\S]*Iniciar nova solicitação[\s\S]*Continuar de onde parei/);
+  assert.match(await p.locator('dialog[data-dialogo=retomada]').innerText(), /Encontramos uma solicitação não concluída\.[\s\S]*Última etapa preenchida: (Data e horário|Revisão)[\s\S]*Continuar de onde parei[\s\S]*Iniciar nova solicitação/);
   await foto(p, '14-rascunho');
   await p.getByRole('button', { name: 'Continuar de onde parei' }).click();
   await p.waitForSelector('[data-valor=total]');

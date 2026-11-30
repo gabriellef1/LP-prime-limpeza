@@ -97,6 +97,7 @@ export const T3 = {
   retomadaTitulo: 'Encontramos uma solicitação não concluída.',
   retomadaContinuar: 'Continuar de onde parei',
   retomadaNova: 'Iniciar nova solicitação',
+  retomadaApoio: 'Você pode continuar de onde parou ou iniciar uma nova solicitação.',
   // definitivo 3.2: autorização excepcional de CEP (botão literal da cliente)
   entreiEmContato: 'Entrei em contato com a Prime',
   codigoAutorizacao: 'Código de autorização',

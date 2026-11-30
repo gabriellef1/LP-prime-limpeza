@@ -416,3 +416,4 @@ header.cabecalho-escuro .mobile-nav{background:var(--marinho-700);border-top-col
 header.cabecalho-escuro .mobile-nav a:not(.btn){color:var(--neutro-0)}
 .fluxo-v3 .card-escolha input:checked + .card-corpo{border-color:var(--dourado-400);background:var(--dourado-50);box-shadow:none}
 .fluxo-v3 .card-escolha input:checked + .card-corpo .card-check{background:var(--dourado-500);border-color:var(--dourado-500);color:var(--neutro-0)}
+.acoes-retomada{flex-direction:column;align-items:stretch}
