@@ -1058,8 +1058,10 @@ t.teste('V6 painel (mock): solicitação v3 com número, modalidade, diárias e 
   await p.goto(`${base}painel/?aba=pagamentos`); await p.waitForSelector('[data-parcelas-pedido]');
   const parc = await p.locator('[data-parcelas-pedido]').first().innerText();
   assert.match(parc, /1ª parte do pacote[\s\S]*Pendente[\s\S]*2ª parte do pacote[\s\S]*Prevista/i);
-  await p.goto(`${base}painel/?aba=prospeccao`); await p.waitForSelector('[data-tabela=prospeccao]');
-  assert.match(await p.locator('[data-tabela=prospeccao]').innerText(), /Prospecção Fictícia/);
+  // clientes 03: "Cadastros sem solicitação" virou Recuperação (o cadastro que parou aparece lá)
+  await p.goto(`${base}painel/?tela=clientes&aba=recuperacao`); await p.waitForSelector('.cl-inds');
+  await p.locator('.cl-barra select').nth(3).selectOption('em_preenchimento');
+  await p.waitForFunction(() => /Prospecção Fictícia/.test(document.querySelector('table.cl-tabela')?.innerText || ''));
   await foto(p, '11-painel-prospeccao');
   assert.deepEqual(p.erros, []);
 });
