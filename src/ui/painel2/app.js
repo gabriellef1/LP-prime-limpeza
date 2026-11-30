@@ -22,7 +22,7 @@ const REAL = ADAPTER === 'supabase';
 /** Aba antiga -> [tela, seção da gestão]. */
 export const MAPA_ABAS = {
   solicitacoes: ['solicitacoes'], agenda: ['agenda'], atribuir: ['agenda'], pagamentos: ['financeiro'],
-  clientes: ['clientes'], prospeccao: ['clientes'], recuperacao: ['clientes'], ocorrencias: ['clientes'], relacionamento: ['clientes'], privacidade: ['clientes'],
+  clientes: ['clientes'], prospeccao: ['clientes'], recuperacao: ['clientes'], ocorrencias: ['clientes'], relacionamento: ['clientes'], privacidade: ['clientes'], acessos: ['clientes'], 'privacidade-legado': ['clientes'],
   cadastros: ['profissionais'], avaliacoes: ['profissionais'],
   visao: ['gestao', 'indicadores'], notificacoes: ['gestao', 'automacoes'], config: ['gestao', 'configuracoes'], precos: ['gestao', 'configuracoes'], ajuda: ['gestao', 'ajuda'],
 };
@@ -107,7 +107,9 @@ async function telaComSecoes(chave, aba, ctx) {
     el('button', { type: 'button', class: 'btn btn-p btn-secundario', text: 'Importar clientes', on: { click: () => importarClientes(() => location.reload()) } }),
     el('button', { type: 'button', class: 'btn btn-p btn-primario', text: '+ Novo cliente', on: { click: () => novoCliente((r) => { location.href = url('painel/', { tela: 'clientes', cliente: r.id }); }) } }),
   ]) : null;
-  const extrasCli = tela === 'clientes' ? el('p', { class: 'p-sec cl-extras' }, ['Também: ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'ocorrencias' }), text: 'Ocorrências' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'relacionamento' }), text: 'Relacionamento' })]) : null;
+  const extrasCli = tela === 'clientes' ? el('p', { class: 'p-sec cl-extras' }, ['Também: ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'ocorrencias' }), text: 'Ocorrências' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'relacionamento' }), text: 'Relacionamento' }),
+    // acesso da cliente (completar e-mail, bloquear, desbloquear) e a execução dos pedidos de dados: telas de antes, só no backend real
+    ...(disp.has('clientes') ? [' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'acessos' }), text: 'Acessos e cadastros' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'privacidade-legado' }), text: 'Execução de pedidos de dados' })] : [])]) : null;
   trocar(casca.conteudo,
     el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', { text: titulo }), PROPOSITO[chave] ? el('p', { text: PROPOSITO[chave] }) : null]), acoesCab]),
     abas, semReal, alvo, extrasCli);
@@ -119,7 +121,7 @@ async function telaComSecoes(chave, aba, ctx) {
   }
   // prospecção: por enquanto a página "em breve"; Ocorrências, Relacionamento e a execução do LGPD seguem nas telas de antes
   if (tela === 'clientes' && aba === 'prospeccao' && !param('cliente')) { await secaoProspeccao(alvo); return; }
-  if (tela === 'clientes' && ['ocorrencias', 'relacionamento', 'privacidade-legado'].includes(aba) && !param('cliente')) { await renderLegado(aba === 'privacidade-legado' ? 'privacidade' : aba, alvo, { sessao: s }); return; }
+  if (tela === 'clientes' && ['ocorrencias', 'relacionamento', 'privacidade-legado', 'acessos'].includes(aba) && !param('cliente')) { await renderLegado(aba === 'privacidade-legado' ? 'privacidade' : aba === 'acessos' ? 'clientes' : aba, alvo, { sessao: s }); return; }
   // ficha da cliente (busca do topo, Novos cadastros, alertas): ?cliente=id
   if (tela === 'clientes' && param('cliente')) { await T.fichaCliente(alvo, param('cliente'), ctx); return; }
   const novo = secoes.find(([k]) => k === atual)?.[2];

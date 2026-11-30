@@ -353,7 +353,7 @@ t.teste('painel Clientes: filtro de pendência e sem acesso, completar e-mail cr
   const [c] = await sql(`insert into public.clientes (tipo, nome, tipo_documento, documento, origem, pendencias, ficticio)
     values ('residencial', $1, 'cpf', $2, 'importado', '{sem_email}', true) returning id`, [`${MARCA} Sem Email`, cpfFicticio()]);
   const pp = S.prime.p;
-  await painel(pp, 'clientes', `&pendencia=sem_email&semAcesso=1&busca=${encodeURIComponent(MARCA)}`);
+  await painel(pp, 'acessos', `&pendencia=sem_email&semAcesso=1&busca=${encodeURIComponent(MARCA)}`);
   const linha = pp.locator(`tr[data-cliente="${c.id}"]`);
   await linha.waitFor();
   assert.match(await linha.textContent(), /sem e-mail/);
@@ -366,7 +366,7 @@ t.teste('painel Clientes: filtro de pendência e sem acesso, completar e-mail cr
   const [x] = await sql('select usuario_id, email, pendencias from public.clientes where id = $1', [c.id]);
   assert.ok(x.usuario_id); assert.equal(x.email, email); assert.deepEqual(x.pendencias, []);
   extras.usuarios.push(x.usuario_id);
-  await painel(pp, 'clientes', `&busca=${encodeURIComponent(MARCA)}`);
+  await painel(pp, 'acessos', `&busca=${encodeURIComponent(MARCA)}`);
   const l2 = pp.locator(`tr[data-cliente="${c.id}"]`);
   await l2.getByRole('button', { name: 'Bloquear acesso' }).click();
   await pp.waitForSelector(`tr[data-cliente="${c.id}"] >> text=bloqueado`);
@@ -423,7 +423,7 @@ t.teste('sessão expirada no painel leva pra entrada; erro de rede mostra "Tenta
 t.teste('sem overflow em 375 no painel de clientes e sem erro de console nas páginas percorridas', async () => {
   const ctx = await contexto(375); const p = await pagina(ctx);
   await entrarPainel(p, adminPrime);
-  await painel(p, 'clientes', `&busca=${encodeURIComponent(MARCA)}`);
+  await painel(p, 'acessos', `&busca=${encodeURIComponent(MARCA)}`);
   const larg = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(larg <= 375, `scrollWidth ${larg}`);
   for (const pg of [S.cli.p, S.dia.p, S.prime.p, p]) assert.deepEqual(pg.erros, [], JSON.stringify(pg.erros));

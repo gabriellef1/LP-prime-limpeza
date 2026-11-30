@@ -85,6 +85,10 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Fechamento do turno (30/11/2026)
+- **Técnico, testa-auditoria-preview instável:** a parte de segurança (nenhum script roda, nenhum HTML injetado) passou em todas as rodadas; a conferência de cobertura ("a marca aparece como texto em 5 telas") passou 1 de 2 vezes no preview final e 2 de 2 no da fase C. As telas antigas carregam em menos de 1 s (medido). Investigar com calma; não bloqueia.
+- **Técnico, testa-auth "confirmação de e-mail":** falha antiga (desde 18/11), sem relação com este turno.
+
 ### Contratos e Reclamações (fase H, 05/12/2026)
 - **Fotos da reclamação (até cinco) e PDF do contrato personalizado:** precisam do mesmo armazenamento com validação no servidor dos documentos das profissionais. Hoje: a foto única que a cliente já envia pelo portal continua; a equipe não anexa arquivo.
 - **Termo de contratação dos pedidos antigos (antes do agendamento v3):** não entram na lista de Contratos (não tinham aceite registrado). Hoje: fora.

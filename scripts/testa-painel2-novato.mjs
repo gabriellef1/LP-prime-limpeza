@@ -69,12 +69,13 @@ t.teste('conferir um pagamento informado: aprovar direto em "Precisa de você" (
   registrar('pagamento', total());
 });
 
-t.teste('achar uma cliente pelo nome: busca do topo e Enter abre a ficha (1 ação)', async () => {
+t.teste('achar uma cliente pelo nome: busca do topo e Enter abre o perfil (1 ação)', async () => {
   const { p, total } = await inicio();
   await p.getByRole('combobox', { name: /Buscar cliente/ }).fill('Mariana');
   await p.getByRole('option').first().waitFor();
   await p.keyboard.press('Enter');
-  await p.getByRole('heading', { name: 'Linha do tempo' }).waitFor();
+  // fase E: a busca abre o perfil da cliente (cabeçalho com o nome e as sete abas); continua 1 ação
+  await p.locator('.pf-cab .pf-nome', { hasText: 'Mariana' }).waitFor();
   registrar('achar', total() + 1);
 });
 
