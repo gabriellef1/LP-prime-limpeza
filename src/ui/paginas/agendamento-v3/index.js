@@ -40,7 +40,7 @@ export const ETAPA = Object.fromEntries(PASSOS);
 const SEGMENTO_DO_SERVICO = { residencial: 'residencial', passadoria: 'residencial', empresarial: 'empresa', condominial: 'empresa', pre_pos_mudanca: 'residencial', pre_pos_evento: 'residencial' };
 
 const raiz = el('div', { class: 'fluxo-agendamento fluxo-v3' });
-montarPagina(raiz, { ctaDiscreto: true });
+montarPagina(raiz, { ctaDiscreto: true, cabecalhoEscuro: true });
 document.body.classList.add('pagina-agendamento', 'agendamento-v3');
 
 const ctx = {

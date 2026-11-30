@@ -887,12 +887,13 @@ t.teste('V5 cliente que já tem cadastro: entra, usa o endereço salvo e envia; 
   const r = await p.evaluate(async () => {
     const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/acompanhamento\/.*$/, '')).href);
     const [a] = await api.alteracoesPendentes({ sessao: { ator: 'prime' } });
-    const resp = await api.responderAlteracao(a.id, { situacao: 'atendida', resposta: 'Ajustado para 10:00' }, { sessao: { ator: 'prime' } });
-    const dup = await api.responderAlteracao(a.id, { situacao: 'recusada' }, { sessao: { ator: 'prime' } }).then(() => 'ok', (e) => e.codigo);
+    const resp = await api.responderAlteracao(a.id, { situacao: 'atendida', resposta: 'Ajustado para 10:00' }, { sessao: { ator: 'prime' }, chave: 'resp-alt-0001' });
+    const dup = await api.responderAlteracao(a.id, { situacao: 'recusada' }, { sessao: { ator: 'prime' }, chave: 'resp-alt-0002' }).then(() => 'ok', (e) => e.codigo);
     return { situacao: resp.situacao, original: !!a.original?.atendimentos?.length, dup };
   });
   assert.deepEqual(r, { situacao: 'atendida', original: true, dup: 'TRANSICAO_PROIBIDA' });
-  await p.reload(); await p.waitForSelector('[data-alteracao][data-situacao=atendida]');
+  await p.reload(); await p.waitForSelector('[data-bloco=alteracao]'); await p.locator('[data-bloco=alteracao] summary').click();
+  await p.waitForSelector('[data-alteracao][data-situacao=atendida]');
   assert.match(await p.locator('[data-alteracao]').innerText(), /Atendida: Ajustado para 10:00/);
   assert.deepEqual(p.erros, []);
 });

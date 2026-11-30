@@ -19,7 +19,7 @@ export function acessoConta() {
   return destino ? { rotulo: 'Minha conta', href: url(destino) } : { rotulo: 'Entrar', href: url('entrar/') };
 }
 
-export function montarHeader({ ctaDiscreto = false } = {}) {
+export function montarHeader({ ctaDiscreto = false, escuro = false } = {}) {
   const conta = acessoConta();
   const nav = el('nav', { class: 'links', 'aria-label': 'Principal' }, LINKS.map(([t, h]) => el('a', { href: url(h), text: t })));
   const mobile = el('div', { id: 'mobileNav', hidden: true, class: 'mobile-nav' }, [
@@ -29,10 +29,11 @@ export function montarHeader({ ctaDiscreto = false } = {}) {
   ]);
   const botao = el('button', { class: 'menu-btn', type: 'button', 'aria-label': 'Abrir menu', 'aria-expanded': 'false', 'aria-controls': 'mobileNav' }, [svg(ICONE_MENU)]);
   botao.addEventListener('click', () => { mobile.hidden = !mobile.hidden; botao.setAttribute('aria-expanded', String(!mobile.hidden)); });
-  return el('header', {}, [
+  return el('header', escuro ? { class: 'cabecalho-escuro' } : {}, [
     el('div', { class: 'container nav-wrap' }, [
       el('a', { class: 'logo', href: url(''), 'aria-label': 'Prime Limpeza Especializada, página inicial' }, [
-        el('img', { src: url('assets/logo.svg'), alt: 'Prime Limpeza Especializada', class: 'logo-img', width: 120, height: 44 }),
+        // recado da Isa (29/11): no autoagendamento o cabeçalho é azul-marinho, com o logo branco que já existe
+        el('img', { src: url(escuro ? 'assets/marca/logo-branco.svg' : 'assets/logo.svg'), alt: 'Prime Limpeza Especializada', class: 'logo-img', width: 120, height: 44 }),
       ]),
       nav,
       el('div', { class: 'nav-cta' }, [
@@ -109,12 +110,12 @@ export function abertura({ rotulo, titulo, lead, voltar, larga = false }) {
  * Monta a página: header, abertura (opcional), <main> com o conteúdo, footer.
  * A abertura é um elemento vivo: use `definirAbertura()` pra trocar rótulo/título depois.
  */
-export function montarPagina(conteudo, { demo = true, larga = false, ctaDiscreto = false } = {}) {
+export function montarPagina(conteudo, { demo = true, larga = false, ctaDiscreto = false, cabecalhoEscuro = false } = {}) {
   iniciarObservabilidade({ publica: !/\/(painel|minha-conta|diarista|pagamento|acompanhamento|avaliacao|entrar|_dev)\//.test(location.pathname) });
   const slot = el('div', { id: 'abertura' });
   const main = el('main', { id: 'conteudo', class: `pagina${larga ? ' larga' : ''}` }, [demo ? avisoDemonstracao() : null, conteudo]);
   document.body.prepend(el('a', { class: 'pular', href: '#conteudo', text: 'Pular para o conteúdo' }));
-  anexar(document.body, montarHeader({ ctaDiscreto }), slot, main, montarFooter());
+  anexar(document.body, montarHeader({ ctaDiscreto, escuro: cabecalhoEscuro }), slot, main, montarFooter());
   return main;
 }
 
