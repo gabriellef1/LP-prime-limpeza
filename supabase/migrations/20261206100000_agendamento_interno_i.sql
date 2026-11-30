@@ -149,13 +149,15 @@ language plpgsql security definer set search_path = '' as $$
 declare l public.aceites_link; pe public.pedidos; c public.clientes; v_cond text := privado.versao_condicoes(); v_legal text := privado.versao_legal(); v_hdr jsonb; v_hash text;
 begin
   l := privado.link_valido(p_token);
+  -- mesma ordem de bloqueio do gerar_link_aceite (pedido, depois link) e revalidação sob bloqueio (revisão do Codex)
+  perform 1 from public.pedidos where id = l.pedido_id for update;
   select * into l from public.aceites_link where id = l.id for update;
-  if l.usado_em is not null then perform privado.erro('LINK_INVALIDO', 'Link inválido ou vencido. Peça um novo à Prime.'); end if;
+  if l.usado_em is not null or l.invalidado_em is not null or l.expira_em < now() then perform privado.erro('LINK_INVALIDO', 'Link inválido ou vencido. Peça um novo à Prime.'); end if;
   if (p_dados -> 'leuTermos') is distinct from 'true'::jsonb then perform privado.erro('CONDICAO_NAO_ATENDIDA', 'Leia e aceite os Termos de Contratação.', '{"aceite": "Leia e aceite os Termos de Contratação"}'); end if;
   if p_dados ->> 'condicoes' is distinct from v_cond or p_dados ->> 'legal' is distinct from v_legal then
     perform privado.erro('CONDICAO_NAO_ATENDIDA', 'Os Termos de Contratação mudaram. Leia a versão nova e aceite de novo.', '{"aceite": "Versão nova dos termos"}');
   end if;
-  select * into pe from public.pedidos where id = l.pedido_id for update;
+  select * into pe from public.pedidos where id = l.pedido_id;
   if pe.status in ('cancelado', 'recusado') then perform privado.erro('CONDICAO_NAO_ATENDIDA', 'Esta contratação foi cancelada.'); end if;
   if exists (select 1 from public.aceites_solicitacao a where a.pedido_id = pe.id) then perform privado.erro('CONDICAO_NAO_ATENDIDA', 'Esta contratação já tem aceite.'); end if;
   select * into c from public.clientes where id = pe.cliente_id;
@@ -210,7 +212,7 @@ begin
           'ref', '{}'::jsonb, 'em', now())) end
      from (select count(*) n from public.rascunhos_agendamento ra join public.clientes c on c.id = ra.cliente_id
             where ra.situacao = 'ativo' and not privado.nao_prospectar(c.id)
-              and privado.situacao_recuperacao(ra, now(), privado.cfg_clientes('recuperacao'), false, true) = 'disponivel') x), '[]');
+              and privado.situacao_recuperacao(ra, now(), privado.cfg_clientes('recuperacao'), false, coalesce(c.telefone ~ '^[0-9]{10,11}$', false)) = 'disponivel') x), '[]');
   return v;
 end $$;
 
