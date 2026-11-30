@@ -128,7 +128,8 @@ begin
       'descontoEspecial', p.condicao_comercial_id is not null, 'pagoCentavos', v_pago, 'saldoCentavos', v_pend, 'vencidoCentavos', v_venc,
       'condicao', case when coalesce(p.faturamento, false) then 'faturamento' else coalesce(p.pacote ->> 'pagamentoPacote', 'integral') end,
       'quitadoEm', case when v_pend = 0 and v_pago > 0 then v_quit end,
-      'aCobrar', exists (select 1 from public.pagamentos x where x.pedido_id = p.id and x.status = 'pendente' and x.enviado_em is null and (x.vence_em <= hoje + v_janela or x.envio_em <= hoje)),
+      'aCobrar', exists (select 1 from public.pagamentos x where x.pedido_id = p.id and x.status = 'pendente' and x.enviado_em is null
+                          and case when x.envio_em is not null then x.envio_em <= hoje else x.vence_em <= hoje + v_janela end),
       'parcelas', v_parc),
     'cobrancaNf', case when v_cob = 'atraso' then 'atraso' when v_nf in ('nf_a_emitir', 'nf_pendente_envio') then v_nf else coalesce(v_cob, v_nf, 'sem_pendencias') end,
     'cobranca', v_cob, 'nf', v_nf, 'nfDados', coalesce(g.nf, '{}'),
@@ -191,7 +192,8 @@ begin
         'cobrar', (select count(*) from todos where (j #>> '{financeiro,aCobrar}')::boolean),
         'cobrarCentavos', coalesce((select sum((x ->> 'valorCentavos')::bigint) from todos, jsonb_array_elements(j #> '{financeiro,parcelas}') x
                                     where (j #>> '{financeiro,aCobrar}')::boolean and x ->> 'status' = 'pendente' and x ->> 'enviadoEm' is null
-                                      and ((x ->> 'venceEm')::date <= hoje + coalesce((privado.cfg_pacotes() ->> 'cobrancaJanelaDias')::int, 7) or (x ->> 'envioEm')::date <= hoje)), 0),
+                                      and case when x ->> 'envioEm' is not null then (x ->> 'envioEm')::date <= hoje
+                                               else (x ->> 'venceEm')::date <= hoje + coalesce((privado.cfg_pacotes() ->> 'cobrancaJanelaDias')::int, 7) end), 0),
         'atraso', (select count(*) from todos where (j #>> '{financeiro,vencidoCentavos}')::bigint > 0),
         'atrasoCentavos', coalesce((select sum((j #>> '{financeiro,vencidoCentavos}')::bigint) from todos), 0),
         'nf', (select count(*) from todos where j ->> 'nf' in ('nf_a_emitir', 'nf_pendente_envio')),
@@ -300,22 +302,32 @@ end $$;
 
 -- ---------------------------------------------------------------- renovação (09): nova solicitação pela mesma cotação
 -- p_datas: [{data, horaInicio, duracaoMinutos, enderecoId}] (vazio = mesmo modelo, todas as ocorrências do próximo mês).
-create or replace function privado.datas_recorrencia(p_modelo jsonb, p_ano int, p_mes int) returns jsonb
+-- Mesma regra de src/domain/pacotes.js datasRecorrencia (paridade em testa-pacotes-homolog): semanal = todas do mês;
+-- quinzenal = passo de 14 dias a partir da última diária do item (sem última: a 1ª de cada bloco de 14 dias); mensal = só a 1ª.
+create or replace function privado.datas_recorrencia(p_modelo jsonb, p_ano int, p_mes int, p_freq text default 'semanal') returns jsonb
 language sql immutable set search_path = '' as $$
-  select coalesce(jsonb_agg(m || jsonb_build_object('data', d::date) order by d::date, m ->> 'horaInicio'), '[]')
-    from generate_series(make_date(p_ano, p_mes, 1), (make_date(p_ano, p_mes, 1) + interval '1 month' - interval '1 day'), interval '1 day') d
-    join jsonb_array_elements(coalesce(p_modelo, '[]')) m on (m ->> 'diaSemana')::int = extract(dow from d)::int
+  with base as (
+    select m, o, d::date dia, row_number() over (partition by o order by d) n, ((extract(day from d)::int - 1) / 14) bloco
+      from generate_series(make_date(p_ano, p_mes, 1), (make_date(p_ano, p_mes, 1) + interval '1 month' - interval '1 day'), interval '1 day') d
+      join jsonb_array_elements(coalesce(p_modelo, '[]')) with ordinality x(m, o) on (m ->> 'diaSemana')::int = extract(dow from d)::int),
+  escolhidos as (
+    select m, dia from base b
+     where coalesce(p_freq, 'semanal') not in ('quinzenal', 'mensal')
+        or (p_freq = 'mensal' and n = 1)
+        or (p_freq = 'quinzenal' and case when m ? 'ultima' and m ->> 'ultima' <> '' then (dia - (m ->> 'ultima')::date) % 14 = 0
+                                          else n = (select min(n2.n) from base n2 where n2.o = b.o and n2.bloco = b.bloco) end))
+  select coalesce(jsonb_agg(m || jsonb_build_object('data', dia) order by dia, m ->> 'horaInicio'), '[]') from escolhidos
 $$;
-create or replace function public.paridade_datas_recorrencia(p_modelo jsonb, p_ano int, p_mes int) returns jsonb
-language sql immutable security definer set search_path = '' as $$ select privado.datas_recorrencia(p_modelo, p_ano, p_mes) $$;
-revoke all on function public.paridade_datas_recorrencia(jsonb, int, int) from public, anon, authenticated;
-grant execute on function public.paridade_datas_recorrencia(jsonb, int, int) to service_role;
+create or replace function public.paridade_datas_recorrencia(p_modelo jsonb, p_ano int, p_mes int, p_freq text default 'semanal') returns jsonb
+language sql immutable security definer set search_path = '' as $$ select privado.datas_recorrencia(p_modelo, p_ano, p_mes, p_freq) $$;
+revoke all on function public.paridade_datas_recorrencia(jsonb, int, int, text) from public, anon, authenticated;
+grant execute on function public.paridade_datas_recorrencia(jsonb, int, int, text) to service_role;
 
 create or replace function privado.modelo_recorrencia(p_pedido uuid) returns jsonb
 language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(x.m order by (x.m ->> 'diaSemana')::int), '[]') from (
     select distinct on (extract(dow from a.data), a.endereco_id)
-           jsonb_build_object('diaSemana', extract(dow from a.data)::int, 'horaInicio', to_char(a.hora_inicio, 'HH24:MI'), 'duracaoMinutos', a.duracao_minutos, 'enderecoId', a.endereco_id) m
+           jsonb_build_object('diaSemana', extract(dow from a.data)::int, 'horaInicio', to_char(a.hora_inicio, 'HH24:MI'), 'duracaoMinutos', a.duracao_minutos, 'enderecoId', a.endereco_id, 'ultima', a.data) m
       from public.atendimentos a where a.pedido_id = p_pedido and a.status <> 'cancelado' and a.endereco_id is not null
      order by extract(dow from a.data), a.endereco_id, a.data desc) x
 $$;
@@ -337,17 +349,19 @@ begin
   select max(a.data) into v_ult from public.atendimentos a where a.pedido_id = pe.id and a.status <> 'cancelado';
   v_ano := extract(year from coalesce(v_ult, current_date))::int; v_mes := extract(month from coalesce(v_ult, current_date))::int;
   if v_mes = 12 then v_ano := v_ano + 1; v_mes := 1; else v_mes := v_mes + 1; end if;
-  v_datas := case when jsonb_typeof(p_datas) = 'array' and jsonb_array_length(p_datas) > 0 then p_datas else privado.datas_recorrencia(privado.modelo_recorrencia(pe.id), v_ano, v_mes) end;
+  v_datas := case when jsonb_typeof(p_datas) = 'array' and jsonb_array_length(p_datas) > 0 then p_datas else privado.datas_recorrencia(privado.modelo_recorrencia(pe.id), v_ano, v_mes, coalesce(pe.pacote ->> 'frequencia', 'semanal')) end;
   if jsonb_array_length(v_datas) = 0 then perform privado.erro('CONDICAO_NAO_ATENDIDA', 'Sem datas para o próximo ciclo. Programe as diárias.'); end if;
   if jsonb_array_length(v_datas) > 31 then perform privado.erro('DADOS_INVALIDOS', 'Programação longa demais'); end if;
   select * into v_a0 from public.atendimentos a where a.pedido_id = pe.id and a.status <> 'cancelado' order by a.data desc limit 1;
   -- mesmo serviço, características e condições; a cotação recalcula valores, faixas de desconto e condição comercial vigente
   v_ped := jsonb_build_object('segmento', coalesce(pe.pacote ->> 'segmento', pe.pacote ->> 'tipoCliente', case when c.tipo = 'empresa' then 'empresa' else 'residencial' end),
     'modalidade', 'pacote', 'frequencia', coalesce(pe.pacote ->> 'frequencia', 'semanal'), 'pagamentoPacote', pe.pacote ->> 'pagamentoPacote',
-    'atendimentos', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('servico', coalesce(v_a0.servico, pe.pacote ->> 'tipoServico'), 'caracteristicas', v_a0.caracteristicas,
+    'atendimentos', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('servico', coalesce(ua.servico, v_a0.servico, pe.pacote ->> 'tipoServico'), 'caracteristicas', coalesce(ua.caracteristicas, v_a0.caracteristicas),
         'duracaoHoras', coalesce((d ->> 'duracaoMinutos')::int, v_a0.duracao_minutos) / 60, 'data', d ->> 'data', 'horaInicio', coalesce(d ->> 'horaInicio', to_char(v_a0.hora_inicio, 'HH24:MI')),
-        'endereco', jsonb_build_object('ref', 'salvo:' || coalesce(d ->> 'enderecoId', v_a0.endereco_id::text)), 'localRefeicao', v_a0.local_refeicao)) order by d ->> 'data')
-      from jsonb_array_elements(v_datas) d));
+        'endereco', jsonb_build_object('ref', 'salvo:' || coalesce(d ->> 'enderecoId', v_a0.endereco_id::text)), 'localRefeicao', coalesce(ua.local_refeicao, v_a0.local_refeicao))) order by d ->> 'data')
+      from jsonb_array_elements(v_datas) d
+      left join lateral (select a.servico, a.caracteristicas, a.local_refeicao from public.atendimentos a where a.pedido_id = pe.id and a.status <> 'cancelado'
+                          and a.endereco_id = coalesce(nullif(d ->> 'enderecoId', '')::uuid, v_a0.endereco_id) order by a.data desc limit 1) ua on true));
   q := jsonb_build_object('modo', 'logada', 'clienteId', c.id);
   m := privado.v3_montar(jsonb_build_object('pedido', v_ped), q);
   v_ped := m -> 'pedido';
@@ -368,7 +382,8 @@ begin
                                      endereco_id, endereco, servico, caracteristicas, local_refeicao, taxas, itens)
     values (v_p.id, (v_at ->> 'sequencia')::int, (v_at ->> 'data')::date, null, (v_at ->> 'horaInicio')::time, (v_at ->> 'duracaoMinutos')::int, 'agendado',
             (v_at ->> 'valorCentavos')::bigint, coalesce((v_at #>> '{taxas,sabado}')::bigint, 0) + coalesce((v_at #>> '{taxas,feriado}')::bigint, 0), false,
-            substr(v_rf ->> 'ref', 7)::uuid, (v_rf -> 'endereco') - 'uso' - 'id', v_at ->> 'servico', v_a0.caracteristicas, v_a0.local_refeicao, v_at -> 'taxas', v_at -> 'itens');
+            substr(v_rf ->> 'ref', 7)::uuid, (v_rf -> 'endereco') - 'uso' - 'id', v_at ->> 'servico', v_ped #> array['atendimentos', ((v_at ->> 'posicao')::int)::text, 'caracteristicas'],
+            coalesce((v_ped #>> array['atendimentos', ((v_at ->> 'posicao')::int)::text, 'localRefeicao'])::boolean, v_a0.local_refeicao), v_at -> 'taxas', v_at -> 'itens');
   end loop;
   -- profissional fixa continua como vínculo (a escala confirma; presença não é prometida)
   insert into public.vinculos_fixos (pedido_id, dia_semana, diarista_id, vigente_desde, criado_por)

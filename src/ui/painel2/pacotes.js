@@ -344,14 +344,14 @@ function renovacaoBloco(j, depois) {
   const ult = j.diarias.filter((d) => d.status !== 'cancelado').map((d) => d.data).sort().at(-1);
   const [a, m] = (ult || new Date().toISOString().slice(0, 10)).split('-').map(Number);
   const ciclo = proximoCiclo(a, m);
-  const sugestao = datasRecorrencia(modeloRecorrencia(j.diarias), ciclo.ano, ciclo.mes);
+  const sugestao = datasRecorrencia(modeloRecorrencia(j.diarias), ciclo.ano, ciclo.mes, { frequencia: j.frequencia || 'semanal' });
   const modo = seletor('Modo', r.modo, [['manual', 'Manual'], ['automatica', 'Automática']], (v) => { if (v) executarAcao(null, () => acaoPacote(j.id, { acao: 'renovacao', modo: v }), { sucesso: 'Modo de renovação salvo.', aoSucesso: depois }); });
   const situ = seletor('Situação', r.situacao || '', Object.entries(SITUACOES_RENOVACAO).filter(([k]) => k !== 'renovado'), (v) => { if (v) executarAcao(null, () => acaoPacote(j.id, { acao: 'renovacao', situacao: v }), { sucesso: 'Situação da renovação salva.', aoSucesso: depois }); });
   const prev = programacaoTexto(sugestao.map((x) => ({ ...x, endereco: j.diarias.find((d) => d.enderecoId === x.enderecoId)?.endereco })));
   return [
     el('div', { class: 'u-fila' }, [modo, situ]),
     r.obs ? el('p', { class: 'alerta alerta-aviso', text: r.obs }) : null,
-    el('p', { class: 'p-sec', text: `Próximo ciclo: ${String(ciclo.mes).padStart(2, '0')}/${ciclo.ano} · ${sugestao.length} diárias sugeridas pelo mesmo dia da semana: ${sugestao.map((x) => ddmm(x.data)).join(', ') || 'nenhuma'}` }),
+    el('p', { class: 'p-sec', text: `Próximo ciclo: ${String(ciclo.mes).padStart(2, '0')}/${ciclo.ano} · ${sugestao.length} diárias sugeridas pela recorrência (${j.frequencia || 'semanal'}): ${sugestao.map((x) => ddmm(x.data)).join(', ') || 'nenhuma'}` }),
     el('div', { class: 'u-fila pc-acoes-fim' }, [
       botao('Confirmar datas com cliente', { ic: 'enviar', aoClicar: () => modal({ titulo: 'Confirmar datas com a cliente', corpo: el('pre', { class: 'pc-pre', text: prev || 'Sem sugestão de datas.' }),
         botoes: (fechar) => [botao('Copiar mensagem', { ic: 'copiar', aoClicar: async () => { await copiar(prev); } }), botao('Registrar envio', { tom: 'primario', aoClicar: () => { fechar(); registrarEnvio('Registrar envio da confirmação de datas', (canal) => acaoPacote(j.id, { acao: 'renovacao', situacao: 'aguardando', canal }), depois); } })] }) }),

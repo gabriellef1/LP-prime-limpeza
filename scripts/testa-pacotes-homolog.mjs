@@ -70,7 +70,8 @@ t.teste('7.4/7.6: registrar envio da cobrança (copiar não conta); programar; q
   const d = await rpc(ATD, 'pacote_detalhe', { p_id: S.p.id });
   const g = d.financeiro.parcelas.find((x) => x.status === 'pendente');
   await rpc(ATD, 'pacote_acao', { p_id: S.p.id, p_dados: { acao: 'programar_cobranca', pagamentoId: g.id, data: somarDias(HOJE, 1) }, p_chave: `pa-${randomUUID()}` });
-  assert.equal((await rpc(ATD, 'pacote_detalhe', { p_id: S.p.id })).cobranca, 'programada');
+  const dp = await rpc(ATD, 'pacote_detalhe', { p_id: S.p.id });
+  assert.equal(dp.cobranca, 'programada'); assert.equal(dp.financeiro.aCobrar, false, 'programada pra amanhã não é "a cobrar" hoje (revisão do Codex)');
   await rpc(ATD, 'pacote_acao', { p_id: S.p.id, p_dados: { acao: 'registrar_envio_cobranca', pagamentoId: g.id, canal: 'whatsapp' }, p_chave: `pa-${randomUUID()}` });
   const d2 = await rpc(ATD, 'pacote_detalhe', { p_id: S.p.id });
   assert.equal(d2.cobranca, 'enviada'); assert.ok(d2.eventos.some((e) => e.tipo === 'cobranca_enviada' && e.dados.canal === 'whatsapp'));
@@ -144,11 +145,12 @@ t.teste('9.1: rotina automática DESLIGADA por padrão; ligada, só fictícia; g
 });
 
 t.teste('paridade JS x SQL das datas do próximo ciclo (meses de 2026 a 2028, recorrências variadas)', async () => {
-  const modelos = [[{ diaSemana: 1 }], [{ diaSemana: 0 }, { diaSemana: 6 }], [{ diaSemana: 2, horaInicio: '08:00' }, { diaSemana: 4, horaInicio: '13:00' }], [0, 1, 2, 3, 4, 5, 6].map((d) => ({ diaSemana: d }))];
-  for (let ano = 2026; ano <= 2028; ano++) for (let mes = 1; mes <= 12; mes++) for (const mo of modelos) {
-    const { data, error } = await admin.rpc('paridade_datas_recorrencia', { p_modelo: mo, p_ano: ano, p_mes: mes });
+  const modelos = [[{ diaSemana: 1 }], [{ diaSemana: 0 }, { diaSemana: 6 }], [{ diaSemana: 2, horaInicio: '08:00' }, { diaSemana: 4, horaInicio: '13:00' }], [0, 1, 2, 3, 4, 5, 6].map((d) => ({ diaSemana: d })),
+    [{ diaSemana: 1, ultima: '2026-11-23' }, { diaSemana: 3, ultima: '2026-11-18' }]];
+  for (let ano = 2026; ano <= 2028; ano++) for (let mes = 1; mes <= 12; mes++) for (const mo of modelos) for (const freq of ['semanal', 'quinzenal', 'mensal']) {
+    const { data, error } = await admin.rpc('paridade_datas_recorrencia', { p_modelo: mo, p_ano: ano, p_mes: mes, p_freq: freq });
     if (error) throw new Error(error.message);
-    assert.deepEqual(data.map((x) => x.data), datasRecorrencia(mo, ano, mes).map((x) => x.data), `${ano}-${mes} ${JSON.stringify(mo)}`);
+    assert.deepEqual(data.map((x) => x.data), datasRecorrencia(mo, ano, mes, { frequencia: freq }).map((x) => x.data), `${ano}-${mes} ${freq} ${JSON.stringify(mo)}`);
   }
 });
 

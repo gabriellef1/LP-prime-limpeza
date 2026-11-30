@@ -85,6 +85,14 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Módulo Pacotes (fase F, 03/12/2026)
+- **Solicitações no menu:** a spec de Pacotes lista oito módulos sem Solicitações. Mantivemos Solicitações no menu (como pedido). Pode sair do menu e ficar só pelo Início? Hoje: fica.
+- **Configurações da Prime no menu:** continuam dentro de Gestão. Viram item próprio do menu? Hoje: dentro de Gestão.
+- **Renovação automática:** nasce desligada e, ligada, só em cliente fictícia. Liberar pra clientes reais é decisão da Prime depois de testar com a equipe. Hoje: desligada.
+- **Arquivo da NF:** dá pra registrar número, data, competência, valor e observação; o upload do arquivo da nota entra com o Financeiro (fase G) pra usar a mesma validação de arquivo. Hoje: sem arquivo.
+- **"A cobrar":** conta cobranças não enviadas com vencimento nos próximos 7 dias (ou com envio programado até hoje). A janela está certa? Hoje: 7 dias (dá pra mudar).
+- **Permissões finas** (descontos, vencimentos, estornos, exportações por pessoa): hoje só os dois papéis; alterar vencimento e condição comercial são da administração.
+
 ### Perfil da cliente (fase E, 01/12/2026)
 - **Duplicidade sob edição simultânea (técnico):** duas pessoas editando clientes diferentes ao mesmo tempo podem gravar o mesmo telefone. Índice único não dá pra criar sem limpar os duplicados que vieram do sistema antigo. Decisão da Gabrielle (30/11): fica assim, só registrado, sem mexer em dado real.
 

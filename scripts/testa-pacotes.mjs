@@ -19,6 +19,12 @@ t.teste('9.1: dezembro vira janeiro do ano seguinte; recorrência com dias, hor�
   assert.equal(jan[0].data, '2027-01-04'); assert.equal(jan.at(-1).data, '2027-01-28');
   assert.equal(jan.find((x) => x.diaSemana === 4).enderecoId, 'e2');
 });
+t.teste('revisão do Codex: quinzenal mantém o passo de 14 dias desde a última diária; mensal só a primeira do mês', () => {
+  assert.deepEqual(datasRecorrencia([{ ...SEG, ultima: '2026-11-23' }], 2026, 12, { frequencia: 'quinzenal' }).map((x) => x.data), ['2026-12-07', '2026-12-21']);
+  assert.deepEqual(datasRecorrencia([{ ...SEG, ultima: '2026-11-30' }], 2026, 12, { frequencia: 'quinzenal' }).map((x) => x.data), ['2026-12-14', '2026-12-28']);
+  assert.deepEqual(datasRecorrencia([SEG], 2026, 11, { frequencia: 'quinzenal' }).map((x) => x.data), ['2026-11-02', '2026-11-16', '2026-11-30']);
+  assert.deepEqual(datasRecorrencia([SEG], 2026, 12, { frequencia: 'mensal' }).map((x) => x.data), ['2026-12-07']);
+});
 t.teste('modelo de recorrência vem das diárias (uma por dia da semana e imóvel), ignorando canceladas', () => {
   const m = modeloRecorrencia([{ data: '2026-12-07', horaInicio: '08:00', duracaoMinutos: 360, enderecoId: 'e1' }, { data: '2026-12-14', horaInicio: '09:00', duracaoMinutos: 360, enderecoId: 'e1' },
     { data: '2026-12-10', horaInicio: '13:00', duracaoMinutos: 240, enderecoId: 'e2' }, { data: '2026-12-11', status: 'cancelado', horaInicio: '13:00', duracaoMinutos: 240 }]);

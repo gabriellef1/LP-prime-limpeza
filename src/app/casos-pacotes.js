@@ -48,7 +48,8 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     const fim = datas.at(-1) || null;
     const ren = g.proximoPedidoId ? 'renovado' : g.renovacaoSituacao || (['em_andamento', 'contratado', 'concluido'].includes(situacao) && fim && fim <= somar(hoje, 10) ? 'a_confirmar' : null);
     const janela = b.cfgP.cobrancaJanelaDias ?? 7;
-    const aCobrar = pend1.some((x) => !x.enviadoEm && ((x.venceEm && x.venceEm <= somar(hoje, janela)) || (x.envioEm && x.envioEm <= hoje)));
+    const devida = (x) => (x.envioEm ? x.envioEm <= hoje : !!x.venceEm && x.venceEm <= somar(hoje, janela));
+    const aCobrar = pend1.some((x) => !x.enviadoEm && devida(x));
     const prox2 = g.proximoPedidoId ? b.peds.find((x) => x.id === g.proximoPedidoId) : null;
     const ant = g.anteriorPedidoId ? b.peds.find((x) => x.id === g.anteriorPedidoId) : null;
     return {
@@ -87,7 +88,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     const ult = ats.at(-1);
     const [ano, mes] = (ult?.data || hojeSP()).split('-').map(Number);
     const ciclo = proximoCiclo(ano, mes);
-    const lista = datas?.length ? datas : datasRecorrencia(modeloRecorrencia(ats), ciclo.ano, ciclo.mes);
+    const lista = datas?.length ? datas : datasRecorrencia(modeloRecorrencia(ats), ciclo.ano, ciclo.mes, { frequencia: pe.pacote?.frequencia || 'semanal' });
     if (!lista.length) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'Sem datas para o próximo ciclo. Programe as diárias.');
     const valorDia = ult?.valorDiaCentavos || 0;
     const bruto = valorDia * lista.length;
@@ -100,7 +101,8 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     let seq = 0;
     for (const d of [...lista].sort((a, b) => a.data.localeCompare(b.data))) {
       seq += 1;
-      await tx.put('atendimentos', { ...ult, id: gerarId(), pedidoId: novo.id, sequencia: seq, data: d.data, horaInicio: d.horaInicio || ult.horaInicio, duracaoMinutos: d.duracaoMinutos || ult.duracaoMinutos,
+      const doImovel = ats.filter((x) => (x.enderecoId || null) === (d.enderecoId || ult.enderecoId || null)).at(-1) || ult;
+      await tx.put('atendimentos', { ...doImovel, id: gerarId(), pedidoId: novo.id, sequencia: seq, data: d.data, horaInicio: d.horaInicio || doImovel.horaInicio, duracaoMinutos: d.duracaoMinutos || doImovel.duracaoMinutos,
         status: 'agendado', diaristaId: null, escalaEstado: 'para_revisar', escalaEnvio: null, escalaRecusa: null, escalaSugestao: null, designacaoOrigem: null, ocorrencia: null, historico: [], versao: 1, dataOriginal: null });
     }
     for (const v of (await tx.por('vinculosFixos', 'pedidoId', pe.id)).filter((x) => !x.encerradoEm)) await tx.put('vinculosFixos', { ...v, id: gerarId(), pedidoId: novo.id, vigenteDesde: agoraISO() });
@@ -140,7 +142,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
         return {
           indicadores: {
             gestao: todos.filter((j) => ind(j, 'gestao')).length, cobrar: todos.filter((j) => ind(j, 'cobrar')).length,
-            cobrarCentavos: todos.filter((j) => j.financeiro.aCobrar).flatMap((j) => j.financeiro.parcelas).filter((x) => x.status === 'pendente' && !x.enviadoEm && ((x.venceEm && x.venceEm <= somar(hoje, janela)) || (x.envioEm && x.envioEm <= hoje))).reduce((s, x) => s + x.valorCentavos, 0),
+            cobrarCentavos: todos.filter((j) => j.financeiro.aCobrar).flatMap((j) => j.financeiro.parcelas).filter((x) => x.status === 'pendente' && !x.enviadoEm && (x.envioEm ? x.envioEm <= hoje : !!x.venceEm && x.venceEm <= somar(hoje, janela))).reduce((s, x) => s + x.valorCentavos, 0),
             atraso: todos.filter((j) => ind(j, 'atraso')).length, atrasoCentavos: todos.reduce((s, j) => s + j.financeiro.vencidoCentavos, 0),
             nf: todos.filter((j) => ind(j, 'nf')).length, renovacoes: todos.filter((j) => ind(j, 'renovacoes')).length,
             renovacoesAutomaticas: todos.filter((j) => ind(j, 'renovacoes') && j.renovacao.modo === 'automatica').length, operacional: todos.filter((j) => ind(j, 'operacional')).length },

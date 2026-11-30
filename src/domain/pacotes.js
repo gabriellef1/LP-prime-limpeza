@@ -20,13 +20,22 @@ export function proximoCiclo(ano, mes) { return mes === 12 ? { ano: ano + 1, mes
  * Datas do mês inteiro (dia 1 ao último) para cada item do modelo de recorrência ({ diaSemana: 0..6, ... }), em ordem.
  * Ex.: toda segunda num mês com cinco segundas dá cinco datas. Os outros campos do item seguem junto (horário, imóvel...).
  */
-export function datasRecorrencia(modelo, ano, mes) {
+export function datasRecorrencia(modelo, ano, mes, { frequencia = 'semanal' } = {}) {
   const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const out = [];
+  const usados = new Set();
+  const dias = (a, b2) => Math.round((Date.parse(`${b2}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
   for (let d = 1; d <= ultimo; d++) {
     const iso = `${ano}-${p2(mes)}-${p2(d)}`;
     const dow = diaSemana(iso);
-    for (const m of modelo) if (m.diaSemana === dow) out.push({ ...m, data: iso });
+    modelo.forEach((m, i) => {
+      if (m.diaSemana !== dow) return;
+      // quinzenal: mantém o passo de 14 dias a partir da última diária do item; mensal: só a primeira do mês
+      if (frequencia === 'quinzenal' && (m.ultima ? dias(m.ultima, iso) % 14 !== 0 : usados.has(`${i}|${Math.floor((d - 1) / 14)}`))) return;
+      if (frequencia === 'mensal' && usados.has(`${i}`)) return;
+      usados.add(frequencia === 'mensal' ? `${i}` : `${i}|${Math.floor((d - 1) / 14)}`);
+      out.push({ ...m, data: iso });
+    });
   }
   return out.sort((a, b) => (a.data + (a.horaInicio || '')).localeCompare(b.data + (b.horaInicio || '')));
 }
@@ -36,7 +45,7 @@ export function modeloRecorrencia(diarias) {
   const m = new Map();
   for (const d of [...diarias].filter((x) => x.status !== 'cancelado').sort((a, b) => a.data.localeCompare(b.data))) {
     const dow = diaSemana(d.data);
-    m.set(`${dow}|${d.enderecoId || ''}`, { diaSemana: dow, horaInicio: d.horaInicio, duracaoMinutos: d.duracaoMinutos, enderecoId: d.enderecoId || null, servico: d.servico || null });
+    m.set(`${dow}|${d.enderecoId || ''}`, { diaSemana: dow, horaInicio: d.horaInicio, duracaoMinutos: d.duracaoMinutos, enderecoId: d.enderecoId || null, servico: d.servico || null, ultima: d.data });
   }
   return [...m.values()].sort((a, b) => a.diaSemana - b.diaSemana);
 }
