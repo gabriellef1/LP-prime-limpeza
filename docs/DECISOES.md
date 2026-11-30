@@ -923,3 +923,13 @@ Migration `20261204100000_financeiro_g.sql` (aditiva: `lancamentos_financeiros`,
 - **Exportar** gera CSV no navegador, com confirmação (dado financeiro, uso interno).
 
 - **Revisão do Codex (fase G):** corrigidos: crédito aplicado contava como dinheiro recebido; chave interna da baixa podia passar de 100 caracteres (agora hash); ordem de bloqueio da baixa (pedido, depois cobrança) igual à do confirmar_pagamento, sem deadlock.
+
+## Contratos e Reclamações, fase H (05/12/2026)
+Migration `20261205100000_contratos_reclamacoes_h.sql` (aditiva: tabela `contratos_personalizados`; colunas novas e opcionais em `ocorrencias`; funções novas). Telas em `src/ui/painel2/perfil-contratos.js`; mock em `src/app/casos-contratos.js`; prazo em `src/domain/reclamacoes.js`.
+- **Contratos e Aceites:** um Termo de Contratação por contratação do agendamento v3, lido de `aceites_solicitacao` (versão, hash, navegador, IP aproximado). Contratação criada pela equipe ou por renovação aparece "Pendente" até haver aceite novo (o link de aceite vem na fase I). Contrato personalizado: só a administração cria, registra o aceite formalizado fora do sistema (com descrição da evidência) e cancela; sem editor e sem PDF por enquanto.
+- **Reclamações = `ocorrencias`:** as colunas novas (origem, canal, recebido em, motivo, resultado, resolução, gravidade, manifestação, apuração, conclusão interna, resposta oficial, notas internas) nascem nulas; as antigas são lidas com o motivo deduzido do tipo. Situação, resultado e resolução são independentes; encerrada não quer dizer resolvida.
+- **O que a cliente vê:** a função antiga da cliente devolve o `historico` da ocorrência; por isso apuração, manifestação, tratativas e conclusão interna ficam em `notas_internas`, e o histórico recebe só a mudança de situação e a resposta oficial (teste garante que nada interno vaza).
+- **Prazo da reclamação** (13.3) calculado na tela pelo horário previsto, liberação da profissional e recebimento: durante, depois do término (em horas), após a liberação, no dia seguinte, dias depois ou "A verificar". Não rejeita nada.
+- **Nada financeiro automático:** a reclamação leva ao Financeiro da cliente para um lançamento autorizado.
+
+- **Revisão do Codex (fase H):** sem achados nos focos (vazamento pro histórico da cliente, permissões, situação dos contratos).

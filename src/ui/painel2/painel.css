@@ -459,3 +459,10 @@ details.p-tabela-alt summary{cursor:pointer;color:var(--cor-texto-2)}
 .fn-trat .p-texto-item{display:flex;flex-direction:column;gap:var(--e-1)}
 .pf-corpo table.cl-tabela{width:100%}
 .pf-corpo .fn-desc b{white-space:nowrap}
+
+/* ---------- contratos e reclamações (fase H, 05/12/2026): só acréscimos ---------- */
+.ct-quebra{overflow-wrap:anywhere;white-space:pre-wrap}
+.rc-situ{font-weight:var(--peso-forte)}
+.rc-det .rc-sec{display:flex;flex-direction:column;gap:var(--e-1);padding-top:var(--e-2);border-top:var(--borda)}
+.rc-det .rc-sec h3{margin:0;font-size:var(--fs-16);color:var(--cor-titulo)}
+.rc-det .rc-sec p{margin:0}
