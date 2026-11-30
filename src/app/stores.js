@@ -44,5 +44,9 @@ export const STORES = {
   // fase E: perfil da cliente (preferências e orientações) e detalhe do imóvel
   perfilCliente: { chave: 'clienteId', indices: [] },
   imoveisDetalhe: { chave: 'enderecoId', indices: [] },
+  // fase F: módulo Pacotes (gestão: renovação, NF, conferência; eventos = histórico; configuração da renovação)
+  pacotesGestao: { chave: 'pedidoId', indices: [] },
+  pacotesEventos: { chave: 'id', indices: ['pedidoId'] },
+  configPacotes: { chave: 'chave', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);

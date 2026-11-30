@@ -181,6 +181,11 @@ export async function limparFicticios({ soEstaExecucao = false } = {}) {
     }
     // definitivo 23.3: pedidos de alteração das solicitações fictícias
     if ((await q("select to_regclass('public.pedidos_alteracoes') is not null as ok"))[0].ok) await q('delete from public.pedidos_alteracoes where pedido_id = any($1::uuid[])', [ped]);
+    // pacotes (fase F): gestão e eventos dos pedidos das clientes fictícias (antes dos pedidos)
+    if ((await q("select to_regclass('public.pacotes_gestao') is not null as ok"))[0].ok) {
+      await q('delete from public.pacotes_gestao where pedido_id in (select id from public.pedidos where cliente_id = any($1::uuid[])) or proximo_pedido_id in (select id from public.pedidos where cliente_id = any($1::uuid[])) or anterior_pedido_id in (select id from public.pedidos where cliente_id = any($1::uuid[]))', [cli]);
+      await q('delete from public.pacotes_eventos where pedido_id in (select id from public.pedidos where cliente_id = any($1::uuid[]))', [cli]);
+    }
     // clientes (fase D): alertas e restrições das clientes fictícias
     if ((await q("select to_regclass('public.alertas_cliente') is not null as ok"))[0].ok) await q('delete from public.alertas_cliente where cliente_id = any($1::uuid[])', [cli]);
     // definitivo 22: rascunhos das clientes fictícias (antes dos pedidos: pedido_id aponta pra eles)

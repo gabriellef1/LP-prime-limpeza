@@ -288,6 +288,13 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     salvarConfigClientes: (chave, v, o) => rpc('salvar_config_clientes', { p_chave: chave, p_valor: v }, o),
     lgpdLista: (p, o) => rpc('lgpd_lista', { p: p || {} }, o),
     lgpdAcao: (id, d, o) => rpc('lgpd_acao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    // fase F: módulo Pacotes
+    pacotesLista: (p, o) => rpc('pacotes_lista', { p: p || {} }, o, LER),
+    pacoteDetalhe: (id, o) => rpc('pacote_detalhe', { p_id: uuid(id) }, o, LER),
+    pacoteAcao: (id, d, o) => rpc('pacote_acao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    gerarRenovacao: (id, d, o) => rpc('gerar_renovacao', { p_id: uuid(id), p_dados: d || {}, p_chave: o?.chave ?? null }, o),
+    rodarRenovacoesAutomaticas: (h, o) => rpc('rodar_renovacoes_automaticas', { p_hoje: h || null }, o),
+    salvarConfigPacotes: (d, o) => rpc('salvar_config_pacotes', { p_dados: d || {} }, o),
     // fase E: perfil da cliente
     perfilCliente: (id, o) => rpc('perfil_cliente', { p_cliente: uuid(id) }, o, LER),
     salvarPerfilCliente: (id, d, o) => rpc('salvar_perfil_cliente', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
