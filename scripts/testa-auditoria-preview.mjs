@@ -58,8 +58,14 @@ async function sessao(area, u) {
 }
 /** Nenhum elemento com a marca (HTML injetado) e nenhum script rodou. Devolve quantas vezes a marca apareceu como TEXTO. */
 async function semXss(p, onde) {
-  // painel antigo usa .carregando; o novo, esqueleto e aria-busy: espera os dois (com a fila pesada o dado chega depois de 400 ms)
-  await p.waitForFunction(() => !document.querySelector('.carregando, .esqueleto, .p-esqueleto, [aria-busy=true]'), null, { timeout: 20000 }).catch(() => {});
+  // Causa raiz da instabilidade (30/11): o painel novo monta a casca ANTES da tela da aba; a verificação "sem .carregando"
+  // passava nesse intervalo (nada carregando ainda) e a contagem saía zero. Agora: rede ociosa e conteúdo da aba montado
+  // (a seção do painel com filhos ou a página pública com o corpo), e só então sem indicador de carregamento.
+  await p.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => {
+    const alvo = document.querySelector('.p-secao-legada, .pc, .pf, main');
+    return !!alvo && alvo.childElementCount > 0 && !document.querySelector('.carregando, .esqueleto, .p-esqueleto, [aria-busy=true]');
+  }, null, { timeout: 20000 }).catch(() => {});
   await p.waitForTimeout(400);
   const r = await p.evaluate((m) => ({
     xss: window.__xss || null,
@@ -77,7 +83,7 @@ t.teste('painel: nenhum texto livre vira HTML em nenhuma aba (e a marca aparece 
   // fase D: a lista com busca pela marca e a execução dos pedidos de dados ficaram em Acessos e cadastros e privacidade-legado
   for (const aba of ['solicitacoes', 'agenda', 'atribuir', 'pagamentos', 'acessos', 'cadastros', 'ocorrencias', 'relacionamento', 'avaliacoes', 'privacidade-legado', 'config', 'visao']) {
     await p.goto(`${BASE}painel/?aba=${aba}${aba === 'acessos' ? `&busca=${encodeURIComponent(M)}` : ''}`);
-    const nv = await semXss(p, `aba ${aba}`); vistos += nv; if (process.env.DEPURA) { console.log(`# ${aba}: ${nv} ${p.url()}`); await p.screenshot({ path: `${process.env.DEPURA}/${aba}.png` }); console.log(`#   console: ${p.console.slice(-3).join(" | ").slice(0, 400)} erros: ${p.erros.slice(-2).join(" | ").slice(0, 300)}`); }
+    vistos += await semXss(p, `aba ${aba}`);
   }
   await p.goto(`${BASE}painel/?aba=ocorrencias`); await semXss(p, 'ocorrências');
   await p.goto(`${BASE}acompanhamento/?pedido=${p1.id}`); vistos += await semXss(p, 'acompanhamento (Prime)');

@@ -9,6 +9,15 @@ import { dataNoFuso } from '../src/domain/calendario.js';
 
 const t = criarSuite('B2 auth (homologação)');
 await limparFicticios();
+// Causa raiz das falhas em rodadas seguidas (30/11): o teste provoca falhas de propósito com identificadores SEM conta
+// (CPF sem nascimento, celular de dois clientes, identificador inexistente). A limpeza dos fictícios não as apagava (não
+// têm usuário) e, somadas entre rodadas, o IP de quem roda o teste passava de 30 falhas em 15 min: bloqueio por IP (correto).
+// Agora o teste apaga, no começo e no fim, só as tentativas SEM conta vindas do IP do próprio teste nas últimas 2 horas.
+async function limparTentativasDoTeste() {
+  const ips = await sql("select distinct host(ip) ip from public.acessos where ip is not null and (email like 'teste-%@example.com' or identificador like 'teste-%@example.com') and em > now() - interval '2 hours'");
+  for (const { ip } of ips) await sql("delete from public.acessos where ip = $1::inet and user_id is null and em > now() - interval '2 hours'", [ip]);
+}
+await limparTentativasDoTeste();
 const acessos = (email) => sql('select resultado, motivo, ip is not null as tem_ip, dispositivo from public.acessos where email = $1 order by id', [email]);
 const acessosPor = (ident) => sql('select resultado, motivo, tipo_identificador from public.acessos where identificador = $1 order by id', [ident]);
 const MSG = /Não conseguimos entrar com esses dados/;
@@ -161,9 +170,11 @@ t.teste('confirmação de e-mail: conta não confirmada não entra; depois do li
   assert.ok(!error, error?.message);
   const r = await conta('entrar', { email, senha: 'Confirma-2026' });
   assert.equal(r.status, 403); assert.equal(r.corpo.erro.codigo, 'EMAIL_NAO_CONFIRMADO');
-  const { data } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
-  const v = await anonimo().auth.verifyOtp({ token_hash: data.properties.hashed_token, type: 'magiclink' });
-  assert.ok(!v.error, v.error?.message);
+  // Causa raiz da falha desde 18/11: o Supabase Auth passou a APAGAR a senha de conta não confirmada que confirma por
+  // link mágico ou OTP (proteção contra conta pré-criada por terceiro). O sistema nunca confirma assim: toda conta nasce
+  // com o e-mail confirmado pela função conta (email_confirm: true). O teste confirma do mesmo jeito do sistema.
+  const conf = await admin.auth.admin.updateUserById(cu.user.id, { email_confirm: true });
+  assert.ok(!conf.error, conf.error?.message);
   const [{ confirmado }] = await sql('select email_confirmed_at is not null as confirmado from auth.users where id = $1', [cu.user.id]);
   assert.equal(confirmado, true);
   assert.equal((await conta('entrar', { email, senha: 'Confirma-2026' })).status, 200);
@@ -333,6 +344,7 @@ t.teste('telefone: entrada por código SMS desligada', async () => {
 
 const falhas = await t.fim();
 if (identsUsados.length) await sql('delete from public.acessos where user_id is null and identificador = any($1::text[])', [identsUsados]);
+await limparTentativasDoTeste();
 console.log(`# limpeza: ${await limparFicticios({ soEstaExecucao: true })} usuários fictícios removidos`);
 await fecharSql();
 process.exit(falhas ? 1 : 0);
