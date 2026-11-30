@@ -201,7 +201,7 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
           aceitoEm: em, versaoCondicoes: VERSAO_CONDICOES, versaoTermosUso: VERSAO_LEGAL, versaoPrivacidade: VERSAO_LEGAL, hashAceite });
         if (q.ticketHash) { const t = await tx.get('tickets', q.ticketHash); await tx.put('tickets', { ...t, usadoEm: agoraISO(), usadoPedido: pedidoId }); }
         // definitivo 22.3: o envio conclui o rascunho
-        if (['logada', 'novo'].includes(q.modo)) for (const ra of await tx.por('rascunhos', 'clienteId', q.clienteId)) if (ra.situacao === 'ativo') await tx.put('rascunhos', { ...ra, situacao: 'concluido', concluidoEm: agoraISO(), pedidoId, atualizadoEm: agoraISO(), recuperadoTipo: (ra.contatos || 0) > 0 ? 'pos_contato' : ra.interrompido || ra.acao ? 'espontanea' : null });
+        if (['logada', 'novo'].includes(q.modo)) for (const ra of await tx.por('rascunhos', 'clienteId', q.clienteId)) if (ra.situacao === 'ativo') await tx.put('rascunhos', { ...ra, situacao: 'concluido', concluidoEm: agoraISO(), pedidoId, atualizadoEm: agoraISO(), recuperadoTipo: (ra.contatos || 0) > 0 ? 'pos_contato' : ra.interrompido || ra.acao || Date.parse(agoraISO()) - Date.parse(ra.atualizadoEm) > 3600000 ? 'espontanea' : null });
         // definitivo 3.2: autorização de CEP é de uso único
         const cepsDoPedido = new Set(m.pedido.atendimentos.map((x) => String(x.endereco?.cep || '').replace(/\D/g, '')));
         for (const au of await tx.por('autorizacoesCep', 'clienteId', q.clienteId)) {

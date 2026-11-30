@@ -279,7 +279,7 @@ grant execute on function public.salvar_config_clientes(text, jsonb) to authenti
 /** Cliente definitivo: importada ou com pelo menos uma solicitação enviada (rascunho e pré-cadastro não contam, 2.1). */
 create or replace function privado.cliente_definitivo(c public.clientes) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select c.anonimizado_em is null and (c.origem = 'importado' or exists (select 1 from public.pedidos p where p.cliente_id = c.id))
+  select c.anonimizado_em is null and (c.origem = 'importado' or exists (select 1 from public.pedidos p where p.cliente_id = c.id and p.status <> 'rascunho'))
 $$;
 
 /**
@@ -305,7 +305,7 @@ begin
         where pp.cliente_id = c0.id and (pp.pacote ->> 'modalidade' = 'pacote' or coalesce(pp.pacote ->> 'frequencia', 'avulso') not in ('avulso'))
           and pp.status not in ('cancelado', 'recusado', 'concluido') and a.status in ('agendado', 'confirmado', 'diarista_a_caminho', 'em_andamento'))::int saldo,
       (select coalesce(array_agg(distinct coalesce(a.servico, pp.pacote ->> 'tipoServico')), '{}') from public.atendimentos a join public.pedidos pp on pp.id = a.pedido_id where pp.cliente_id = c0.id) servicos,
-      (select max(pp.criado_em) from public.pedidos pp where pp.cliente_id = c0.id) ultima_solicitacao,
+      (select max(pp.criado_em) from public.pedidos pp where pp.cliente_id = c0.id and pp.status <> 'rascunho') ultima_solicitacao,
       (select e from public.enderecos e where e.cliente_id = c0.id and e.ativo order by e.principal desc, e.criado_em limit 1) principal,
       (select greatest(count(*) - 1, 0) from public.enderecos e where e.cliente_id = c0.id and e.ativo)::int adicionais,
       (select (a.caracteristicas ->> 'metragem')::int from public.atendimentos a join public.pedidos pp on pp.id = a.pedido_id where pp.cliente_id = c0.id and a.caracteristicas ? 'metragem' order by a.data desc limit 1) metragem,
@@ -359,7 +359,7 @@ begin
           and a.status in ('agendado', 'confirmado', 'diarista_a_caminho', 'em_andamento')))
     into ind from public.clientes c where privado.cliente_definitivo(c);
   with u as (
-    select c.id, (select max(pp.criado_em) from public.pedidos pp where pp.cliente_id = c.id) ult from public.clientes c
+    select c.id, (select max(pp.criado_em) from public.pedidos pp where pp.cliente_id = c.id and pp.status <> 'rascunho') ult from public.clientes c
      where privado.cliente_definitivo(c) and not privado.nao_prospectar(c.id)
   )
   select jsonb_build_object('30-59', count(*) filter (where ult < now() - interval '30 days' and ult >= now() - interval '60 days'),
@@ -657,7 +657,8 @@ begin
   if q ->> 'modo' in ('logada', 'novo') then
     -- clientes 3.7: recuperada uma vez só, separando a espontânea da que veio depois de contato da equipe
     update public.rascunhos_agendamento set situacao = 'concluido', concluido_em = now(), pedido_id = v_p.id, atualizado_em = now(),
-      recuperado_tipo = case when contatos > 0 then 'pos_contato' when interrompido or acao is not null then 'espontanea' end
+      recuperado_tipo = case when contatos > 0 then 'pos_contato'
+        when interrompido or acao is not null or atualizado_em < now() - make_interval(hours => (privado.cfg_clientes('recuperacao') ->> 'horasDisponivel')::int) then 'espontanea' end
      where cliente_id = v_cli.id and situacao = 'ativo';
   end if;
   -- definitivo 3.2: a autorização de CEP é de uso único (vale pra esta solicitação; outra precisa de código novo)

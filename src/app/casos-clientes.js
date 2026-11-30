@@ -77,7 +77,7 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
         const pedsPor = new Map(); for (const x of peds) (pedsPor.get(x.clienteId) || pedsPor.set(x.clienteId, []).get(x.clienteId)).push(x);
         const P = Object.fromEntries(peds.map((x) => [x.id, x]));
         const atsPor = new Map(); for (const a of ats) { const cid = P[a.pedidoId]?.clienteId; if (cid) (atsPor.get(cid) || atsPor.set(cid, []).get(cid)).push(a); }
-        const definitivo = (c) => !c.anonimizadoEm && (c.origem === 'importado' || (pedsPor.get(c.id) || []).length > 0);
+        const definitivo = (c) => !c.anonimizadoEm && (c.origem === 'importado' || (pedsPor.get(c.id) || []).some((x) => x.status !== 'rascunho'));
         const linhas = cls.filter(definitivo).map((c) => {
           const meus = atsPor.get(c.id) || [];
           const real = meus.filter((a) => REALIZADA.includes(a.status));
@@ -91,7 +91,7 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
             endereco: { rua: [e0.logradouro, e0.numero, e0.complemento].filter(Boolean).join(', ') || null, bairro: e0.bairro || null, cidade: e0.cidade || null, metragem: met, adicionais: Math.max(meusEnds.length - 1, 0) },
             servicos: [...new Set(meus.map((a) => a.servico || P[a.pedidoId]?.pacote?.tipoServico).filter(Boolean))], saldo, realizadas: real.length,
             ultimo: real.map((a) => a.data).sort().at(-1) || null, proximo: fut.map((a) => a.data).sort()[0] || null,
-            ultimaSolicitacao: (pedsPor.get(c.id) || []).map((x) => x.criadoEm).sort().at(-1) || null, ends: meusEnds,
+            ultimaSolicitacao: (pedsPor.get(c.id) || []).filter((x) => x.status !== 'rascunho').map((x) => x.criadoEm).sort().at(-1) || null, ends: meusEnds,
           };
         });
         const busca = normalizarBusca(p.busca); const dig = soDig(p.busca);
