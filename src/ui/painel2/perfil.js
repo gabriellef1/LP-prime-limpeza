@@ -9,7 +9,7 @@ import { formatarData, formatarInstante } from '../../domain/calendario.js';
 import { formatarBRL } from '../../domain/dinheiro.js';
 import { SERVICOS_AGENDAMENTO as SERVICOS } from '../../config/agendamento.js';
 import { icone, ICONE_SERVICO } from './icones.js';
-import { botao, zap, esqueleto, vazio, modal, erroBloco, guardado } from './componentes.js';
+import { botao, zap, esqueleto, vazio, modal, erroBloco, guardado, fotoUrl } from './componentes.js';
 import { alertasCliente, gerirAlertas, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 import { abrirFichaCliente } from '../paginas/painel-v3.js';
 
@@ -212,7 +212,7 @@ async function atendimentos(corpo, clienteId) {
       return el('tr', { class: 'p-lin', dataset: { atendimento: a.id, situacao: a.situacao } }, [
         el('td', {}, [el('b', { text: formatarData(a.data) }), el('span', { class: 'p-sec', text: ` ${diaSemana(a.data)}${a.horaInicio ? ` · ${a.horaInicio}` : ''}` })]),
         el('td', {}, [icone(ICONE_SERVICO[a.servico] || 'casa', { pequeno: true }), ` ${nomeServ(a.servico)}`]),
-        el('td', {}, [a.profissional ? el('span', { class: 'pf-prof' }, [el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(a.profissional) }), ` ${a.profissional}`]) : el('span', { class: 'p-sec', text: 'Sem profissional' })]),
+        el('td', {}, [a.profissional ? el('span', { class: 'pf-prof' }, [(a.foto ? el('img', { class: 'pf-mini pf-foto', src: fotoUrl(a.foto), alt: '', width: '28', height: '28', loading: 'lazy', decoding: 'async' }) : el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(a.profissional) })), ` ${a.profissional}`]) : el('span', { class: 'p-sec', text: 'Sem profissional' })]),
         el('td', { class: 'p-num', text: horas(a.duracaoMinutos) }),
         el('td', {}, [el('span', { text: a.imovel || '—' }), a.cidade ? el('small', { class: 'p-sec', text: ` ${a.cidade}` }) : null]),
         el('td', { class: 'p-num' }, [el('span', { text: a.valorCentavos == null ? '—' : formatarBRL(a.valorCentavos) }), a.modalidade === 'pacote' ? el('small', { class: 'p-sec', text: ' proporcional' }) : null]),

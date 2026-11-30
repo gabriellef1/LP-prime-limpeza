@@ -417,3 +417,20 @@ header.cabecalho-escuro .mobile-nav a:not(.btn){color:var(--neutro-0)}
 .fluxo-v3 .card-escolha input:checked + .card-corpo{border-color:var(--dourado-400);background:var(--dourado-50);box-shadow:none}
 .fluxo-v3 .card-escolha input:checked + .card-corpo .card-check{background:var(--dourado-500);border-color:var(--dourado-500);color:var(--neutro-0)}
 .acoes-retomada{flex-direction:column;align-items:stretch}
+
+/* recado da Isa 29/11: etapas do autoagendamento em círculos numerados como na referência (atual em azul-marinho,
+   concluídas em dourado com check, futuras neutras). Só neste fluxo; tokens existentes. */
+.progresso-circulos{padding:var(--e-3) var(--e-4);border:1px solid var(--neutro-200);border-radius:var(--r-cartao);background:var(--neutro-0)}
+.progresso-circulos .progresso-topo{display:flex;align-items:center;gap:var(--e-2)}
+.progresso-circulos .progresso-conta{margin-left:auto;font-size:var(--fs-14);color:var(--cor-titulo);font-variant-numeric:tabular-nums}
+.progresso-circulos .progresso-linha{display:none}
+.progresso-circulos .progresso-etapas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;align-items:start;position:relative}
+.progresso-circulos .progresso-etapas li{position:relative;display:flex;justify-content:center}
+.progresso-circulos .progresso-etapas li+li::after{content:"";position:absolute;top:16px;right:calc(50% + 16px);left:calc(-50% + 16px);height:2px;background:var(--neutro-200)}
+.progresso-circulos .progresso-etapa{flex-direction:column;gap:var(--e-1);text-align:center;min-height:0;font-size:var(--fs-12);line-height:1.2;text-decoration:none}
+.progresso-circulos .progresso-etapa::before{content:counter(etapa);display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--r-pilula);border:2px solid var(--neutro-300);background:var(--neutro-0);color:var(--cor-texto-2);font-size:var(--fs-14)}
+.progresso-circulos .progresso-etapa.atual::before{background:var(--marinho-700);border-color:var(--marinho-700);color:var(--neutro-0)}
+.progresso-circulos .progresso-etapa.feita::before{content:"\2713";background:var(--dourado-50);border-color:var(--dourado-700);color:var(--dourado-700)}
+.progresso-circulos .progresso-etapa .progresso-nome{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;hyphens:auto;overflow-wrap:anywhere;max-width:100%}
+.progresso-circulos .progresso-etapas li{min-width:0}
+.progresso-circulos .progresso-etapa{max-width:100%}

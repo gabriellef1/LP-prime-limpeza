@@ -154,7 +154,7 @@ export function criarCasosPerfil({ repo, idem, agoraISO, hojeSP }) {
           total: f.length, pagina: pag, tamanho: tam,
           itens: f.slice((pag - 1) * tam, pag * tam).map(({ a, ped, pagamento, nota, situacao, avaliacao, reclamacao }) => ({
             id: a.id, pedidoId: ped.id, numero: ped.numeroSolicitacao ?? null, data: a.data, horaInicio: a.horaInicio || null, servico: a.servico || ped.pacote?.tipoServico || null,
-            profissional: D[a.diaristaId]?.nome || null, profissionalId: a.diaristaId || null, duracaoMinutos: a.duracaoMinutos || null,
+            profissional: D[a.diaristaId]?.nome || null, profissionalId: a.diaristaId || null, foto: D[a.diaristaId]?.foto || null, duracaoMinutos: a.duracaoMinutos || null,
             imovel: nomeImovel(a.endereco), bairro: a.endereco?.bairro || null, cidade: a.endereco?.cidade || null,
             valorCentavos: valores[a.id] ?? a.valorDiaCentavos ?? null, modalidade: ped.modalidade || null, sequencia: a.sequencia || null,
             diariasPacote: ehPacote(ped) ? ats.filter((z) => z.pedidoId === ped.id && z.status !== 'cancelado').length : null,

@@ -239,7 +239,7 @@ function render() {
   const lead = r.passo === 'revisao' ? T3.leadFinal : T3.lead;
   if (lead !== leadAtual) { leadAtual = lead; definirAbertura({ rotulo: 'Agendamento', titulo: T3.titulo, lead }); }
   const tela = TELAS[r.passo];
-  const prog = () => progresso(ETAPA[r.passo], T3.etapas, { irEtapa, podeIr: (k) => !!telaDaEtapa(k), recomecar });
+  const prog = () => progresso(ETAPA[r.passo], T3.etapas, { circulos: true, irEtapa, podeIr: (k) => !!telaDaEtapa(k), recomecar });
   if (!tela) { trocar(raiz, prog(), el('section', { class: 'passo-fluxo', dataset: { passo: r.passo } }, [el('h2', { id: 'titulo-passo', class: 'titulo-passo', tabindex: -1, text: T3.etapas[ETAPA[r.passo] - 1] }), el('p', { class: 'mudo', text: 'Esta etapa entra na próxima entrega.' })])); return; }
   const m = tela(ctx);
   const corpo = m?.form || m;

@@ -895,4 +895,6 @@ Migration `20261201100000_perfil_e.sql` (aditiva: tabelas `perfil_cliente` e `im
 - **Imóveis:** características, acesso (sensível, só Prime), orientações e observações por imóvel em `imoveis_detalhe`; cobertura calculada pela configuração vigente (sem valor fixo gravado); endereço eventual (`uso_unico`) só no histórico interno; principal só entre imóveis salvos e ativos.
 - **+ Novo agendamento e + Novo imóvel** levam ao autoagendamento até a fase I (agendamento interno).
 - **Revisão do Codex (fase E):** corrigidos: taxa de sábado somada duas vezes no rateio; cupom de primeira contratação espalhado nas diárias; desconto subtraído de novo do valor da cobrança. Registrado: duplicidade de telefone/e-mail sob edição concorrente (sem índice único; ver PENDENCIAS).
+- **Foto da profissional (30/11, Gabrielle):** a lista de atendimentos do perfil usa a foto de perfil do cadastro (PR #14 e #16) pela mesma URL assinada só pra Prime da Agenda (`comFotos` no adapter); iniciais só sem foto.
+- **Etapas do autoagendamento em círculos (recado da Isa 29/11):** cartão com "Etapa X de 6 · nome" e "0X / 06", círculos numerados (atual azul-marinho, concluídas dourado com check e clicáveis, futuras neutras). Só no fluxo do autoagendamento; a vitrine do design system não muda.
 
