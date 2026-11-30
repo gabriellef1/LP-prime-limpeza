@@ -90,20 +90,20 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Técnico, limite de logins do Supabase Auth:** 30 por 5 minutos por IP (padrão do serviço). A function agora responde "tente de novo em instantes" em vez de "senha errada". Se a Prime tiver pico de logins do mesmo lugar (ex.: escritório), dá pra subir o limite no painel do Supabase. Hoje: padrão.
 
 ### Contratos e Reclamações (fase H, 05/12/2026)
-- **Fotos da reclamação (até cinco) e PDF do contrato personalizado:** precisam do mesmo armazenamento com validação no servidor dos documentos das profissionais. Hoje: a foto única que a cliente já envia pelo portal continua; a equipe não anexa arquivo.
+- [x] ~~Fotos da reclamação (até cinco) e PDF do contrato personalizado~~: feito em 30/11/2026 (anexos: bucket privado, URL assinada de 2 minutos, tipo pelos bytes e tamanho no servidor; `testa-anexos-homolog`). A foto antiga do portal (campo `foto_path`) continua abrindo pela tela de Ocorrências; as novas aparecem no perfil da cliente, em Reclamações.
 - **Termo de contratação dos pedidos antigos (antes do agendamento v3):** não entram na lista de Contratos (não tinham aceite registrado). Hoje: fora.
 - **Análise de desempenho das profissionais por resultado da reclamação:** os dados já ficam separados (procedente, parcial, improcedente, pendente); o relatório fica na Gestão depois. Hoje: só na aba.
 
 ### Financeiro da cliente (fase G, 04/12/2026)
 - **Baixa parcial e estorno parcial:** a cobrança hoje é paga inteira; valor diferente vira ajuste ou tratativa. Querem baixa parcial com saldo restante na mesma cobrança? Hoje: só inteira.
-- **Comprovante e arquivo da NF:** dá pra marcar "comprovante recebido"; guardar o arquivo precisa de armazenamento com validação no servidor (como os documentos das profissionais). Hoje: sem arquivo.
+- [x] ~~Comprovante e arquivo da NF~~: feito em 30/11/2026 (anexos no detalhe da cobrança, no Financeiro da cliente, e no Faturamento/NF do pacote). A cliente não vê: ela só vê o que ela mesma enviou.
 - **Pix automático, lembretes automáticos e conciliação bancária:** desligados neste turno (AbacatePay ainda sem conta). Reemissão de Pix segue pelo fluxo que já existe.
 
 ### Módulo Pacotes (fase F, 03/12/2026)
 - **Solicitações no menu:** a spec de Pacotes lista oito módulos sem Solicitações. Mantivemos Solicitações no menu (como pedido). Pode sair do menu e ficar só pelo Início? Hoje: fica.
 - **Configurações da Prime no menu:** continuam dentro de Gestão. Viram item próprio do menu? Hoje: dentro de Gestão.
 - **Renovação automática:** nasce desligada e, ligada, só em cliente fictícia. Liberar pra clientes reais é decisão da Prime depois de testar com a equipe. Hoje: desligada.
-- **Arquivo da NF:** dá pra registrar número, data, competência, valor e observação; o arquivo da nota fica junto com o comprovante (ver Financeiro da cliente). Hoje: sem arquivo.
+- [x] ~~Arquivo da NF~~: feito em 30/11/2026 (anexo no Faturamento/NF do pacote).
 - **"A cobrar":** conta cobranças não enviadas com vencimento nos próximos 7 dias (ou com envio programado até hoje). A janela está certa? Hoje: 7 dias (dá pra mudar).
 - **Permissões finas** (descontos, vencimentos, estornos, exportações por pessoa): hoje só os dois papéis; alterar vencimento e condição comercial são da administração.
 
