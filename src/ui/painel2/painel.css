@@ -466,3 +466,8 @@ details.p-tabela-alt summary{cursor:pointer;color:var(--cor-texto-2)}
 .rc-det .rc-sec{display:flex;flex-direction:column;gap:var(--e-1);padding-top:var(--e-2);border-top:var(--borda)}
 .rc-det .rc-sec h3{margin:0;font-size:var(--fs-16);color:var(--cor-titulo)}
 .rc-det .rc-sec p{margin:0}
+
+/* ---------- anexos (fechamento): só acréscimos ---------- */
+.ax-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--e-1)}
+.ax-enviar{display:inline-flex;align-items:center;gap:var(--e-1);font-size:var(--fs-14);color:var(--cor-titulo);flex-wrap:wrap}
+.ax-entrada{max-width:100%;font-size:var(--fs-14)}

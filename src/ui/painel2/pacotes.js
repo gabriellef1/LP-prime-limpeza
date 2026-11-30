@@ -12,6 +12,7 @@ import { programacaoTexto, dadosContador, SITUACOES_RENOVACAO, COBRANCA_NF, data
 import { icone, ICONE_SERVICO } from './icones.js';
 import { botao, esqueleto, vazio, modal, erroBloco, guardado, confirmar } from './componentes.js';
 import { alertasCliente, indicador, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
+import { blocoAnexos } from './anexos.js';
 
 const nomeServ = (s) => SERVICOS[s]?.titulo || (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, ' ') : '—');
 const ddmm = (d) => (d ? formatarData(d).slice(0, 5) : '—');
@@ -273,6 +274,7 @@ export async function paginaPacote(alvo, id, ctx) {
   const nfD = j.nfDados || {};
   const fat = sec('Faturamento/NF', 'documento', [
     el('p', { class: 'p-sec', text: j.nf ? COBRANCA_NF[j.nf] + (nfD.numero ? `: nº ${nfD.numero}, emitida em ${formatarData(nfD.emitidaEm)}${nfD.enviadaEm ? `, enviada em ${formatarInstante(nfD.enviadaEm)}` : ''}` : '') : 'Este pacote não é faturado via NF.' }),
+    j.nf ? el('div', { class: 'u-col' }, [el('b', { text: 'Arquivo da NF' }), blocoAnexos({ contexto: 'nf', refId: j.id, aceita: 'ambos', rotulo: 'Anexar arquivo da NF (PDF ou imagem)', max: 3 })]) : null,
     el('div', { class: 'pc-contador' }, [el('div', { class: 'u-entre' }, [el('b', { text: 'Dados para o contador' }), botao('Copiar', { ic: 'copiar', aoClicar: async () => { await copiar(contador); } })]), el('pre', { class: 'pc-pre', text: contador })]),
     el('div', { class: 'u-fila pc-acoes-fim' }, [
       botao('Encaminhar ao contador', { ic: 'enviar', aoClicar: () => registrarEnvio('Encaminhar ao contador', (canal) => acaoPacote(j.id, { acao: 'encaminhar_contador', canal }), recarregar) }),

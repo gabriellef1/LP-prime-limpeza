@@ -81,13 +81,13 @@ export function criarCasosContratos({ repo, idem, agoraISO, gerarId }) {
     async reclamacoesLista(clienteId, p = {}, { sessao } = {}) {
       exigirPrime(sessao);
       return repo.leitura(TODOS, async (tx) => {
-        const [ocs, ats, peds, dias] = await Promise.all(['ocorrencias', 'atendimentos', 'pedidos', 'diaristas'].map((n) => tx.todos(n)));
+        const [ocs, ats, peds, dias, axs] = await Promise.all(['ocorrencias', 'atendimentos', 'pedidos', 'diaristas', 'anexos'].map((n) => tx.todos(n)));
         const A = Object.fromEntries(ats.map((a) => [a.id, a])); const P = Object.fromEntries(peds.map((x) => [x.id, x])); const D = Object.fromEntries(dias.map((d) => [d.id, d]));
         const j = (o) => {
           const a = A[o.atendimentoId]; const pe = a && P[a.pedidoId];
           const lib = (a?.historico || []).filter((h) => h.para === 'finalizado').map((h) => h.em).sort().at(-1) || null;
           return { id: o.id, atendimentoId: o.atendimentoId, motivo: o.motivo || 'outros', descricao: o.descricao, origem: o.origem || 'portal', canal: o.canal || null, recebidoEm: o.recebidoEm || o.criadoEm, registradoEm: o.criadoEm,
-            registradoPorNome: o.registradoPorNome || null, situacao: o.estado === 'resolvido' ? 'encerrada' : o.estado, resultado: o.resultado || null, resolucao: o.resolucao || null, gravidade: o.gravidade || null, fotos: o.fotos || 0,
+            registradoPorNome: o.registradoPorNome || null, situacao: o.estado === 'resolvido' ? 'encerrada' : o.estado, resultado: o.resultado || null, resolucao: o.resolucao || null, gravidade: o.gravidade || null, fotos: (o.fotos || 0) + axs.filter((x) => x.contexto === 'reclamacao' && x.refId === o.id && x.situacao === 'ativo').length, fotoAntiga: !!o.fotos,
             atendimento: a ? { data: a.data, horaInicio: a.horaInicio || null, duracaoMinutos: a.duracaoMinutos || null, servico: a.servico || pe?.pacote?.tipoServico || null, pacote: ehPacote(pe) ? codigoPacote(pe.numeroSolicitacao) : null,
               imovel: a.endereco?.apelido || a.endereco?.bairro || null, liberadaEm: lib, status: a.status } : null,
             profissionais: (o.profissionais || (a?.diaristaId ? [a.diaristaId] : [])).map((id) => ({ id, nome: D[id]?.nome || 'Profissional', foto: D[id]?.foto || null })),
