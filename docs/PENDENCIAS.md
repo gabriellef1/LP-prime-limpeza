@@ -36,7 +36,7 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 
 ### Cobrança pelo Pix automático (entra logo depois do lançamento)
 - **Lançamento com a cobrança de hoje:** o site recebe as solicitações; a Prime aprova no painel, cobra como já faz hoje e marca o pagamento como recebido no painel. O Pix automático entra logo em seguida. Está de acordo? Hoje: quando a Prime aprova, o sistema já cria a cobrança, mas a mensagem de cobrança não sai sozinha.
-- **Conta de pagamento:** a conta no Asaas já foi criada pela Prime (informado em 18/11/2026). A ligação com o sistema entra depois do lançamento; a senha da conta fica só com a Prime (o sistema usa uma chave de acesso própria, criada na hora da ligação). Falta responder: quem paga as tarifas de cada cobrança? Hoje: nenhuma conta ligada.
+- **Conta de pagamento (AbacatePay):** o Pix automático vai ser pela AbacatePay, não mais pelo Asaas (decisão de 30/11/2026). A Prime precisa abrir a conta na AbacatePay no CNPJ da Prime; na hora da ligação, a Prime gera no painel da AbacatePay a chave de API (o sistema guarda como segredo, nunca a senha da conta) e nós cadastramos o webhook que avisa o pagamento. Falta responder: quem paga a taxa de cada cobrança? Hoje: nenhuma conta ligada.
 - **Quando a cobrança sai:** logo depois que a Prime aprova a solicitação? Hoje: é assim no sistema.
 - **Prazo para pagar:** continua até as 14h do dia útil anterior à diária? Hoje: é o que está nas Condições do atendimento.
 - **Pagamento fora do prazo:** a diária é cancelada sozinha ou a Prime decide caso a caso? Hoje: a Prime decide (a opção automática existe e está desligada).
@@ -97,7 +97,7 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 ### Financeiro da cliente (fase G, 04/12/2026)
 - **Baixa parcial e estorno parcial:** a cobrança hoje é paga inteira; valor diferente vira ajuste ou tratativa. Querem baixa parcial com saldo restante na mesma cobrança? Hoje: só inteira.
 - **Comprovante e arquivo da NF:** dá pra marcar "comprovante recebido"; guardar o arquivo precisa de armazenamento com validação no servidor (como os documentos das profissionais). Hoje: sem arquivo.
-- **Pix automático, lembretes automáticos e conciliação bancária:** desligados neste turno (Asaas fora). Reemissão de Pix segue pelo fluxo que já existe.
+- **Pix automático, lembretes automáticos e conciliação bancária:** desligados neste turno (AbacatePay ainda sem conta). Reemissão de Pix segue pelo fluxo que já existe.
 
 ### Módulo Pacotes (fase F, 03/12/2026)
 - **Solicitações no menu:** a spec de Pacotes lista oito módulos sem Solicitações. Mantivemos Solicitações no menu (como pedido). Pode sair do menu e ficar só pelo Início? Hoje: fica.
@@ -136,7 +136,7 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Entrar com Google:** OAuth client no Google Cloud.
 - **Turnstile e Web Analytics:** criar no painel da Cloudflare (precisa de login). Os cliques estão em `docs/GO-LIVE.md`, seção 8; depois, `node scripts/confere-config.mjs`.
 - **Auth do homolog sem o endereço raiz** (`prime-limpeza.pages.dev`): o "esqueci a senha" volta pro endereço errado ali (`testa-b2-preview` 7/8 contra a main em 27/10). Corrigido em `supabase/config.toml`; falta aplicar: `cd ~/projetos/LP-prime-limpeza && bash scripts/cli.sh supabase config push --project-ref dkafhwekgvwjttbsfxvu` (conferir o diff antes).
-- **Asaas (B4):** a cliente criou a conta (informado em 18/11/2026). Integração só depois do lançamento. A senha da conta NÃO fica guardada em lugar nenhum (nem repo, nem `~/.prime-env`, nem conversa): na hora de integrar, a cliente gera a chave de API no painel do Asaas e ela entra como segredo do Supabase. Continua sem integração e sem sandbox configurado. Decidir Pix do Asaas ou Pix da chave, cartão à vista e 2x, taxas, segunda parcela e comprovante antes de construir (`docs/GO-LIVE.md`, seção 10).
+- **Pix automático pela AbacatePay (antes B4/Asaas):** decisão de 30/11/2026, o Asaas sai. Sem integração e sem conta: falta a conta no CNPJ da Prime, a chave de API (modo de teste `abc_dev_` pra construir, produção `abc_prod_` depois) e o webhook (`transparent.completed`, com secret e assinatura). A senha da conta NÃO fica guardada em lugar nenhum; a chave entra como segredo do Supabase. O que a documentação diz e o que falta no banco (função de baixa pelo webhook e tabela de eventos processados): `docs/ABACATEPAY.md`. Decidir cartão à vista e 2x, taxas, segunda parcela e comprovante antes de construir (`docs/GO-LIVE.md`, seção 10).
 - **Desempenho do painel:** 84 a 88 no Lighthouse mobile (meta 90). A entrada do agendamento ficou em 80 (meta 85, pendência antiga). Decidir sobre bundler (ver "Acabamento" abaixo).
 - **Auditoria B1 a B6 e HSTS:** baixas, ver a seção da auditoria.
 - **Templates na Meta:** enviar para aprovação depois que a cliente aprovar os textos.
@@ -347,7 +347,7 @@ Base: spec-agendamento-v2.txt, autoagendamento-isa.txt (31 itens) e decisões da
 - [ ] **Sábado que é feriado:** hoje uma taxa só (R$ 20). Confirmar.
 - [ ] **Cupom:** regra de primeira contratação (hoje: só quem não tem contratação confirmada; desconto sobre a 1ª diária) e se cupom acumula com o desconto do pacote (hoje: não, o cupom substitui).
 - [ ] **Pacote com quantidade ímpar:** hoje o marco da 2ª parcela é a 3ª de 5 diárias (índice floor(n/2)). Confirmar; e a 2ª parcela sai 2 dias antes do vencimento (14h do dia útil anterior ao marco).
-- [ ] **Cartão de crédito** (à vista e 2x no pacote): preparado atrás de flag, depende do Asaas (B4).
+- [ ] **Cartão de crédito** (à vista e 2x no pacote): preparado atrás de flag, depende da integração de pagamento (AbacatePay; antes Asaas/B4).
 - [x] **Bateria de contrato no homolog (técnico):** as datas fixas de outubro de `scripts/cenarios.mjs` viravam passado no homolog (relógio real). Resolvido em 17/10/2026: `usarDatasRelativas()` escolhe a primeira segunda a partir de hoje + antecedência sem feriado em nenhuma data usada (dentro do horizonte de 120 dias, conferido pra cada dia de um ano em `testa-app`); o desconto do mês do pacote da empresa é conferido pela regra. Mock e fake-api seguem no relógio fixo de 01/10/2026.
 - [ ] **"Ver mais" de cada serviço:** a lista do que NÃO está incluído foi separada por serviço a partir do item 52; o "O que está incluído" de Pré e Pós-Eventos continua sem texto da cliente. Revisar no painel (V6).
 - [ ] **Sábado:** o rodapé do site já diz "Sábado 08:00 às 14:00". Se valer pro agendamento, configurar `fimExpedienteSabado = 14:00` (hoje o sábado usa 18:30).
