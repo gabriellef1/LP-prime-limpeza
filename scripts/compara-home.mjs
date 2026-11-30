@@ -1,4 +1,4 @@
-// Compara pixel a pixel a referência aprovada docs/shots/home-ds/home-*.png (home no design system, 19/10/2026; a de 24/09 fica em docs/shots/home-v2), gerada por
+// Compara pixel a pixel a referência aprovada docs/shots/home-ds/home-*.png (home "com vida", 30/11/2026; a do design system de 19/10 fica no histórico do git e a de 24/09 em docs/shots/home-v2), gerada por
 // scripts/shots-home.mjs e inspecionada antes) com um screenshot atual da home (375 e 1440).
 // Não grava arquivo novo (limite de screenshots): gera em memória e compara no próprio Chromium.
 import { readFileSync } from 'node:fs';

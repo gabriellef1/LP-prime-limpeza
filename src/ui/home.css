@@ -1,11 +1,27 @@
-/* Home (textos literais de home-isa.txt, ordem do item 23). Visual do design system: composição alinhada à esquerda,
-   seções separadas por espaço e linha fina, uma faixa escura só no fechamento, sem foto de banco, sem degradê, sem
-   ícone decorativo e sem animação de entrada. Só tokens; componentes vêm de ds/componentes.css. */
+/* Home (textos literais de home-isa.txt, ordem do item 23). Versão "com vida" (30/11/2026): fotos de natureza-morta e
+   ambientes limpos (src/config/fotos-home.js), curvas marinho e dourado em SVG (assets/home/curva-*.svg), faixas que
+   alternam claro, marinho e perolado, cartões com hover e entrada suave ao rolar (home.js; nada se move com
+   prefers-reduced-motion). Só tokens; componentes vêm de ds/componentes.css. */
 
 main > section,main > div{padding:var(--secao) var(--gutter)}
 main > section > *,main > div > *{max-width:var(--largura-site);margin-inline:auto}
 .section-head{margin-bottom:var(--e-6)}
-.secao-clara,#diferenciais,#servicos,#como-funciona,#onde-atendemos{background:var(--cor-superficie);border-top:var(--borda);border-bottom:var(--borda)}
+
+/* faixas: claro (fundo da página), branco, perolado e marinho */
+#servicos,#como-funciona,#onde-atendemos{background:var(--cor-superficie)}
+.faixa-perolada{background:var(--cor-perolado)}
+.faixa-marinho{background:var(--cor-escuro);color:var(--cor-escuro-texto)}
+.faixa-marinho h2,.faixa-marinho h3{color:var(--cor-escuro-texto)}
+.faixa-marinho p{color:var(--cor-escuro-texto-2)}
+.faixa-marinho :focus-visible{outline-color:var(--cor-foco-escuro)}
+
+/* fio dourado sob os títulos de seção */
+.section-head h2::after,.duo-texto > h2::after,.incluso-head::after,.calculadora-box h2::after,.cta-box h2::after{content:"";display:block;width:var(--e-7);height:2px;margin-top:var(--e-3);background:var(--cor-acento)}
+.calculadora-box h2::after{margin-inline:auto}
+
+/* ícone em círculo (conjunto do design system) */
+.selo-icone{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--e-7);height:var(--e-7);border-radius:var(--r-pilula);background:var(--marinho-600);color:var(--dourado-300)}
+.selo-claro{background:var(--dourado-50);color:var(--dourado-700);border:1px solid var(--dourado-200)}
 
 /* cabeçalho: "Falar com a Prime" visível (item 1 de home-isa.txt) */
 .btn-falar{display:inline-flex;align-items:center;gap:var(--e-2);min-height:var(--alvo);padding:0 var(--e-3);border-radius:var(--r-campo);color:var(--cor-titulo);font-weight:var(--peso-forte);text-decoration:none}
@@ -13,113 +29,159 @@ main > section > *,main > div > *{max-width:var(--largura-site);margin-inline:au
 .aviso-falar{position:sticky;top:72px;z-index:40;margin:0;padding:var(--e-3) var(--gutter);background:var(--atencao-fundo);border-bottom:1px solid var(--atencao-borda);color:var(--atencao-texto);font-size:var(--fs-14);text-align:center}
 @media (max-width:960px){.nav-cta .btn-falar{padding:0 var(--e-2)}.nav-cta .btn-falar span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}}
 
-/* ---------- 1. hero: texto à esquerda, sem imagem ---------- */
-main > .hero{padding:var(--e-9) var(--gutter) var(--e-8)}
-.hero-grade{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,3fr);gap:var(--e-7);align-items:end;padding:0}
-.hero h1{font-size:var(--fs-48);line-height:var(--lh-48);max-width:22ch}
+/* botões: transição de cor e foco igual ao hover */
+.btn{transition:background-color var(--dur-2) var(--curva),border-color var(--dur-2) var(--curva),color var(--dur-2) var(--curva),box-shadow var(--dur-2) var(--curva)}
+main .btn-primario:hover,main .btn-primario:focus-visible{box-shadow:var(--sombra-1)}
+
+/* ---------- 1. hero: texto | foto grande com arco, onda marinho e dourada embaixo ---------- */
+main > .hero{position:relative;overflow:hidden;padding:var(--e-8) var(--gutter) calc(var(--e-9) + var(--e-6))}
+.hero-grade{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--e-6) var(--e-8);align-items:center}
+.hero h1{font-size:var(--fs-48);line-height:var(--lh-48);max-width:20ch}
 .hero-quebra{display:block}
 .hero-sub{margin-top:var(--e-5);font-size:var(--fs-18);line-height:var(--lh-18);color:var(--cor-texto);max-width:var(--medida-texto)}
 .hero-apoio{margin-top:var(--e-3);color:var(--cor-texto-2);max-width:var(--medida-texto)}
 .hero-acoes,.hero-actions{display:flex;flex-wrap:wrap;gap:var(--e-3);margin-top:var(--e-6)}
-.hero-servicos{display:flex;flex-direction:column;gap:var(--e-2);border-left:2px solid var(--cor-acento);padding-left:var(--e-5);color:var(--cor-texto-2);font-size:var(--fs-16)}
-.hero-servicos span:first-child{color:var(--cor-titulo);font-weight:var(--peso-forte)}
+.hero-midia{position:relative;padding:var(--e-5) var(--e-5) 0 0}
+.hero-arco{position:absolute;top:0;right:0;width:var(--e-9);height:var(--e-9);transform:scale(1.6);transform-origin:top right;pointer-events:none}
+.hero-moldura{position:relative;z-index:1;overflow:hidden;border-radius:var(--r-foto) var(--r-pilula) var(--r-foto) var(--r-foto);box-shadow:var(--sombra-2);background:var(--marinho-50)}
+.hero-foto img{display:block;width:100%;aspect-ratio:6 / 5;object-fit:cover;transform:translate3d(0,var(--desloca,0),0) scale(1.06);will-change:transform}
+.hero-servicos{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:var(--e-2);color:var(--cor-texto-2);font-size:var(--fs-14);line-height:var(--lh-14)}
+.hero-servicos span{padding:var(--e-1) var(--e-3);border:1px solid var(--dourado-200);border-radius:var(--r-pilula);background:var(--cor-superficie)}
+.hero-servicos span:first-child{color:var(--cor-titulo);font-weight:var(--peso-forte);border-color:var(--dourado-400)}
+main > .hero > .hero-onda{position:absolute;left:0;right:0;bottom:-1px;width:100%;max-width:none;height:var(--e-9);margin:0;pointer-events:none}
 @media (max-width:899px){
-  main > .hero{padding:var(--e-7) var(--gutter)}
-  .hero-grade{grid-template-columns:minmax(0,1fr);gap:var(--e-6)}
+  main > .hero{padding:var(--e-7) var(--gutter) calc(var(--e-8) + var(--e-7))}
+  .hero-grade{grid-template-columns:minmax(0,1fr)}
   .hero h1{font-size:var(--fs-36);line-height:var(--lh-36)}
-  .hero-servicos{flex-direction:row;flex-wrap:wrap;gap:var(--e-1) var(--e-3);font-size:var(--fs-14);padding-left:var(--e-4)}
+  .hero-midia{padding:var(--e-4) var(--e-4) 0 0}
+  .hero-arco{transform:scale(1.1)}
+  main > .hero > .hero-onda{height:var(--e-8)}
 }
-@media (max-width:599px){.hero h1{font-size:var(--fs-28);line-height:var(--lh-28)}.hero-acoes .btn{flex:1 1 100%}}
+@media (max-width:599px){.hero h1{font-size:var(--fs-28);line-height:var(--lh-28)}.hero-acoes .btn{flex:1 1 100%}.hero-foto img{aspect-ratio:4 / 3}}
 
-/* ---------- 2. como a Prime trabalha: 4 blocos curtos, separados por linha ---------- */
-.trust-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--e-6)}
-.trust-card{border-top:2px solid var(--cor-acento);padding-top:var(--e-4);display:flex;flex-direction:column;gap:var(--e-2)}
-.trust-titulo{font-family:var(--fonte-texto);font-size:var(--fs-18);line-height:var(--lh-18)}
-.trust-card p{color:var(--cor-texto-2);font-size:var(--fs-16)}
-.trust-formas{font-weight:var(--peso-forte);color:var(--cor-texto)}
+/* ---------- 2. como a Prime trabalha: 4 cartões na faixa marinho ---------- */
+.trust-bar{padding-top:var(--e-7)}
+.trust-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--e-5)}
+.trust-card{display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-5);border:1px solid var(--marinho-600);border-radius:var(--r-cartao);background:var(--marinho-800)}
+.trust-titulo{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22)}
+.trust-card p{font-size:var(--fs-16)}
+.faixa-marinho .trust-formas{font-weight:var(--peso-forte);color:var(--dourado-200)}
 @media (max-width:959px){.trust-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:599px){.trust-grid{grid-template-columns:minmax(0,1fr)}}
 
-/* ---------- 3 e 4. você já passou por isso? / apresentação: título à esquerda, texto à direita ---------- */
-.problem-grid,.sobre-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:var(--e-8);row-gap:0;align-items:start}
-.problem,.sobre-copy{display:contents}
-.problem > h2,.sobre-copy > h2{grid-column:1;grid-row:1 / span 12}
-.problem > :not(h2),.sobre-copy > :not(h2){grid-column:2;max-width:var(--medida-texto)}
-.problem > :not(h2) + :not(h2),.sobre-copy > :not(h2) + :not(h2){margin-top:var(--e-4)}
-.problem > .strong-line:first-of-type{margin-top:0}
+/* ---------- 3, 4, 6 e 11. texto + foto, alternando o lado ---------- */
+.duo-grade{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--e-8);align-items:center}
+.duo-invertido .duo-grade{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.duo-invertido .duo-midia{order:-1}
+.duo-texto > * + *{margin-top:var(--e-4)}
+.duo-texto > h2{margin-bottom:var(--e-5)}
+.duo-texto > p{max-width:var(--medida-texto)}
+.duo-midia{position:relative}
+.duo-midia::before{content:"";position:absolute;inset:var(--e-5) calc(-1 * var(--e-4)) calc(-1 * var(--e-4)) var(--e-5);border:1px solid var(--dourado-300);border-radius:var(--r-pilula) var(--r-pilula) var(--r-foto) var(--r-foto);pointer-events:none}
+.duo-invertido .duo-midia::before{inset:var(--e-5) var(--e-5) calc(-1 * var(--e-4)) calc(-1 * var(--e-4))}
+.foto-arco{position:relative;z-index:1;display:block}
+.foto-arco img{display:block;width:100%;aspect-ratio:4 / 5;object-fit:cover;border-radius:var(--r-pilula) var(--r-pilula) var(--r-foto) var(--r-foto);box-shadow:var(--sombra-1)}
+.foto-larga img{aspect-ratio:4 / 3;border-radius:var(--r-foto)}
+.duo-midia:has(.foto-larga)::before{border-radius:var(--r-foto)}
 .strong-line{font-weight:var(--peso-forte);color:var(--cor-texto)}
 .destaque-dourado{border-left:2px solid var(--cor-acento);padding-left:var(--e-5);font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22);color:var(--cor-titulo)}
 .destaque-dourado strong{font-weight:var(--peso-forte)}
+.duo-texto > .destaque-dourado{margin-top:var(--e-6)}
 .sobre-fecho{color:var(--cor-titulo)}
+.diaria-box p{color:var(--cor-texto-2)}
+.diaria-box .destaque-dourado{color:var(--cor-titulo)}
+.duo-texto > .btn{margin-top:var(--e-6)}
 @media (max-width:899px){
-  .problem-grid,.sobre-grid{display:block}
-  .problem > *,.sobre-copy > *{max-width:var(--medida-texto)}
-  .problem > h2,.sobre-copy > h2{margin-bottom:var(--e-5)}
+  .duo-grade,.duo-invertido .duo-grade{grid-template-columns:minmax(0,1fr);gap:var(--e-7)}
+  .duo-midia,.duo-invertido .duo-midia{order:-1}
+  .duo-midia::before{display:none}
+  .foto-arco img{aspect-ratio:4 / 3;border-radius:var(--r-foto)}
 }
 
-/* ---------- 5. serviços: lista editorial em duas colunas (nome em serifa, texto, "Agendar" em texto), sem caixas ---------- */
-.servicos-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--e-8)}
-.service-slide{display:flex;flex-direction:column;padding:var(--e-5) 0;border-top:var(--borda)}
-.service-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--e-4);row-gap:var(--e-2);align-items:baseline}
-.service-copy h3{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22);grid-column:1}
-.service-copy p{color:var(--cor-texto-2);grid-column:1 / -1;max-width:var(--medida-texto)}
-.service-copy .btn{grid-column:2;grid-row:1;align-self:baseline}
-@media (max-width:759px){.servicos-grade{grid-template-columns:minmax(0,1fr)}}
-
-/* ---------- 6 e 9. como funciona a diária / calculadora: texto + ação ---------- */
-.diaria-box,.calculadora-box{display:flex;flex-direction:column;gap:var(--e-4);align-items:flex-start}
-.diaria-box > *,.calculadora-box > *{max-width:var(--medida-texto)}
-.diaria-box p,.calculadora-box p{color:var(--cor-texto-2)}
-.diaria-box .destaque-dourado{color:var(--cor-titulo)}
-.calculadora-band{background:var(--cor-fundo-sutil);border-top:var(--borda);border-bottom:var(--borda)}
-.calculadora-box p{color:var(--cor-texto)}
+/* ---------- 5. serviços: cartões com foto, ícone e "Agendar" ---------- */
+.servicos-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e-5)}
+.service-slide{display:flex;flex-direction:column;overflow:hidden;border:var(--borda);border-radius:var(--r-cartao);background:var(--cor-superficie);box-shadow:var(--sombra-1);transition:box-shadow var(--dur-2) var(--curva),border-color var(--dur-2) var(--curva)}
+.service-slide:hover,.service-slide:focus-within{box-shadow:var(--sombra-2);border-color:var(--dourado-300)}
+.service-foto{display:block;overflow:hidden;background:var(--marinho-50)}
+.service-foto img{display:block;width:100%;aspect-ratio:4 / 3;object-fit:cover;transition:transform var(--dur-3) var(--curva)}
+.service-slide:hover .service-foto img,.service-slide:focus-within .service-foto img{transform:scale(1.04)}
+.service-copy{position:relative;display:flex;flex-direction:column;gap:var(--e-2);flex:1;padding:0 var(--e-5) var(--e-5)}
+.service-icone{display:inline-flex;align-items:center;justify-content:center;width:var(--e-7);height:var(--e-7);margin-top:calc(-1 * var(--e-5));margin-bottom:var(--e-2);border-radius:var(--r-pilula);border:3px solid var(--cor-superficie);background:var(--cor-escuro);color:var(--dourado-300);position:relative;z-index:1}
+.service-copy h3{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22)}
+.service-copy p{color:var(--cor-texto-2)}
+.service-copy .btn{align-self:flex-start;margin-top:auto}
+.service-copy p + .btn{margin-top:var(--e-3)}
+@media (max-width:959px){.servicos-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:599px){.servicos-grade{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- 7. o que a Prime não realiza (acordeão) + segurança ---------- */
-.incluso-head{margin-bottom:var(--e-5)}
-.incluso-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--e-6);align-items:start}
-.incluso-grid .card{background:var(--cor-superficie);border:var(--borda);border-radius:var(--r-cartao);padding:var(--e-5)}
-details.acordeao{border-top:var(--borda)}
+.incluso-head{margin-bottom:var(--e-6)}
+.incluso-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--e-5)}
+.incluso-grid .card{background:var(--cor-superficie);border:var(--borda);border-radius:var(--r-cartao);padding:var(--e-5);box-shadow:var(--sombra-1)}
 details.acordeao summary{display:flex;align-items:center;gap:var(--e-3);min-height:var(--alvo);cursor:pointer;list-style:none;font-weight:var(--peso-forte)}
 details.acordeao summary::-webkit-details-marker{display:none}
 details.acordeao summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;flex:none}
 details.acordeao[open] summary::after{transform:rotate(-135deg)}
 .saiba-mais{font-weight:var(--peso-normal);color:var(--cor-titulo);text-decoration:underline;text-underline-offset:3px}
-.lista-nao-realiza{columns:2;column-gap:var(--e-6);margin:var(--e-4) 0;padding-left:var(--e-5);color:var(--cor-texto-2)}
+.lista-nao-realiza{columns:3;column-gap:var(--e-6);margin:var(--e-4) 0;padding-left:var(--e-5);color:var(--cor-texto-2)}
 .lista-nao-realiza li{break-inside:avoid;padding:var(--e-1) 0}
 .pos-obra{color:var(--cor-texto);font-size:var(--fs-14)}
-.seguranca{display:flex;flex-direction:column;gap:var(--e-3)}
+.seguranca{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--e-5);row-gap:var(--e-3);align-items:start}
+.seguranca > .selo-icone{grid-row:1 / span 4}
+.seguranca > :not(.selo-icone){grid-column:2;max-width:var(--medida-texto)}
+.incluso-grid .seguranca{background:var(--cor-perolado);border-color:var(--dourado-200)}
 .seguranca h3{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22)}
 .seguranca p{color:var(--cor-texto-2)}
 .seguranca p strong{color:var(--cor-texto)}
-@media (max-width:899px){.incluso-grid{grid-template-columns:minmax(0,1fr)}.lista-nao-realiza{columns:1}}
+@media (max-width:899px){.lista-nao-realiza{columns:1}}
+@media (max-width:599px){.seguranca{display:flex;flex-direction:column}}
 
-/* ---------- 8. passo a passo: lista numerada em linhas (número, título, texto), não grade ---------- */
-.steps{list-style:none;margin-block:0;padding:0;border-top:var(--borda)}
-.step-card{display:grid;grid-template-columns:var(--e-8) minmax(0,4fr) minmax(0,7fr);gap:var(--e-5);align-items:baseline;padding:var(--e-5) 0;border-bottom:var(--borda)}
-.step-num{font-family:var(--fonte-titulo);font-size:var(--fs-28);line-height:var(--lh-28);color:var(--dourado-700);font-variant-numeric:tabular-nums}
+/* ---------- 8. passo a passo: grade de passos numerados ligados por um fio dourado ---------- */
+.steps{position:relative;list-style:none;margin-block:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e-6)}
+.step-card{position:relative;display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-5);border:var(--borda);border-radius:var(--r-cartao);background:var(--cor-fundo);transition:box-shadow var(--dur-2) var(--curva),border-color var(--dur-2) var(--curva)}
+.step-card:hover{box-shadow:var(--sombra-1);border-color:var(--dourado-200)}
+.step-card::after{content:"";position:absolute;top:calc(var(--e-5) + var(--e-5));left:calc(var(--e-5) + var(--e-7) + var(--e-3));right:calc(-1 * var(--e-6));border-top:1px dashed var(--dourado-400);pointer-events:none}
+.step-card:nth-child(3n)::after,.step-card:last-child::after{display:none}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:var(--e-7);height:var(--e-7);border-radius:var(--r-pilula);border:2px solid var(--dourado-400);background:var(--cor-escuro);color:var(--cor-escuro-texto);font-family:var(--fonte-titulo);font-size:var(--fs-18);line-height:var(--lh-18);font-variant-numeric:tabular-nums}
 .step-card h3{font-size:var(--fs-18)}
-.step-card p{color:var(--cor-texto-2);max-width:var(--medida-texto)}
-.preferencia-box{margin-top:var(--e-7);padding:var(--e-5);border:var(--borda);border-radius:var(--r-cartao);background:var(--cor-fundo-sutil);display:flex;flex-direction:column;gap:var(--e-2)}
+.step-card p{color:var(--cor-texto-2)}
+.preferencia-box{display:flex;gap:var(--e-4);align-items:flex-start;margin-top:var(--e-7);padding:var(--e-5);border:1px solid var(--dourado-200);border-radius:var(--r-cartao);background:var(--cor-perolado)}
+.preferencia-box > div{display:flex;flex-direction:column;gap:var(--e-2)}
 .preferencia-box h3{font-size:var(--fs-18)}
 .preferencia-box p{max-width:var(--medida-texto);font-weight:var(--peso-normal)}
 .preferencia-box p strong{font-weight:var(--peso-normal)}
-@media (max-width:759px){.step-card{grid-template-columns:var(--e-7) minmax(0,1fr);gap:var(--e-1) var(--e-3)}.step-card p{grid-column:2}}
+@media (max-width:959px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.step-card::after{display:none}}
+@media (max-width:599px){
+  .steps{grid-template-columns:minmax(0,1fr);gap:0}
+  .steps::before{content:"";position:absolute;top:var(--e-5);bottom:calc(var(--e-5) + var(--e-7));left:calc(var(--e-5) - 1px);border-left:1px dashed var(--dourado-400)}
+  .step-card{display:grid;grid-template-columns:var(--e-7) minmax(0,1fr);column-gap:var(--e-4);row-gap:var(--e-1);padding:0 0 var(--e-5);border:0;background:none}
+  .step-card:hover{box-shadow:none}
+  .step-num{grid-row:1 / span 2;position:relative}
+  .step-card h3{align-self:center}
+  .preferencia-box{flex-direction:column}
+}
 
-/* ---------- 10. por que contratar e 13. onde atendemos: título à esquerda, lista à direita (sem grade de cartões) ---------- */
-#por-que,#onde-atendemos{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:var(--e-8);align-items:start}
-#por-que > *,#onde-atendemos > *{max-width:none;margin-inline:0}
-#por-que,#onde-atendemos{padding-inline:max(var(--gutter),calc((100% - var(--largura-site)) / 2))}
-.benefits{display:flex;flex-direction:column;border-top:var(--borda)}
-.benefit-card{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--e-4);padding:var(--e-4) 0;border-bottom:var(--borda)}
+/* ---------- 9. calculadora: faixa marinho, centralizada, com fio dourado em curva ---------- */
+main > .calculadora-band{position:relative;overflow:hidden}
+main > section > .faixa-linha{position:absolute;left:0;top:var(--e-4);width:100%;max-width:none;height:var(--e-8);pointer-events:none}
+.calculadora-box{position:relative;display:flex;flex-direction:column;gap:var(--e-4);align-items:center;text-align:center}
+.calculadora-box > p{max-width:var(--medida-texto)}
+.calculadora-box h2{font-size:var(--fs-36);line-height:var(--lh-36)}
+@media (max-width:599px){.calculadora-box h2{font-size:var(--fs-28);line-height:var(--lh-28)}}
+
+/* ---------- 10. por que contratar: 4 cartões com ícone ---------- */
+.benefits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--e-5)}
+.benefit-card,.cobertura-box{display:flex;flex-direction:column;gap:var(--e-3);padding:var(--e-5);border:var(--borda);border-radius:var(--r-cartao);background:var(--cor-superficie);box-shadow:var(--sombra-1);transition:box-shadow var(--dur-2) var(--curva),border-color var(--dur-2) var(--curva)}
+.benefit-card:hover,.cobertura-box:hover{box-shadow:var(--sombra-2);border-color:var(--dourado-300)}
 .benefit-card h3{font-size:var(--fs-18)}
 .benefit-card p{color:var(--cor-texto-2)}
-@media (max-width:899px){#por-que,#onde-atendemos{display:block}.benefit-card{grid-template-columns:minmax(0,1fr);gap:var(--e-1)}}
+@media (max-width:959px){.benefits{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:599px){.benefits{grid-template-columns:minmax(0,1fr)}}
 
-/* ---------- 11. pacotes ---------- */
-.pacotes-box{display:flex;flex-direction:column;gap:var(--e-4);align-items:flex-start}
-.pacotes-box > p{max-width:var(--medida-texto);color:var(--cor-texto-2)}
-.pacotes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e-4);width:100%}
-.pacote-card{border:var(--borda);border-radius:var(--r-cartao);background:var(--cor-superficie);padding:var(--e-5);display:flex;flex-direction:column;gap:var(--e-2)}
+/* ---------- 11. pacotes (texto + foto) ---------- */
+.pacotes-box > p{color:var(--cor-texto-2)}
+.pacotes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e-4)}
+.pacote-card{border:1px solid var(--dourado-200);border-radius:var(--r-cartao);background:var(--cor-superficie);padding:var(--e-5);display:flex;flex-direction:column;gap:var(--e-2);box-shadow:var(--sombra-1)}
 .pacote-card h3{font-size:var(--fs-18)}
 .pacote-card p strong{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22);color:var(--cor-titulo)}
 .pacotes-nota{font-size:var(--fs-14)}
@@ -132,33 +194,28 @@ details.acordeao[open] summary::after{transform:rotate(-135deg)}
 .avaliacao-card figcaption{display:flex;flex-direction:column;font-size:var(--fs-14);color:var(--cor-texto-2)}
 .avaliacao-card figcaption strong{color:var(--cor-texto)}
 
-/* ---------- 13. onde atendemos (layout acima, com "Por que contratar") ---------- */
-.onde-grid{display:flex;flex-direction:column;border-top:var(--borda)}
-.cobertura-box{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--e-4);padding:var(--e-4) 0;border-bottom:var(--borda)}
+/* ---------- 13. onde atendemos: 2 cartões com ícone ---------- */
+.onde-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e-5)}
 .cobertura-box h3{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22)}
 .cobertura-box p strong{font-weight:var(--peso-normal);color:var(--cor-texto-2)}
-@media (max-width:599px){.cobertura-box{grid-template-columns:minmax(0,1fr);gap:var(--e-1)}}
+@media (max-width:599px){.onde-grid{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- 14. perguntas frequentes ---------- */
 .faq-list{border-top:var(--borda)}
 .faq-item{border-bottom:var(--borda)}
-.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:var(--e-4);min-height:var(--alvo);padding:var(--e-4) 0;cursor:pointer;list-style:none;font-weight:var(--peso-forte);font-size:var(--fs-18);line-height:var(--lh-18)}
+.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:var(--e-4);min-height:var(--alvo);padding:var(--e-4) 0;cursor:pointer;list-style:none;font-weight:var(--peso-forte);font-size:var(--fs-18);line-height:var(--lh-18);transition:color var(--dur-2) var(--curva)}
+.faq-item summary:hover{color:var(--cor-titulo)}
 .faq-item summary::-webkit-details-marker{display:none}
 .faq-item summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);flex:none;margin-right:var(--e-1)}
 .faq-item[open] summary::after{transform:rotate(-135deg)}
 .faq-answer{padding-bottom:var(--e-5);color:var(--cor-texto-2);max-width:var(--medida-texto)}
 
-/* ---------- 15. fechamento: a única faixa escura ---------- */
-.cta-final{background:var(--cor-escuro);color:var(--cor-escuro-texto)}
-.cta-box{display:flex;flex-direction:column;gap:var(--e-4);align-items:flex-start}
-.cta-box h2{color:var(--cor-escuro-texto);font-size:var(--fs-36);line-height:var(--lh-36)}
-.cta-box p{color:var(--cor-escuro-texto-2);max-width:var(--medida-texto)}
+/* ---------- 15. fechamento: faixa marinho com fio dourado ---------- */
+main > .cta-final{position:relative;overflow:hidden;padding-top:calc(var(--secao) + var(--e-5))}
+.cta-box{position:relative;display:flex;flex-direction:column;gap:var(--e-4);align-items:flex-start}
+.cta-box h2{font-size:var(--fs-36);line-height:var(--lh-36)}
+.cta-box p{max-width:var(--medida-texto)}
 .cta-box p strong{font-weight:var(--peso-normal)}
-.cta-final .btn-primario{background:var(--neutro-0);border-color:var(--neutro-0);color:var(--marinho-700)}
-.cta-final .btn-primario:hover{background:var(--marinho-50)}
-.cta-final .btn-secundario{background:none;border-color:var(--marinho-300);color:var(--cor-escuro-texto)}
-.cta-final .btn-secundario:hover{background:var(--marinho-800)}
-.cta-final :focus-visible{outline-color:var(--cor-foco-escuro)}
 @media (max-width:599px){.cta-box h2{font-size:var(--fs-28);line-height:var(--lh-28)}}
 
 /* ---------- 16. faixa final ---------- */
@@ -166,3 +223,12 @@ main > .faixa-final{padding:var(--e-6) var(--gutter);background:var(--cor-superf
 .faixa-miolo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--e-4)}
 .faixa-titulo{font-weight:var(--peso-forte);color:var(--cor-titulo)}
 .faixa-sub{color:var(--cor-texto-2);font-size:var(--fs-14)}
+
+/* ---------- movimento: entrada ao rolar (home.js marca só o que está abaixo da tela; sem JS, tudo visível) ---------- */
+.entra-espera{opacity:0;transform:translateY(var(--e-3));transition:opacity var(--dur-3) var(--curva) calc(var(--i,0) * var(--escalona)),transform var(--dur-3) var(--curva) calc(var(--i,0) * var(--escalona)),box-shadow var(--dur-2) var(--curva),border-color var(--dur-2) var(--curva)}
+.entra-espera.entrou{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  .entra-espera{opacity:1;transform:none;transition:none}
+  .hero-foto img{transform:none}
+  .service-slide:hover .service-foto img,.service-slide:focus-within .service-foto img{transform:none}
+}
