@@ -384,6 +384,7 @@ export function linhaDiaria(d) {
 
 /** Ícone e tom de cada pendência (imagem 05: ícone num quadrado tingido à esquerda). */
 const ICONE_PENDENCIA = {
+  termo_pendente: ['documento', 'ouro'], falha_envio_cobranca: ['alerta', 'ouro'], segunda_parcela: ['dolar', 'ouro'], avaliacao_negativa: ['estrela', 'ouro'], recuperacao_disponivel: ['usuario_mais', 'ouro'],
   pacote_nf: ['documento', 'ouro'], pacote_renovacao: ['recarregar', 'ouro'], condicao_terminando: ['dolar', 'ouro'], tratativa_retorno: ['telefone', 'ouro'],
   sem_profissional: ['alerta', 'ouro'], substituicao: ['troca', 'ouro'], recusa_profissional: ['calendario_x', 'ouro'], sem_resposta: ['relogio', 'ouro'],
   falha_envio_escala: ['alerta', 'ouro'], conflito_fixa: ['alerta', 'ouro'], standby_decisao: ['relogio', 'ouro'], pagamento_verificacao: ['dolar', 'ouro'],
@@ -445,6 +446,16 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
     // pacotes (fase F) e financeiro (fase G): levam direto ao registro
     case 'pacote_nf': case 'pacote_renovacao':
       acoes = [ir('Ver', url('painel/', { tela: 'pacotes', pacote: x.ref.pedidoId }))]; break;
+    case 'termo_pendente':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId, sec: 'contratos' }))]; break;
+    case 'falha_envio_cobranca':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId, sec: 'financeiro' }))]; break;
+    case 'segunda_parcela':
+      acoes = [ir('Ver', url('painel/', { tela: 'pacotes', pacote: x.ref.pedidoId }))]; break;
+    case 'avaliacao_negativa':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId, sec: 'reclamacoes' }))]; break;
+    case 'recuperacao_disponivel':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', aba: 'recuperacao' }))]; break;
     case 'condicao_terminando':
       acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId }))]; break;
     case 'tratativa_retorno':

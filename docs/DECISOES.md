@@ -933,3 +933,10 @@ Migration `20261205100000_contratos_reclamacoes_h.sql` (aditiva: tabela `contrat
 - **Nada financeiro automático:** a reclamação leva ao Financeiro da cliente para um lançamento autorizado.
 
 - **Revisão do Codex (fase H):** sem achados nos focos (vazamento pro histórico da cliente, permissões, situação dos contratos).
+
+## Agendamento pela equipe, aceite por link e pendências, fase I (06/12/2026)
+Migration `20261206100000_agendamento_interno_i.sql` (aditiva: `aceites_link`, funções novas, pendências 15.4). Telas: `src/ui/painel2/agendar-interno.js` (perfil > Novo agendamento) e a página pública `aceite/` (`src/ui/paginas/aceite.js`). Mock em `src/app/casos-interno.js`.
+- **Mesma cotação:** `cotar_interno` e `solicitar_interno` montam e cotam pelo mesmo `v3_montar` + `cotar_v3` do autoagendamento (cliente "logada"); o valor conferido na tela é obrigatório; nasce "solicitado" com o Termo pendente (origem Interno) e segue a confirmação de sempre em Solicitações. Endereço novo pela equipe entra só como imóvel salvo; sem imóvel salvo, a tela usa o endereço do cadastro.
+- **Aceite por link:** token aleatório de 48 caracteres, mostrado uma vez, guardado só em hash, vale 7 dias, uso único; gerar outro invalida o anterior; a página tira o token da barra de endereço e mostra só primeiro nome, serviço, datas (com bairro) e valor; o aceite grava a versão exata dos termos, hash, navegador e IP aproximado em `aceites_solicitacao`. Copiar o link ou abrir o WhatsApp não é aceite.
+- **"Precisa de você" (15.4 e pacotes 11.1):** entram Termo pendente (urgente com diária em até 2 dias), falha no envio de cobrança, 2ª parcela perto da 3ª diária, retorno negativo (nota até 3 nos últimos 7 dias, sem reclamação: sinal, não reclamação) e um item só com as oportunidades de recuperação disponíveis. As que já existiam (solicitações, pagamento vencido, reclamação, LGPD, retornos de recuperação e financeiros, NF, renovação) seguem. Cada uma some sozinha quando a condição se resolve.
+

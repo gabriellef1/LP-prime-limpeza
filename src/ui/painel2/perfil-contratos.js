@@ -11,6 +11,7 @@ import { prazoReclamacao, MOTIVOS_RECLAMACAO, RESULTADOS, RESOLUCOES } from '../
 import { icone } from './icones.js';
 import { botao, esqueleto, modal, erroBloco, fotoUrl } from './componentes.js';
 import { paginacao, seletor, tabela, menuAcoes } from './clientes.js';
+import { linkDeAceite } from './agendar-interno.js';
 
 const nomeServ = (s) => SERVICOS[s]?.titulo || (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, ' ') : '—');
 const horas = (min) => (min ? `${Math.round(min / 6) / 10}h`.replace('.', ',') : '');
@@ -46,7 +47,7 @@ export async function contratosDaCliente(alvo, clienteId, ctx) {
           x.tipo === 'personalizado' && ['pendente', 'enviado'].includes(x.situacao) ? ['Registrar envio', () => acaoContrato(x, 'registrar_envio')] : null,
           x.tipo === 'personalizado' && ['pendente', 'enviado'].includes(x.situacao) && admin ? ['Registrar aceite formalizado fora do sistema', () => aceiteExterno(x)] : null,
           x.tipo === 'personalizado' && ['pendente', 'enviado'].includes(x.situacao) && admin ? ['Cancelar', () => acaoContrato(x, 'cancelar')] : null,
-          x.tipo === 'termo' && x.situacao === 'pendente' ? ['Enviar link de aceite', () => modal({ titulo: 'Link de aceite', corpo: el('p', { text: 'O envio do link de aceite pela equipe chega com o agendamento interno. Enquanto isso, a contratação fica pendente de aceite.' }) })] : null,
+          x.tipo === 'termo' && x.situacao === 'pendente' ? [x.enviado_em ? 'Reenviar link de aceite' : 'Gerar link de aceite', () => linkDeAceite(x.pedido_id, ctx.telefone, carregar)] : null,
         ])]),
       ]);
     });

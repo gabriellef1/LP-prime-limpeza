@@ -16,6 +16,7 @@ import { pacotesDaCliente } from './pacotes.js';
 import { linhaDoTempoCliente } from './telas.js';
 import { financeiroDaCliente } from './perfil-financeiro.js';
 import { contratosDaCliente, reclamacoesDaCliente } from './perfil-contratos.js';
+import { agendarInterno } from './agendar-interno.js';
 
 export const ABAS_PERFIL = [['resumo', 'Resumo', 'inicio'], ['atendimentos', 'Atendimentos', 'agenda'], ['imoveis', 'Endereços e Imóveis', 'local'],
   ['pacotes', 'Pacotes', 'pacote'], ['financeiro', 'Financeiro', 'carteira'], ['contratos', 'Contratos', 'documento'], ['reclamacoes', 'Reclamações', 'aviso']];
@@ -64,7 +65,7 @@ function cabecalho(c, aba) {
       ind('aviso', String(c.reclamacoes), c.reclamacoes === 1 ? 'reclamação' : 'reclamações', 'reclamacoes', c.reclamacoesPendentes ? 'pf-atencao' : '',
         c.reclamacoesPendentes ? el('span', { class: 'pf-ind-extra', text: `${c.reclamacoesPendentes} pendente${c.reclamacoesPendentes > 1 ? 's' : ''}` }) : null),
       finInd,
-      el('a', { class: 'btn btn-p btn-primario pf-novo', href: url('autoagendamento/') }, [icone('mais_sinal', { pequeno: true }), ' Novo agendamento']),
+      el('a', { class: 'btn btn-p btn-primario pf-novo', href: url('painel/', { tela: 'clientes', cliente: c.id, sec: 'agendar' }) }, [icone('mais_sinal', { pequeno: true }), ' Novo agendamento']),
     ]),
     el('nav', { class: 'abas pf-abas', 'aria-label': 'Abas do perfil' }, ABAS_PERFIL.map(([k, t, ic]) => el('a', { href: url('painel/', { tela: 'clientes', cliente: c.id, sec: k }), 'aria-current': k === aba ? 'page' : null },
       [icone(ic, { pequeno: true }), ` ${t}`]))),
@@ -72,7 +73,7 @@ function cabecalho(c, aba) {
 }
 
 export async function perfilCliente(alvo, clienteId, ctx) {
-  const aba = ABAS_PERFIL.some(([k]) => k === ctx.sec) ? ctx.sec : 'resumo';
+  const aba = ABAS_PERFIL.some(([k]) => k === ctx.sec) ? ctx.sec : ctx.sec === 'agendar' ? 'agendar' : 'resumo';
   trocar(alvo, esqueleto(6));
   let r;
   try { r = await api.perfilCliente(clienteId); } catch (e) { trocar(alvo, erroBloco(e, () => perfilCliente(alvo, clienteId, ctx))); return; }
@@ -85,7 +86,8 @@ export async function perfilCliente(alvo, clienteId, ctx) {
   else if (aba === 'imoveis') await imoveis(corpo, clienteId, { ...ctx, recarregar });
   else if (aba === 'pacotes') await pacotesDaCliente(corpo, clienteId);
   else if (aba === 'financeiro') await financeiroDaCliente(corpo, clienteId, ctx);
-  else if (aba === 'contratos') await contratosDaCliente(corpo, clienteId, ctx);
+  else if (ctx.sec === 'agendar') await agendarInterno(corpo, clienteId, ctx);
+  else if (aba === 'contratos') await contratosDaCliente(corpo, clienteId, { ...ctx, telefone: r.dados.telefone });
   else if (aba === 'reclamacoes') await reclamacoesDaCliente(corpo, clienteId, ctx);
   else trocar(corpo, el('section', { class: 'p-bloco p-bloco-solto' }, [el('h2', { text: ABAS_PERFIL.find(([k]) => k === aba)[1] }),
     vazio('Esta aba entra na próxima etapa do módulo. Os dados continuam nas telas de Solicitações e Financeiro.')]));

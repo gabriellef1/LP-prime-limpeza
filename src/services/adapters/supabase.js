@@ -288,6 +288,12 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     salvarConfigClientes: (chave, v, o) => rpc('salvar_config_clientes', { p_chave: chave, p_valor: v }, o),
     lgpdLista: (p, o) => rpc('lgpd_lista', { p: p || {} }, o),
     lgpdAcao: (id, d, o) => rpc('lgpd_acao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    // fase I: agendamento pela equipe e aceite por link (a página pública chama sem login)
+    cotarInterno: (id, d, o) => rpc('cotar_interno', { p_cliente: uuid(id), p_dados: d }, o, LER),
+    solicitarInterno: (id, d, o) => rpc('solicitar_interno', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    gerarLinkAceite: (id, o) => rpc('gerar_link_aceite', { p_pedido: uuid(id) }, o),
+    verAceite: (t, o) => rpc('ver_aceite', { p_token: String(t || '') }, o, LER),
+    aceitarLink: (t, d, o) => rpc('aceitar_link', { p_token: String(t || ''), p_dados: d }, o),
     // fase H: contratos e reclamações
     contratosLista: (id, p, o) => rpc('contratos_lista', { p_cliente: uuid(id), p: p || {} }, o, LER),
     evidenciasAceite: (id, o) => rpc('evidencias_aceite', { p_id: uuid(id) }, o, LER),

@@ -95,7 +95,9 @@ async function estado() {
 // definitivo 3.2 e 22: autorização de CEP e rascunho funcionam pelo ticket do cadastro (sem login) ou pela sessão; sem um dos
 // dois, recusam ou devolvem vazio (o teste do agendamento v3 cobre ticket vinculado, outra cliente e o código)
 const PUBLICAS = ['conteudo_agendamento', 'cotar_solicitacao', 'cotar_v3', 'solicitar_v3', 'registrar_erro', 'registrar_funil', 'versao_condicoes', 'versao_legal',
-  'solicitar_autorizacao_cep', 'validar_codigo_cep', 'salvar_rascunho', 'meu_rascunho', 'descartar_rascunho'];
+  'solicitar_autorizacao_cep', 'validar_codigo_cep', 'salvar_rascunho', 'meu_rascunho', 'descartar_rascunho',
+  // fase I: página pública do aceite por link (só com o token de 48 caracteres, uso único)
+  'ver_aceite', 'aceitar_link'];
 const DE_TITULAR = ['definir_consentimento', 'meus_dados', 'pedir_exclusao', 'registrar_aceite', 'situacao_legal', 'reservar_upload_documento',
   'iniciar_cadastro_diarista', 'cadastrar_diarista', 'registrar_documento'];
 const PERMITIDAS = {

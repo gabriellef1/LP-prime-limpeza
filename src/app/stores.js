@@ -56,5 +56,7 @@ export const STORES = {
   // fase H: contratos personalizados e reclamações (no mock, antes só havia a marca dentro da diária)
   contratosPersonalizados: { chave: 'id', indices: ['clienteId'] },
   ocorrencias: { chave: 'id', indices: ['clienteId'] },
+  // fase I: links de aceite do Termo (token só em hash)
+  aceitesLink: { chave: 'id', indices: ['pedidoId'] },
 };
 export const NOMES_STORES = Object.keys(STORES);
