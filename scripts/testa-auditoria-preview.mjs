@@ -74,8 +74,9 @@ async function semXss(p, onde) {
 t.teste('painel: nenhum texto livre vira HTML em nenhuma aba (e a marca aparece como texto)', async () => {
   const { ctx, p } = await sessao('prime', admin);
   let vistos = 0;
-  for (const aba of ['solicitacoes', 'agenda', 'atribuir', 'pagamentos', 'clientes', 'cadastros', 'ocorrencias', 'relacionamento', 'avaliacoes', 'privacidade', 'config', 'visao']) {
-    await p.goto(`${BASE}painel/?aba=${aba}${aba === 'clientes' ? `&busca=${encodeURIComponent(M)}` : ''}`);
+  // fase D: a lista com busca pela marca e a execução dos pedidos de dados ficaram em Acessos e cadastros e privacidade-legado
+  for (const aba of ['solicitacoes', 'agenda', 'atribuir', 'pagamentos', 'acessos', 'cadastros', 'ocorrencias', 'relacionamento', 'avaliacoes', 'privacidade-legado', 'config', 'visao']) {
+    await p.goto(`${BASE}painel/?aba=${aba}${aba === 'acessos' ? `&busca=${encodeURIComponent(M)}` : ''}`);
     vistos += await semXss(p, `aba ${aba}`);
   }
   await p.goto(`${BASE}painel/?aba=ocorrencias`); await semXss(p, 'ocorrências');

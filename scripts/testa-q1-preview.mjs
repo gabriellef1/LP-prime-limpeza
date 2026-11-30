@@ -347,7 +347,7 @@ t.teste('L1: novo aceite no modal (Esc não fecha), consentimento, baixar meus d
   const [pt] = await sql(`select id, estado from public.pedidos_titular where titular_id = $1 and tipo = 'exclusao'`, [x.clienteId]);
   assert.equal(pt.estado, 'aberto');
   const q = S.prime;
-  await painel(q, 'privacidade');
+  await painel(q, 'privacidade-legado'); // fase D: a execução dos pedidos de dados é a tela antiga
   const linha = q.locator(`tr[data-pedido-titular="${pt.id}"]`);
   await linha.waitFor();
   assert.match(await linha.textContent(), /\*\*\*\.\d{3}\.\*\*\*-\*\*/, 'documento mascarado');

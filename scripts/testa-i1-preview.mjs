@@ -42,7 +42,7 @@ t.teste('URL estável da branch e noindex', async () => {
 t.teste('admin de demonstração (prime_admin) entra no painel e vê a base importada na aba Clientes', async () => {
   const p = await pagina();
   await entrar(p, 'painel/entrar/', '#email', `admin.demo@${D}`, ENV.DEMO_SENHA_ADMIN, /painel\/(\?|$)/);
-  await p.goto(`${BASE}painel/?aba=clientes`);
+  await p.goto(`${BASE}painel/?aba=acessos`); // fase D: a lista antiga com a base inteira fica em Acessos e cadastros
   await p.waitForSelector('[data-tabela=clientes]');
   const [{ n }] = await sql(`select count(*)::int n from public.clientes where origem = 'importado' and not ficticio`);
   assert.ok(n > 3000, 'base importada no homolog');
