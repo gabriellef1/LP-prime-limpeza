@@ -104,6 +104,24 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
       r.push({ id: `rec:${ra.id}`, tipo: 'retorno_recuperacao', categoria: 'solicitacoes', urgente: ra.retornoEm < agora, titulo: `Retorno de recuperação: ${primeiro(c?.nome)}`,
         sub: [ddmm(ra.retornoEm.slice(0, 10)), ra.retornoObs].filter(Boolean).join(' · '), ref: { rascunhoId: ra.id, clienteId: ra.clienteId, telefone: c?.telefone }, em: ra.retornoEm });
     }
+    // pacotes (fase F): NF a emitir/enviar e renovação em que a cliente pediu atendimento; financeiro (fase G): retornos
+    const gests = Object.fromEntries((await tx.todos('pacotesGestao')).map((g) => [g.pedidoId, g]));
+    const dia25 = Number(hoje.slice(8, 10)) >= 25;
+    for (const pp of Object.values(P).filter((y) => y.modalidade === 'pacote' && y.faturamento && !['cancelado', 'recusado', 'rascunho'].includes(y.status) && !gests[y.id]?.nf?.enviadaEm)) {
+      const nf = gests[pp.id]?.nf || {};
+      r.push({ id: `pnf:${pp.id}`, tipo: 'pacote_nf', categoria: 'financeiro', urgente: dia25, titulo: `${nf.numero ? 'NF pendente de envio' : 'NF a emitir'}: ${primeiro(C[pp.clienteId]?.nome)}`,
+        sub: [`PCT-${String(pp.numeroSolicitacao ?? 0).padStart(5, '0')}`, dia25 ? 'lembrete de faturamento do dia 25' : null].filter(Boolean).join(' · '), ref: { pedidoId: pp.id }, em: pp.criadoEm });
+    }
+    for (const g of Object.values(gests).filter((y) => !y.proximoPedidoId && y.renovacaoSituacao === 'atendimento_solicitado')) {
+      const pp = P[g.pedidoId]; if (!pp) continue;
+      r.push({ id: `pre:${pp.id}`, tipo: 'pacote_renovacao', categoria: 'solicitacoes', urgente: true, titulo: `Renovação, cliente pediu atendimento: ${primeiro(C[pp.clienteId]?.nome)}`,
+        sub: [`PCT-${String(pp.numeroSolicitacao ?? 0).padStart(5, '0')}`, g.renovacaoObs].filter(Boolean).join(' · '), ref: { pedidoId: pp.id }, em: pp.criadoEm });
+    }
+    const limiteTrat = new Date(Date.parse(agora) + 86400000).toISOString();
+    for (const t of (await tx.todos('tratativasFinanceiras')).filter((y) => y.situacao === 'pendente' && y.retornoEm && y.retornoEm <= limiteTrat)) {
+      r.push({ id: `trf:${t.id}`, tipo: 'tratativa_retorno', categoria: 'financeiro', urgente: t.retornoEm <= agora, titulo: `Retorno financeiro: ${primeiro(C[t.clienteId]?.nome)}`,
+        sub: t.descricao.slice(0, 80), ref: { clienteId: t.clienteId, tratativaId: t.id }, em: t.retornoEm });
+    }
     for (const x of (await tx.todos('alteracoesPedido')).filter((y) => y.situacao === 'pendente').sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))) {
       const p = P[x.pedidoId];
       r.push({ id: `alt:${x.id}`, tipo: 'alteracao_pedido', categoria: 'solicitacoes', urgente: false, titulo: `Alteração pedida: ${primeiro(C[x.clienteId]?.nome)}${p?.numeroSolicitacao ? ` · nº ${num6(p.numeroSolicitacao)}` : ''}`,

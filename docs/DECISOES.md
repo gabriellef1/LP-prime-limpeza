@@ -912,3 +912,14 @@ Migration `20261203100000_pacotes_f.sql` (aditiva: `pacotes_gestao`, `pacotes_ev
 - **Perfil da cliente:** aba Pacotes com os mesmos registros (cartões dos ativos e encerrados). A linha do tempo antiga da ficha voltou ao Resumo como ação discreta "Linha do tempo e histórico".
 - **Revisão do Codex (fase F):** corrigidos: renovação de pacote quinzenal ou mensal gerava toda semana; características do último imóvel iam pra todos os imóveis; cobrança programada pra depois contava como "a cobrar" hoje.
 
+## Financeiro da cliente, fase G (04/12/2026)
+Migration `20261204100000_financeiro_g.sql` (aditiva: `lancamentos_financeiros`, `pagamentos_registros`, `cobrancas_envios`, `tratativas_financeiras`; redefine `pendencias_pacotes` no formato da tela Início, `painel_pendencias` e `painel_resumo`). Tela em `src/ui/painel2/perfil-financeiro.js`, mock em `src/app/casos-financeiro.js`.
+- **Estrutura única:** o extrato lê as mesmas linhas de `pagamentos` (avulsa, pacote, parcela, hora extra, faturamento) mais os lançamentos autorizados. A 2ª parcela que a rotina ainda não liberou aparece como "Cobrança futura (prevista)", calculada pelo pedido, sem criar cobrança.
+- **Situações:** Pago, Em aberto, Em atraso, Cobrança futura, Estornado, Cancelado, A faturar (faturamento sem NF) e Crédito da cliente. Uma cobrança nunca conta em A receber e Próximas ao mesmo tempo; A faturar fica separado.
+- **Envio separado:** Não enviada, Programada, Automático, Manual, Falha no envio (histórico em `cobrancas_envios`; envio registrado em Pacotes também conta). Sem envio aplicável: traço.
+- **Pagamento pela equipe:** registra valor, data, forma usada e observação e chama o `confirmar_pagamento` de sempre (mesma cobrança, libera a Agenda). Valor diferente da cobrança é barrado: baixa parcial ainda não existe (ver PENDENCIAS). Forma prevista aparece como "(prevista)" até haver pagamento.
+- **Novo lançamento** (só administração): multa, adicional, diferença de carga, desconto posterior, crédito, compensação, ajuste; motivo obrigatório, ligado à contratação e preservando a cobrança original. Cancelar exige administração e motivo.
+- **Tratativas financeiras** em janela (pendentes e histórico); retorno com data entra no "Precisa de você" (vencido = urgente; reagendado pra depois sai); acordo não muda valor nem vencimento por aqui.
+- **Exportar** gera CSV no navegador, com confirmação (dado financeiro, uso interno).
+
+- **Revisão do Codex (fase G):** corrigidos: crédito aplicado contava como dinheiro recebido; chave interna da baixa podia passar de 100 caracteres (agora hash); ordem de bloqueio da baixa (pedido, depois cobrança) igual à do confirmar_pagamento, sem deadlock.

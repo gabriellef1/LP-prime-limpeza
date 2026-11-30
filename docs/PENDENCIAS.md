@@ -85,11 +85,16 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Financeiro da cliente (fase G, 04/12/2026)
+- **Baixa parcial e estorno parcial:** a cobrança hoje é paga inteira; valor diferente vira ajuste ou tratativa. Querem baixa parcial com saldo restante na mesma cobrança? Hoje: só inteira.
+- **Comprovante e arquivo da NF:** dá pra marcar "comprovante recebido"; guardar o arquivo precisa de armazenamento com validação no servidor (como os documentos das profissionais). Hoje: sem arquivo.
+- **Pix automático, lembretes automáticos e conciliação bancária:** desligados neste turno (Asaas fora). Reemissão de Pix segue pelo fluxo que já existe.
+
 ### Módulo Pacotes (fase F, 03/12/2026)
 - **Solicitações no menu:** a spec de Pacotes lista oito módulos sem Solicitações. Mantivemos Solicitações no menu (como pedido). Pode sair do menu e ficar só pelo Início? Hoje: fica.
 - **Configurações da Prime no menu:** continuam dentro de Gestão. Viram item próprio do menu? Hoje: dentro de Gestão.
 - **Renovação automática:** nasce desligada e, ligada, só em cliente fictícia. Liberar pra clientes reais é decisão da Prime depois de testar com a equipe. Hoje: desligada.
-- **Arquivo da NF:** dá pra registrar número, data, competência, valor e observação; o upload do arquivo da nota entra com o Financeiro (fase G) pra usar a mesma validação de arquivo. Hoje: sem arquivo.
+- **Arquivo da NF:** dá pra registrar número, data, competência, valor e observação; o arquivo da nota fica junto com o comprovante (ver Financeiro da cliente). Hoje: sem arquivo.
 - **"A cobrar":** conta cobranças não enviadas com vencimento nos próximos 7 dias (ou com envio programado até hoje). A janela está certa? Hoje: 7 dias (dá pra mudar).
 - **Permissões finas** (descontos, vencimentos, estornos, exportações por pessoa): hoje só os dois papéis; alterar vencimento e condição comercial são da administração.
 

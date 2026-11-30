@@ -48,5 +48,10 @@ export const STORES = {
   pacotesGestao: { chave: 'pedidoId', indices: [] },
   pacotesEventos: { chave: 'id', indices: ['pedidoId'] },
   configPacotes: { chave: 'chave', indices: [] },
+  // fase G: financeiro da cliente (lançamentos autorizados, registro da baixa pela equipe, envios de cobrança, tratativas)
+  lancamentosFinanceiros: { chave: 'id', indices: ['clienteId'] },
+  pagamentosRegistros: { chave: 'pagamentoId', indices: [] },
+  cobrancasEnvios: { chave: 'id', indices: ['pagamentoId'] },
+  tratativasFinanceiras: { chave: 'id', indices: ['clienteId'] },
 };
 export const NOMES_STORES = Object.keys(STORES);

@@ -227,6 +227,14 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
   gest(pacs[3], { renovacaoSituacao: 'aguardando', conferencia: { versao: '00000000', enviadaEm: agoraISO(-2880), canal: 'whatsapp', por: 'Isa' } });
   ev(pacs[3], 'conferencia_enviada', { canal: 'whatsapp' }, 2880); ev(pacs[3], 'renovacao', { situacao: 'aguardando', canal: 'whatsapp' }, 2000);
   gest(pacs[4], { renovacaoSituacao: 'atendimento_solicitado', renovacaoObs: 'Cliente pediu para trocar o horário para a tarde.' });
+  // ---------- financeiro da cliente (fase G): multa em aberto, crédito e retorno financeiro pendente
+  r.lancamentosFinanceiros = []; r.tratativasFinanceiras = [];
+  const cam = porNome('Camila Duarte');
+  if (cam) {
+    r.lancamentosFinanceiros.push({ id: id('l'), clienteId: cam.id, pedidoId: null, tipo: 'multa', valorCentavos: 3500, sentido: 'a_receber', descricao: 'Multa por cancelamento fora do prazo', motivo: 'Cancelou com menos de 24 horas.', venceEm: somarDias(diaD, 3), situacao: 'aberto', criadoPorNome: 'Isa', criadoEm: agoraISO(-3000), historico: [] });
+    r.lancamentosFinanceiros.push({ id: id('l'), clienteId: cam.id, pedidoId: null, tipo: 'credito', valorCentavos: 2000, sentido: 'a_favor_cliente', descricao: 'Crédito por atraso da profissional', motivo: 'Atraso de 40 minutos.', venceEm: null, situacao: 'aberto', criadoPorNome: 'Isa', criadoEm: agoraISO(-2000), historico: [] });
+    r.tratativasFinanceiras.push({ id: id('t'), clienteId: cam.id, pagamentoId: null, tipo: 'retorno', descricao: 'Ligar para combinar o pagamento em atraso.', proximaProvidencia: 'Confirmar a data do Pix', retornoEm: agoraISO(-30), situacao: 'pendente', criadoPorNome: 'Isa', criadoEm: agoraISO(-1500), historico: [] });
+  }
   // ---------- stand-by: Roberta reservada pra hoje, 10:00, 6 horas (decisão 1 h antes)
   r.standbyDecisoes.push({ chave: `${dias[3].id}:${diaD}`, diaristaId: dias[3].id, data: diaD, estado: 'confirmada', horaInicio: '10:00', duracaoMinutos: 360, regiao: 'Contagem/BH',
     decidirAte: iso(diaD, '09:00'), atendimentoId: null, motivo: null, decididoPor: 'seed', em: agoraISO(-600), historico: [{ estado: 'reservada', em: agoraISO(-700), por: 'Isa' }, { estado: 'confirmada', em: agoraISO(-600), por: 'Isa' }] });
