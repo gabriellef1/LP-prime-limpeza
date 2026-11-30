@@ -261,6 +261,35 @@ t.teste('B 2.4, 9 e 10: PF pede atendimento empresarial com razão social e CNPJ
   assert.equal(ruim.erro, 'DADOS_INVALIDOS');
 });
 
+t.teste('B 23.3: a cliente dona pede alteração (original guardado); outra cliente e anônimo não leem; a Prime responde uma vez', async () => {
+  const eu = await entrar({ email: S.cli.email, senha: S.cli.cpf.slice(0, 6) });
+  const [{ id: endId }] = await sql('select id from public.enderecos where cliente_id = $1 and ativo order by principal desc limit 1', [S.c.id]);
+  const base = { pedido: PED({}, { endereco: { ref: `salvo:${endId}` } }), enderecosNovos: {}, aceite: ACEITE };
+  const cot = await eu.rpc('cotar_v3', { p_dados: base }); assert.ifError(cot.error);
+  const env = await eu.rpc('solicitar_v3', { p_dados: { ...base, valorEsperadoCentavos: cot.data.totalCentavos }, p_chave: `env-${randomUUID()}` }); assert.ifError(env.error);
+  const pid = env.data.pedido.id;
+  const vazio = await eu.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: [], descricao: 'x' }, p_chave: `alt-${randomUUID()}` });
+  assert.equal(vazio.error?.message, 'DADOS_INVALIDOS');
+  const ch = `alt-${randomUUID()}`;
+  const a = await eu.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: ['horario', 'data'], descricao: 'Mudar para as 10h' }, p_chave: ch });
+  assert.ifError(a.error); assert.deepEqual(a.data.campos, ['data', 'horario']); assert.equal(a.data.original.atendimentos.length, 1);
+  const rep = await eu.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: ['horario', 'data'], descricao: 'Mudar para as 10h' }, p_chave: ch });
+  assert.equal(rep.data.id, a.data.id, 'mesma chave, um registro');
+  const c3 = await PF(); await cadastrar(c3);
+  const outra = await entrar({ email: c3.email, senha: c3.cpf.slice(0, 6) });
+  assert.equal((await outra.rpc('listar_alteracoes', { p_pedido: pid })).error?.message, 'NAO_ENCONTRADO');
+  assert.equal((await outra.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: ['data'], descricao: 'invasão' }, p_chave: `alt-${randomUUID()}` })).error?.message, 'NAO_ENCONTRADO');
+  assert.ok((await anonimo().rpc('listar_alteracoes', { p_pedido: pid })).error, 'anônimo não lê');
+  assert.ok((await eu.rpc('alteracoes_pendentes')).error, 'cliente não lista as pendentes da Prime');
+  const pend = await PRIME_ATD.rpc('alteracoes_pendentes'); assert.ifError(pend.error);
+  assert.ok(pend.data.some((x) => x.id === a.data.id));
+  const r = await PRIME_ATD.rpc('responder_alteracao', { p_id: a.data.id, p_dados: { situacao: 'atendida', resposta: 'Ajustado' }, p_chave: `resp-${randomUUID()}` });
+  assert.ifError(r.error); assert.equal(r.data.situacao, 'atendida');
+  assert.equal((await PRIME_ATD.rpc('responder_alteracao', { p_id: a.data.id, p_dados: { situacao: 'recusada' }, p_chave: `resp-${randomUUID()}` })).error?.message, 'TRANSICAO_PROIBIDA');
+  const minhas = await eu.rpc('listar_alteracoes', { p_pedido: pid }); assert.equal(minhas.data[0].resposta, 'Ajustado');
+  const [{ n }] = await sql('select count(*)::int n from public.pedidos_alteracoes where pedido_id = $1', [pid]); assert.equal(n, 1);
+});
+
 t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o número da solicitação; pagar confirma a diária', async () => {
   const r = await enviarPeloTicket(PED());
   const c01 = await mensagemDa('C01', r.pedidoId);
