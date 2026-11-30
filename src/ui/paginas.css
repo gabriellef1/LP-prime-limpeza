@@ -434,3 +434,6 @@ header.cabecalho-escuro .mobile-nav a:not(.btn){color:var(--neutro-0)}
 .progresso-circulos .progresso-etapa .progresso-nome{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;hyphens:auto;overflow-wrap:anywhere;max-width:100%}
 .progresso-circulos .progresso-etapas li{min-width:0}
 .progresso-circulos .progresso-etapa{max-width:100%}
+
+/* fechamento: fotos que a cliente enviou na reclamação */
+.lista-fotos{list-style:none;margin:var(--e-2) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--e-2)}

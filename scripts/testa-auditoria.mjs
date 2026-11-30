@@ -103,7 +103,8 @@ const DE_TITULAR = ['definir_consentimento', 'meus_dados', 'pedir_exclusao', 're
 const PERMITIDAS = {
   // listar_* da cliente e da profissional devolvem só o que é dela (o oráculo de vazamento confere); com id que não existe, lista vazia
   cliente: new Set([...PUBLICAS, ...DE_TITULAR, 'solicitar_atendimento', 'confirmar_autoagendamento', 'listar_pedidos', 'listar_ocorrencias', 'listar_documentos', 'meus_enderecos', 'substituir_endereco',
-    'pedir_alteracao', 'listar_alteracoes']), // 23.3: a cliente dona pede e lê as alterações dela (o teste do v3 cobre a outra cliente)
+    'pedir_alteracao', 'listar_alteracoes', // 23.3: a cliente dona pede e lê as alterações dela (o teste do v3 cobre a outra cliente)
+    'anexos_de']), // fechamento: lista só as fotos que ela mesma enviou; com id alheio volta vazio (testa-anexos-homolog cobre outra cliente)
   diarista: new Set([...PUBLICAS, ...DE_TITULAR, 'listar_atendimentos_da_diarista', 'obter_diarista', 'listar_documentos', 'listar_horas_extras', 'registrar_localizacao']),
 };
 // Estas recebem id de recurso: pro atacante, com o id da VÍTIMA, têm que dar erro mesmo sendo do papel dele.

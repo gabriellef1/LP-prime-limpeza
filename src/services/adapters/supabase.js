@@ -392,6 +392,18 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
       form.append('arquivo', arquivo);
       return funcao('documentos?acao=foto_ocorrencia', form, o);
     },
+    // fechamento item 1: anexos (fotos da reclamação, PDF do contrato, NF e comprovante), pela function documentos
+    async enviarAnexo(contexto, refId, arquivo, o = {}) {
+      const cabecalho = new Uint8Array(await arquivo.slice(0, 8).arrayBuffer());
+      const erro = validarArquivo({ nome: 'arquivo', mime: arquivo.type, tamanho: arquivo.size, cabecalho });
+      if (erro) throw new ErroNegocio('DADOS_INVALIDOS', erro, { arquivo: erro });
+      const form = new FormData();
+      form.append('contexto', String(contexto)); form.append('refId', uuid(refId)); form.append('arquivo', arquivo);
+      return funcao('documentos?acao=anexo', form, o);
+    },
+    abrirAnexo: (id, o) => funcao('documentos', { acao: 'abrir_anexo', anexoId: uuid(id) }, o),
+    removerAnexo: (id, o) => funcao('documentos', { acao: 'remover_anexo', anexoId: uuid(id) }, o),
+    anexosDe: (contexto, refId, o) => rpc('anexos_de', { p_contexto: String(contexto), p_ref: uuid(refId) }, o, LER),
     // P5: certidões e repasse
     documentosVencimento: (dias, o) => rpc('documentos_vencimento', { p_dias: dias ?? 30 }, o),
     repasseMes: (mes, o) => rpc('repasse_mes', { p_mes: mes }, o),

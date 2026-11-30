@@ -58,5 +58,7 @@ export const STORES = {
   ocorrencias: { chave: 'id', indices: ['clienteId'] },
   // fase I: links de aceite do Termo (token só em hash)
   aceitesLink: { chave: 'id', indices: ['pedidoId'] },
+  // fechamento: anexos (fotos da reclamação, contrato, NF, comprovante); o arquivo fica em arquivos ('anexo:<id>')
+  anexos: { chave: 'id', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);

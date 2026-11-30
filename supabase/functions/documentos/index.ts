@@ -4,7 +4,12 @@
 // - abrir (JSON, só Prime): registra o acesso (abrir_documento) e devolve URL assinada de validade curta.
 // - foto de ocorrência (P4; multipart com ?acao=foto_ocorrencia, cliente dona): jpg ou png, 5 MB, bytes conferidos; bucket
 //   privado "ocorrencias" em <user_id>/<ocorrencia>.<ext>. abrir_foto_ocorrencia (JSON, só Prime): URL assinada curta.
-// - retencao (JSON, x-worker-segredo, chamada pelo pg_cron): apaga do bucket os arquivos vencidos pela regra.
+// - anexo (multipart com ?acao=anexo; fechamento 30/11): fotos da reclamação, PDF do contrato, NF e comprovante, numa
+//   estrutura só (bucket privado "anexos"). O banco (reservar_anexo, com o token de quem envia) decide permissão, cota e
+//   tipo permitido no contexto; aqui conferimos os BYTES (assinatura real), o tamanho e gravamos no caminho que o banco deu.
+//   abrir_anexo (JSON): o banco diz se quem pede pode ver; URL assinada de 120 s.
+// - retencao (JSON, x-worker-segredo, chamada pelo pg_cron): apaga do bucket os arquivos vencidos pela regra e os anexos
+//   que subiram mas não confirmaram há mais de 1 hora.
 // Erro sempre em { erro: { codigo, mensagem, detalhes? } }. verify_jwt = false: o token é conferido no código.
 import { createClient } from 'npm:@supabase/supabase-js@2.117.1';
 import { validarArquivo, LIMITE_ARQUIVO_BYTES } from '../../../src/domain/validacao.js';
@@ -16,6 +21,8 @@ const CHAVE_PUBLICA = Deno.env.get('PRIME_PUBLISHABLE_KEY')!;
 const SEGREDO_WORKER = Deno.env.get('WORKER_SEGREDO') ?? '';
 const BUCKET = 'documentos-diaristas';
 const BUCKET_OCORRENCIAS = 'ocorrencias';
+const BUCKET_ANEXOS = 'anexos';
+const CONTEXTOS = ['reclamacao', 'contrato', 'nf', 'comprovante'];
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
 const ORIGENS = [/^https:\/\/([a-z0-9-]+\.)?prime-limpeza\.pages\.dev$/, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/];
 const OPCOES = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
@@ -139,6 +146,65 @@ async function enviarFotoOcorrencia(req: Request) {
   }
 }
 
+/** Fechamento item 1: envio de anexo. Ordem: tamanho declarado, sessão, cota por hora, reserva no banco (permissão e
+ * contexto), bytes conferidos, upload sem sobrescrever, confirmação. Qualquer falha depois da reserva apaga o que subiu. */
+async function enviarAnexo(req: Request) {
+  const declarado = Number(req.headers.get('content-length'));
+  if (!Number.isFinite(declarado) || declarado <= 0) throw new ErroDoc(411, 'DADOS_INVALIDOS', 'Envio sem tamanho declarado');
+  if (declarado > LIMITE_ARQUIVO_BYTES + 64 * 1024) throw invalido('Arquivo maior que 5 MB');
+  const { comoEla } = await usuario(req);
+  if (!(await rpc(comoEla, 'reservar_upload_documento', {}))) throw new ErroDoc(429, 'DADOS_INVALIDOS', 'Muitos envios em pouco tempo. Tente de novo em uma hora.');
+  const form = await req.formData().catch(() => { throw invalido('Envio inválido'); });
+  const arquivo = form.get('arquivo');
+  const contexto = String(form.get('contexto') || '');
+  const refId = String(form.get('refId') || '');
+  if (!(arquivo instanceof File)) throw invalido('Selecione um arquivo');
+  if (!CONTEXTOS.includes(contexto) || !UUID.test(refId)) throw new ErroDoc(404, 'NAO_ENCONTRADO', 'Registro não encontrado');
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  // o tipo que vale é o dos bytes: arquivo com extensão trocada (ex.: PDF chamado .jpg) é recusado aqui
+  const erro = validarArquivo({ nome: 'arquivo', mime: arquivo.type, tamanho: bytes.length, cabecalho: bytes.slice(0, 8) });
+  if (erro) throw invalido(erro);
+  const reserva = await rpc(comoEla, 'reservar_anexo', { p_contexto: contexto, p_ref: refId, p_mime: arquivo.type, p_tamanho: bytes.length, p_nome: (arquivo.name || '').slice(0, 120) }) as { id: string; path: string };
+  const { error: eu } = await admin.storage.from(BUCKET_ANEXOS).upload(reserva.path, bytes, { contentType: arquivo.type, upsert: false });
+  if (eu) {
+    await admin.rpc('cancelar_reserva_anexo', { p_id: reserva.id }).then(() => {}, () => {}); // a cota não fica presa
+    throw new ErroDoc(409, 'CONDICAO_NAO_ATENDIDA', 'Não foi possível enviar. Tente de novo.');
+  }
+  try { return await rpc(admin, 'confirmar_anexo', { p_id: reserva.id }); } catch (e) {
+    // resposta perdida não apaga arquivo válido: só desfaz se o banco disser que ainda está reservado
+    const { data: situacao } = await admin.rpc('situacao_anexo', { p_id: reserva.id });
+    if (situacao === 'ativo') return { id: reserva.id, contexto, refId, mime: arquivo.type };
+    if (situacao === 'reservado') {
+      // apaga o arquivo ANTES de cancelar: se o storage falhar, a reserva fica e a retenção limpa depois (nada órfão sem registro)
+      const { error: er } = await admin.storage.from(BUCKET_ANEXOS).remove([reserva.path]);
+      if (!er) await admin.rpc('cancelar_reserva_anexo', { p_id: reserva.id });
+    }
+    throw e;
+  }
+}
+
+async function abrirAnexo(req: Request, corpo: Record<string, unknown>) {
+  const { comoEla } = await usuario(req);
+  const id = String(corpo.anexoId || '');
+  if (!UUID.test(id)) throw new ErroDoc(404, 'NAO_ENCONTRADO', 'Arquivo não encontrado');
+  const { path } = await rpc(comoEla, 'abrir_anexo', { p_id: id }) as { path: string };
+  const { data, error } = await admin.storage.from(BUCKET_ANEXOS).createSignedUrl(path, 120);
+  if (error) throw new ErroDoc(404, 'NAO_ENCONTRADO', 'Arquivo não encontrado');
+  return { url: data.signedUrl, validadeSegundos: 120 };
+}
+
+async function removerAnexo(req: Request, corpo: Record<string, unknown>) {
+  const { comoEla } = await usuario(req);
+  const id = String(corpo.anexoId || '');
+  if (!UUID.test(id)) throw new ErroDoc(404, 'NAO_ENCONTRADO', 'Arquivo não encontrado');
+  const { path } = await rpc(comoEla, 'remover_anexo', { p_id: id }) as { path: string }; // só administração
+  // apaga o arquivo primeiro; só com sucesso o registro vira removido (erro: nada muda e dá pra repetir)
+  const { error } = await admin.storage.from(BUCKET_ANEXOS).remove([path]);
+  if (error) throw new ErroDoc(500, 'ERRO_INTERNO', 'Não foi possível remover agora. Tente de novo.');
+  await rpc(admin, 'concluir_remocao_anexo', { p_id: id });
+  return { ok: true };
+}
+
 async function abrirFotoOcorrencia(req: Request, corpo: Record<string, unknown>) {
   const { comoEla } = await usuario(req);
   const id = String(corpo.ocorrenciaId || '');
@@ -200,7 +266,14 @@ async function retencao(req: Request) {
     if (error) { console.error('retencao', error.message); throw new ErroDoc(500, 'ERRO_INTERNO', 'Falha ao apagar arquivos'); }
     apagados += await rpc(admin, 'marcar_arquivos_apagados', { p_ids: lote.map((x) => x.id) }) as number;
   }
-  return { apagados };
+  // anexos: arquivo que subiu e não confirmou (falha no meio do envio) há mais de 1 hora: apaga do bucket e cancela a reserva
+  const vencidas = await rpc(admin, 'anexos_reservas_vencidas', { p_limite: 100 }) as { id: string; storage_path: string }[];
+  if (vencidas.length) {
+    const { error } = await admin.storage.from(BUCKET_ANEXOS).remove(vencidas.map((x) => x.storage_path));
+    if (error) { console.error('retencao anexos', error.message); throw new ErroDoc(500, 'ERRO_INTERNO', 'Falha ao apagar arquivos'); }
+    for (const x of vencidas) await rpc(admin, 'cancelar_reserva_anexo', { p_id: x.id });
+  }
+  return { apagados, reservasLimpas: vencidas.length };
 }
 
 Deno.serve(async (req) => {
@@ -213,6 +286,7 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') throw new ErroDoc(405, 'DADOS_INVALIDOS', 'Use POST');
     const multipart = (req.headers.get('content-type') || '').startsWith('multipart/form-data');
     if (multipart && new URL(req.url).searchParams.get('acao') === 'foto_ocorrencia') return resposta(200, await enviarFotoOcorrencia(req));
+    if (multipart && new URL(req.url).searchParams.get('acao') === 'anexo') return resposta(200, await enviarAnexo(req));
     if (multipart) return resposta(200, await enviar(req));
     // auditoria 30/09: as ações JSON levam só ids; o limite vale antes de ler (req.json() lia qualquer tamanho)
     const texto = await lerTextoAte(req, 4096);
@@ -221,6 +295,8 @@ Deno.serve(async (req) => {
     try { corpo = JSON.parse(texto || '{}') ?? {}; } catch { corpo = {}; }
     if (corpo.acao === 'abrir') return resposta(200, await abrir(req, corpo));
     if (corpo.acao === 'abrir_foto_ocorrencia') return resposta(200, await abrirFotoOcorrencia(req, corpo));
+    if (corpo.acao === 'abrir_anexo') return resposta(200, await abrirAnexo(req, corpo));
+    if (corpo.acao === 'remover_anexo') return resposta(200, await removerAnexo(req, corpo));
     if (corpo.acao === 'fotos') return resposta(200, await fotos(req));
     if (corpo.acao === 'retencao') return resposta(200, await retencao(req));
     throw new ErroDoc(400, 'DADOS_INVALIDOS', 'Ação desconhecida');

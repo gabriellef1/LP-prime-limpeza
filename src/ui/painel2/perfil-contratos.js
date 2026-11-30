@@ -12,6 +12,7 @@ import { icone } from './icones.js';
 import { botao, esqueleto, modal, erroBloco, fotoUrl } from './componentes.js';
 import { paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 import { linkDeAceite } from './agendar-interno.js';
+import { blocoAnexos } from './anexos.js';
 
 const nomeServ = (s) => SERVICOS[s]?.titulo || (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, ' ') : '—');
 const horas = (min) => (min ? `${Math.round(min / 6) / 10}h`.replace('.', ',') : '');
@@ -44,6 +45,7 @@ export async function contratosDaCliente(alvo, clienteId, ctx) {
         el('td', {}, [menuAcoes(x.titulo, [
           x.aceito_em ? ['Consultar evidências', () => evidencias(x)] : null,
           x.tipo === 'termo' ? ['Visualizar termo', () => { window.open(url('condicoes/'), '_blank', 'noopener'); }] : null,
+          x.tipo === 'personalizado' ? ['PDF do contrato', () => modal({ titulo: `PDF: ${x.titulo}`, corpo: blocoAnexos({ contexto: 'contrato', refId: x.id, aceita: 'pdf', podeEnviar: admin, rotulo: 'Anexar PDF', max: 3 }) })] : null,
           x.tipo === 'personalizado' && ['pendente', 'enviado'].includes(x.situacao) ? ['Registrar envio', () => acaoContrato(x, 'registrar_envio')] : null,
           x.tipo === 'personalizado' && ['pendente', 'enviado'].includes(x.situacao) && admin ? ['Registrar aceite formalizado fora do sistema', () => aceiteExterno(x)] : null,
           x.tipo === 'personalizado' && ['pendente', 'enviado'].includes(x.situacao) && admin ? ['Cancelar', () => acaoContrato(x, 'cancelar')] : null,
@@ -175,7 +177,7 @@ export async function reclamacoesDaCliente(alvo, clienteId, ctx) {
         ['Profissionais', x.profissionais.map((d) => d.nome).join(', ') || '—'], ['Origem', `${ORIGEM_R[x.origem]}${x.canal ? ` (${x.canal})` : ''}`], ['Recebida em', formatarInstante(x.recebidoEm)], ['Registrada em', `${formatarInstante(x.registradoEm)}${x.registradoPorNome ? ` por ${x.registradoPorNome}` : ''}`],
         ['Prazo da reclamação', prazo.texto], ['Gravidade', x.gravidade || 'Não classificada']].map(([k, v]) => el('div', {}, [el('dt', { text: k }), el('dd', { text: v })])))]),
       sec('Relato', [txt(x.descricao), ...(x.notasInternas || []).filter((n) => n.acao === 'complemento').map((n) => el('p', { class: 'p-sec ct-quebra', text: `Complemento (${formatarInstante(n.em)}): ${n.texto}` }))]),
-      sec('Evidências', [el('p', { class: 'p-sec', text: x.fotos ? `${x.fotos} foto(s) enviada(s) pela cliente. Abrir pela tela de Ocorrências.` : 'Sem fotos.' })]),
+      sec('Evidências', [blocoAnexos({ contexto: 'reclamacao', refId: x.id, aceita: 'foto', rotulo: 'Anexar fotos (até 5, evidência interna)' }), x.fotoAntiga ? el('p', { class: 'p-sec', text: 'Há também a foto enviada pelo portal antes do novo envio (abrir pela tela de Ocorrências).' }) : null]),
       sec('Manifestação da profissional', [txt(x.manifestacaoProfissional)]),
       sec('Apuração interna', [txt(x.apuracao)]),
       sec('Tratativas', [(x.notasInternas || []).filter((n) => n.acao === 'tratativa').length ? el('ul', { class: 'p-lista' }, x.notasInternas.filter((n) => n.acao === 'tratativa').map((n) => el('li', { text: `${formatarInstante(n.em)} · ${n.por}: ${n.texto}` }))) : txt(null)]),

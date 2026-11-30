@@ -293,8 +293,10 @@ t.teste('P4: a cliente relata um problema com foto no acompanhamento; a Prime v√
   await c.p.getByRole('button', { name: 'Enviar para a Prime' }).click();
   await c.p.getByText('Recebemos seu relato. A Prime analisa e responde pelo WhatsApp.').waitFor();
   await c.ctx.close();
-  const [oc] = await sql('select id, foto_path is not null foto from public.ocorrencias where atendimento_id = $1', [at]);
-  assert.equal(oc.foto, true);
+  // fechamento (30/11): a foto do portal vai pros anexos (at√© 5), caminho gerado pelo servidor, nunca o nome original
+  const [oc] = await sql('select id from public.ocorrencias where atendimento_id = $1', [at]);
+  const fotos = await sql("select storage_path from public.anexos where contexto = 'reclamacao' and ref_id = $1 and situacao = 'ativo' and enviado_por_tipo = 'cliente'", [oc.id]);
+  assert.equal(fotos.length, 1); assert.ok(!fotos[0].storage_path.includes('porta'));
   const { ctx, p } = await pagina();
   await p.goto(`${BASE}painel/?aba=ocorrencias`);
   await semCarregando(p);

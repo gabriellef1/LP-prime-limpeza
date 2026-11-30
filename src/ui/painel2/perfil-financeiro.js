@@ -10,6 +10,7 @@ import { formatarBRL } from '../../domain/dinheiro.js';
 import { icone } from './icones.js';
 import { botao, esqueleto, modal, erroBloco, guardado, confirmar } from './componentes.js';
 import { indicador, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
+import { blocoAnexos } from './anexos.js';
 
 const SIT = { pago: ['Pago', 'selo-sucesso', 'ok'], aberto: ['Em aberto', 'selo-atencao', 'relogio'], atraso: ['Em atraso', 'selo-erro', 'alerta'], futura: ['Cobrança futura', 'selo-info', 'calendario'],
   estornado: ['Estornado', '', 'troca'], cancelado: ['Cancelado', '', 'fechar'], a_faturar: ['A faturar', 'selo-info', 'documento'], credito: ['Crédito da cliente', 'selo-sucesso', 'dolar'], aplicado: ['Crédito aplicado', '', 'ok'] };
@@ -100,7 +101,8 @@ export async function financeiroDaCliente(alvo, clienteId, ctx) {
       ['Valor', formatarBRL(x.valorCentavos)], ['Situação', st], ['Forma prevista', FORMA[x.formaPrevista] || '—'], ['Forma utilizada', x.formaEfetiva ? FORMA[x.formaEfetiva] : x.situacao === 'pago' ? 'Registrada pela equipe' : '—'],
       ['Pago em', x.pagoEm ? formatarData(x.pagoEm) : '—'], ['Envio da cobrança', x.envio?.situacao ? `${ENVIO[x.envio.situacao]}${x.envio.em ? `, ${String(x.envio.em).length > 10 ? formatarInstante(x.envio.em) : formatarData(x.envio.em)}` : ''}${x.envio.canal ? ` (${x.envio.canal})` : ''}` : '—'],
       x.estorno ? ['Estorno', `${formatarBRL(x.estorno.valorCentavos || x.valorCentavos)}: ${x.estorno.motivo || ''}`] : null].filter(Boolean);
-    modal({ titulo: descricao(x), corpo: el('dl', { class: 'p-numeros' }, pares.map(([k, v]) => el('div', {}, [el('dt', { text: k }), el('dd', { text: v })]))) });
+    modal({ titulo: descricao(x), corpo: el('div', { class: 'u-col' }, [el('dl', { class: 'p-numeros' }, pares.map(([k, v]) => el('div', {}, [el('dt', { text: k }), el('dd', { text: v })]))),
+      x.origem === 'cobranca' ? el('div', { class: 'u-col' }, [el('b', { text: 'Comprovante' }), blocoAnexos({ contexto: 'comprovante', refId: x.id, aceita: 'ambos', rotulo: 'Anexar comprovante', max: 3 })]) : null]) });
   }
   function registrarEnvio(x) {
     const canal = el('select', {}, [['whatsapp', 'WhatsApp'], ['email', 'E-mail'], ['telefone', 'Telefone'], ['presencial', 'Presencial'], ['outro', 'Outro']].map(([v, t]) => el('option', { value: v, text: t })));
