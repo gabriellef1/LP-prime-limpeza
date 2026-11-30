@@ -187,6 +187,8 @@ function aleatorio() {
     if (ctx.condicao.tipo === 'percentual') ctx.condicao.valor = int(1, 50);
   }
   if (rnd() < 0.1) ctx.faturamento = { prazoDias: int(0, 30) };
+  // definitivo 3.2: CEP fora da cobertura com autorização excepcional (e às vezes de um CEP atendido, que não muda nada)
+  if (rnd() < 0.3) ctx.autorizacoesCep = { [um(['01000000', '30140071', '99999999'])]: um([0, 1500, 3000]) };
   return { p, ctx };
 }
 

@@ -19,7 +19,7 @@ import { registrarFunil } from '../../observabilidade.js';
 import { toast } from '../../toast.js';
 import { mensagemErro } from '../../acoes.js';
 import { caracteristicasPadrao } from './passo-local.js';
-import { estado, salvar, logada, novoRascunho, trocarRascunho } from './estado.js';
+import { paraServidor, estado, salvar, logada, novoRascunho, trocarRascunho } from './estado.js';
 import { passoServico } from './passo-servico.js';
 import { passoIdentificacao, passoCadastro } from './passo-identificacao.js';
 import { passoEndereco } from './passo-endereco.js';
@@ -52,6 +52,7 @@ const ctx = {
   entrou() {
     ctx.enderecos = null; const r = estado(); r.identificacao = 'cliente'; r.ticket = ''; salvar(); irPara('endereco');
     api.obterMeuCadastro().then((c) => { ctx.tipoCliente = c?.tipo || ''; if (estado().passo === 'endereco' && estado().segmento === 'empresa') render(); }).catch(() => {}); // definitivo 2.4
+    retomarRascunho().then((trocou) => { if (trocou) { ctx.enderecos = null; render(); } }); // definitivo 22.2
   },
   servicoMudou() { const r = estado(); Object.assign(r, { caracteristicas: {}, duracaoHoras: 0, duracaoManual: false, cienteMenor: false, cienteFinal: false, justificativa: '' }); },
   segmentoMudou(v) {
@@ -72,12 +73,13 @@ function falta(passo) {
     case 'cadastro': return logada() || r.ticket ? null : 'Conclua o cadastro';
     case 'endereco': {
       if (r.endereco.modo === 'salvo') return r.endereco.id ? null : 'Escolha o endereço';
-      if (r.endereco.cepSituacao !== 'atendida') return 'Informe um CEP atendido';
+      // definitivo 3.2: 'autorizada' = CEP fora da cobertura liberado pelo código da Prime
+      if (!['atendida', 'autorizada'].includes(r.endereco.cepSituacao)) return 'Informe um CEP atendido';
       const tipos = ctx.conteudo.tiposImovel[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
       const e = V.validarEnderecoV3(r.endereco.novo, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE);
       if (Object.keys(e).length) return Object.values(e)[0];
       const reg = regiaoV3(r.endereco.novo, CFG);
-      if (!reg || reg.sobConsulta) return T3.foraArea;
+      if ((!reg || reg.sobConsulta) && r.endereco.cepSituacao !== 'autorizada') return T3.foraArea;
       return r.endereco.uso ? null : 'Escolha como deseja utilizar este endereço';
     }
     case 'local': return faltaLocal();
@@ -146,6 +148,58 @@ async function recomecar() {
   document.getElementById('titulo-passo')?.focus?.();
   window.scrollTo?.({ top: 0 });
 }
+/** Definitivo 22.1: a cada etapa válida, o rascunho vai pro servidor (só com identidade: sessão ou ticket do cadastro novo). */
+function salvarNoServidor() {
+  const r = estado();
+  if (!logada() && !r.ticket) return;
+  api.salvarRascunho({ ...(logada() ? {} : { ticket: r.ticket }), etapa: r.passo, rascunho: paraServidor(r) }).catch(() => { /* segue: o aparelho guarda o resto */ });
+}
+
+/**
+ * Definitivo 22.2: depois da identificação (login ou ticket do próprio cadastro), o rascunho do servidor volta. Mesmo
+ * rascunho (mesma chave): completa o que o aparelho não guarda (endereços). Outro: pergunta "Continuar de onde parei" ou
+ * "Iniciar nova solicitação".
+ */
+async function retomarRascunho() {
+  const r = estado();
+  if (!logada() && !r.ticket) return false;
+  let srv = null;
+  try { srv = await api.meuRascunho(logada() ? {} : { ticket: r.ticket }); } catch { return false; }
+  if (!srv?.dados) return false;
+  if (srv.dados.chave === r.chave) {
+    const d = srv.dados;
+    if (r.endereco.modo === 'novo' && !r.endereco.novo.cep && d.endereco?.novo) Object.assign(r.endereco, { novo: d.endereco.novo, apelido: d.endereco.apelido || '', cepSituacao: d.endereco.cepSituacao || '' });
+    if ((d.enderecosExtras || []).length) r.enderecosExtras = d.enderecosExtras.map((e, i) => (r.enderecosExtras[i]?.cep ? r.enderecosExtras[i] : e));
+    if (d.origem) r.origem = { ...r.origem, quemIndicou: r.origem.quemIndicou || d.origem.quemIndicou || '', outroQual: r.origem.outroQual || d.origem.outroQual || '' };
+    salvar();
+    return false;
+  }
+  if (!srv.etapa || srv.etapa === 'servico') return false;
+  const continuar = await escolherRetomada(srv.etapa);
+  if (continuar === 'continuar') {
+    trocarRascunho({ ...novoRascunho(), ...srv.dados, ticket: r.ticket, ticketEm: r.ticketEm, chaveCadastro: r.chaveCadastro, contato: r.contato, passo: srv.etapa });
+    return true;
+  }
+  if (continuar === 'nova') { try { await api.descartarRascunho(logada() ? {} : { ticket: r.ticket }); } catch { /* fica pra depois */ } }
+  return false;
+}
+function escolherRetomada(etapa) {
+  return new Promise((resolver) => {
+    let res = '';
+    const nova = el('button', { type: 'button', class: 'btn btn-secundario', dataset: { acao: 'iniciar-nova' }, text: T3.retomadaNova });
+    const cont = el('button', { type: 'button', class: 'btn btn-primario', dataset: { acao: 'continuar-rascunho' }, text: T3.retomadaContinuar });
+    const d = el('dialog', { class: 'dialogo-confirmar', 'aria-labelledby': 'retomada-titulo', role: 'alertdialog', dataset: { dialogo: 'retomada' } }, [
+      el('h2', { id: 'retomada-titulo', text: T3.retomadaTitulo }), el('p', { text: T3.retomadaApoio }),
+      el('p', { class: 'mudo', dataset: { etapa } }, [el('strong', { text: 'Solicitação em andamento' }), el('br'), `Última etapa preenchida: ${T3.etapas[(ETAPA[etapa] || 1) - 1]}`]),
+      el('div', { class: 'dialogo-acoes acoes-retomada' }, [cont, nova]),
+    ]);
+    nova.addEventListener('click', () => { res = 'nova'; d.close(); });
+    cont.addEventListener('click', () => { res = 'continuar'; d.close(); });
+    d.addEventListener('close', () => { d.remove(); resolver(res); });
+    document.body.append(d); d.showModal(); cont.focus();
+  });
+}
+
 function avancar() {
   const r = estado();
   const ativos = passosAtivos();
@@ -154,9 +208,11 @@ function avancar() {
     const pendente = ativos.slice(i + 1).find((p) => p !== 'revisao' && falta(p));
     irPara(pendente || 'revisao');
     if (!pendente) { r.retornarRevisao = false; salvar(); }
+    salvarNoServidor();
     return;
   }
   irPara(ativos[i + 1] || 'revisao');
+  salvarNoServidor(); // grava com a etapa alcançada
 }
 window.addEventListener('popstate', (ev) => {
   const p = ev.state?.passo;
@@ -217,6 +273,7 @@ export async function iniciar() {
     try { ctx.enderecos = await api.meusEnderecos(); } catch { ctx.enderecos = null; }
     try { ctx.tipoCliente = (await api.obterMeuCadastro())?.tipo || ''; } catch { ctx.tipoCliente = ''; } // definitivo 2.4
   }
+  await retomarRascunho(); // definitivo 22.2
   let r = estado();
   const q = new URLSearchParams(location.search);
   const servico = q.get('servico');

@@ -204,6 +204,8 @@ t.teste('recarregar no meio da solicitação mantém o passo e os dados; voltar 
   const p = await contexto(390);
   await entrarComo(p, 'cliente', x); await p.waitForURL(/minha-conta\//);
   await fluxoV3(p, D2, { ate: 'local', metragem: '52' });
+  // definitivo 22: o endereço volta do rascunho do servidor (o aparelho não guarda dado pessoal): espera o salvamento da etapa
+  await p.waitForFunction(async () => { const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href); return (await api.meuRascunho({}))?.etapa === 'local'; }, null, { timeout: 15000, polling: 500 });
   await p.reload(); await p.waitForSelector('[data-passo=local]');
   assert.equal(await p.inputValue('#metragem'), '52', 'metragem mantida depois de recarregar');
   await V3.marcar(p, 'animais', 'nao'); await V3.marcar(p, 'localRefeicao', 'sim');

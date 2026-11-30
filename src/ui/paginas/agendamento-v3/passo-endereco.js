@@ -81,7 +81,7 @@ async function validarEndereco(ctx, raiz) {
     if (!reg || reg.sobConsulta) return `${T3.foraArea} ${T3.foraAreaContato}`;
     return true;
   }
-  if (r.endereco.cepSituacao !== 'atendida') {
+  if (!['atendida', 'autorizada'].includes(r.endereco.cepSituacao)) {
     const cep = raiz.querySelector('#cep');
     if (V.soDigitos(cep?.value).length !== 8) { cep?.focus(); return 'Informe o CEP com 8 números'; }
     return r.endereco.cepSituacao === 'nao_atendida' ? T3.foraArea : 'Aguarde a verificação do CEP';
@@ -108,6 +108,42 @@ async function validarEndereco(ctx, raiz) {
   return true;
 }
 
+/**
+ * Definitivo 3.2: "Entrei em contato com a Prime" registra o pedido de autorização (a equipe vê no "Precisa de você", com
+ * cliente, CEP e cidade; nada de endereço completo) e abre o campo do código. O código é individual, deste CEP, vale 24
+ * horas e uma vez; a resposta é a mesma pra código errado ou vencido. Usado também no imóvel novo dentro do pacote.
+ */
+export function blocoCodigoCep(ctx, endereco, aoLiberar) {
+  const r = estado();
+  const caixa = el('div', { class: 'codigo-cep' });
+  const quem = () => (logada() ? {} : { ticket: r.ticket });
+  const abrir = el('button', { type: 'button', class: 'btn btn-secundario btn-p', dataset: { acao: 'entrei-em-contato' }, text: T3.entreiEmContato });
+  const campoCod = campo({ id: `codigo-cep-${endereco.cep}`, rotulo: T3.codigoAutorizacao, attrs: { maxlength: 12, autocomplete: 'off', autocapitalize: 'characters', inputmode: 'text' } });
+  const usar = el('button', { type: 'button', class: 'btn btn-primario btn-p', dataset: { acao: 'usar-codigo' }, text: T3.usarCodigo });
+  const msg = el('p', { class: 'erro-campo', 'aria-live': 'polite' });
+  const mostrarCampo = () => { trocar(caixa, el('p', { text: T3.codigoInstrucao }), el('div', { class: 'cupom-linha' }, [campoCod.raiz, usar]), msg); campoCod.input.focus(); };
+  abrir.addEventListener('click', async () => {
+    abrir.disabled = true;
+    try {
+      const a = await api.solicitarAutorizacaoCep({ ...quem(), cep: endereco.cep, cidade: endereco.cidade, uf: endereco.uf, bairro: endereco.bairro });
+      if (a?.situacao === 'validada') { aoLiberar(); return; }
+      mostrarCampo();
+    } catch (e) { msg.textContent = mensagemErro(e); abrir.disabled = false; trocar(caixa, abrir, msg); }
+  });
+  usar.addEventListener('click', async () => {
+    const cod = campoCod.input.value.trim();
+    if (!cod) { msg.textContent = 'Informe o código.'; return; }
+    usar.disabled = true; msg.textContent = '';
+    try {
+      const res = await api.validarCodigoCep({ ...quem(), cep: endereco.cep, codigo: cod });
+      if (res?.ok) { aoLiberar(res); return; }
+      msg.textContent = T3.codigoInvalido;
+    } catch (e) { msg.textContent = mensagemErro(e); } finally { usar.disabled = false; }
+  });
+  trocar(caixa, abrir, msg);
+  return caixa;
+}
+
 /** CEP + campos do endereço novo + uso (salvar / só neste atendimento). */
 function formularioNovo(ctx, redesenhar) {
   const r = estado();
@@ -121,11 +157,16 @@ function formularioNovo(ctx, redesenhar) {
     if (r.endereco.cepSituacao === 'atendida') {
       trocar(status, el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: T3.cepAtendido })); // definitivo 3.1
       desenharDetalhes();
+    } else if (r.endereco.cepSituacao === 'autorizada') {
+      // definitivo 3.2: o código da Prime liberou ESTE CEP pra esta solicitação, com o adicional regional definido pela equipe
+      trocar(status, el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'autorizada' }, text: T3.cepAutorizado }));
+      desenharDetalhes();
     } else if (r.endereco.cepSituacao === 'nao_atendida') {
       trocar(detalhes);
       trocar(status, el('div', { class: 'alerta alerta-info', dataset: { regiao: 'nao-atendida' } }, [
         el('p', { class: 'forte', text: T3.foraArea }), el('p', { text: T3.foraAreaContato }),
         el('div', { class: 'acoes' }, [botaoWhatsAppManual({ texto: `Olá! Gostaria de confirmar se a Prime atende o CEP ${V.mascaraCEP(n.cep)}${n.cidade ? ` (${n.cidade})` : ''}.`, rotulo: T3.falarComPrime, contexto: 'fora-area' })]),
+        blocoCodigoCep(ctx, n, () => { r.endereco.cepSituacao = 'autorizada'; salvar(); mostrar(); }),
       ]));
     } else if (r.endereco.cepSituacao === 'manual') {
       trocar(detalhes);

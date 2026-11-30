@@ -27,6 +27,12 @@ import { totalPecas } from './passo-local.js';
 import { linhasDeValor } from './valores.js';
 
 const brl = (c) => formatarBRL(c).replace('R$ ', 'R$');
+/** Impressão (FNV-1a, 2 x 32 bits) do conteúdo do envio: compara "mudou ou não" sem guardar o conteúdo no aparelho. */
+function resumoConteudo(t) {
+  let a = 0x811c9dc5; let b = 0x01000193 ^ t.length;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519); }
+  return `${(a >>> 0).toString(16)}${(b >>> 0).toString(16)}`;
+}
 const ORDINAIS = ['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta', 'sétima', 'oitava', 'nona', 'décima'];
 export { linhasDeValor };
 
@@ -216,7 +222,7 @@ export function passoRevisao(ctx) {
     // desabilita na hora (item 55): duplo clique não envia duas vezes; a chave repete o mesmo envio se a resposta se perder
     enviar.disabled = true; enviar.setAttribute('aria-busy', 'true'); erroGeral.hidden = true;
     const dados = { ...dadosBase(), origem: r.origem.origem ? r.origem : undefined, aceite: { condicoes: VERSAO_CONDICOES, legal: VERSAO_LEGAL, leuTermos: true }, valorEsperadoCentavos: cot.totalCentavos };
-    const conteudo = JSON.stringify(dados);
+    const conteudo = resumoConteudo(JSON.stringify(dados)); // só uma impressão do conteúdo vai pro aparelho (o conteúdo tem endereço)
     if (r.chaveConteudo !== conteudo) { r.chave = novaChave(); r.chaveConteudo = conteudo; salvar(); }
     try {
       const res = await api.solicitarV3(dados, { chave: r.chave });

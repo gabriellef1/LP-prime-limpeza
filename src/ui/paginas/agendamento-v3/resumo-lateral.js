@@ -11,7 +11,7 @@ import { rotuloData } from './passo-datas.js';
 function endereco(r, ctx) {
   if (r.endereco.modo === 'salvo') { const e = (ctx.enderecos || []).find((x) => x.id === r.endereco.id); return e ? enderecoEmLinha(e) : ''; }
   const n = r.endereco.novo || {};
-  return n.logradouro && n.numero && r.endereco.cepSituacao === 'atendida' ? enderecoEmLinha(n) : '';
+  return n.logradouro && n.numero && ['atendida', 'autorizada'].includes(r.endereco.cepSituacao) ? enderecoEmLinha(n) : '';
 }
 
 export function resumoLateral(ctx) {

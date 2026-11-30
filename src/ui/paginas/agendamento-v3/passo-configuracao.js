@@ -17,7 +17,7 @@ import { caracteristicasPadrao, caracteristicasParaEnvio } from './passo-local.j
 import * as V from '../../../domain/validacao.js';
 import { estado, salvar, logada, vazioEndereco, pfComImovelEmpresarial } from './estado.js';
 import { linhas, resolverEndereco } from './pedido.js';
-import { enderecoEmLinha } from './passo-endereco.js';
+import { enderecoEmLinha, blocoCodigoCep } from './passo-endereco.js';
 import { rotuloData, horariosDaData } from './passo-datas.js';
 
 const P = CFG.PRECOS;
@@ -60,7 +60,7 @@ export function faltaConfiguracao(ctx) {
       const er = e ? V.validarEnderecoV3(e, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE) : { cep: 'Informe o CEP' };
       if (Object.keys(er).length) return `${l.rotulo}: ${Object.values(er)[0]}`;
       const reg = regiaoV3(e, CFG);
-      if (!reg || reg.sobConsulta) return `${l.rotulo}: ${T3.foraArea}`;
+      if ((!reg || reg.sobConsulta) && !e.autorizada) return `${l.rotulo}: ${T3.foraArea}`;
       if (!e.uso) return `${l.rotulo}: escolha como deseja utilizar este endereço`;
       if (r.modalidade === 'pacote' && e.uso === 'unico') return `${l.rotulo}: ${T3.enderecoEventualPacote}`;
       if (!imovelPronto(e, l.servico)) return `${l.rotulo}: conclua o cadastro do imóvel (${T3.concluirImovel})`;
@@ -190,11 +190,18 @@ export function passoConfiguracao(ctx) {
       Object.assign(e, { logradouro: res.logradouro, bairro: res.bairro, cidade: res.cidade, uf: res.uf || 'MG' });
       salvar();
       const reg = regiaoV3(e, CFG);
-      if (!reg || reg.sobConsulta) { trocar(status, el('p', { class: 'alerta alerta-info', dataset: { regiao: 'nao-atendida' }, text: `${T3.foraArea} ${T3.foraAreaContato}` })); return; }
+      e.autorizada = false;
+      if (!reg || reg.sobConsulta) {
+        // 3.2 também no imóvel novo do pacote: cada endereço passa pela própria validação
+        trocar(status, el('div', { class: 'alerta alerta-info', dataset: { regiao: 'nao-atendida' } }, [el('p', { text: `${T3.foraArea} ${T3.foraAreaContato}` }),
+          blocoCodigoCep(ctx, e, () => { e.autorizada = true; salvar(); desenhar(); })]));
+        return;
+      }
       desenhar();
     });
     const partes = [cep.raiz, status];
-    if (e.cidade && regiaoV3(e, CFG) && !regiaoV3(e, CFG).sobConsulta) {
+    const cobertura = (x) => x.autorizada || (regiaoV3(x, CFG) && !regiaoV3(x, CFG).sobConsulta);
+    if (e.cidade && cobertura(e)) {
       const c = {
         logradouro: campo({ id: `rua-${chaveLinha}`, rotulo: 'Rua', valor: e.logradouro, attrs: { maxlength: 120 } }),
         numero: campo({ id: `num-${chaveLinha}`, rotulo: 'Número', valor: e.numero, attrs: { maxlength: 10 } }),
@@ -209,7 +216,7 @@ export function passoConfiguracao(ctx) {
       }
       for (const kk of Object.keys(c)) if (kk !== 'tipoImovel') c[kk].input.addEventListener('input', () => { e[kk] = c[kk].input.value; salvar(); });
       c.tipoImovel.input.addEventListener('change', () => { e.tipoImovel = c.tipoImovel.input.value; salvar(); desenhar(); });
-      partes.push(el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: T3.cepAtendido }), ...Object.values(c).map((x) => x.raiz));
+      partes.push(e.autorizada ? el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'autorizada' }, text: T3.cepAutorizado }) : el('p', { class: 'alerta alerta-ok', dataset: { regiao: 'atendida' }, text: T3.cepAtendido }), ...Object.values(c).map((x) => x.raiz));
       if (e.tipoImovel === 'Outro') {
         const o = campo({ id: `tipo-outro-${chaveLinha}`, rotulo: T3.tipoImovelOutro, valor: e.tipoImovelOutro, attrs: { maxlength: 40 } });
         o.input.addEventListener('input', () => { e.tipoImovelOutro = o.input.value; salvar(); });

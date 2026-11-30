@@ -219,6 +219,82 @@ t.teste('V2 endereço: CEP fora da área (texto do item 6 + "Falar com a Prime",
   assert.deepEqual(p.erros, []);
 });
 
+t.teste('C 3.2: CEP fora da cobertura: "Entrei em contato com a Prime", código individual do CEP (errado e certo), adicional regional na revisão, uso único', async () => {
+  const p = await novaPagina(375);
+  await ateIdentificacao(p); await cadastroNovo(p);
+  await p.fill('#cep', '35400000'); await p.waitForSelector('[data-regiao=nao-atendida]');
+  await p.getByRole('button', { name: 'Entrei em contato com a Prime' }).click();
+  await p.waitForSelector('input[id^=codigo-cep-]');
+  // a equipe vê no "Precisa de você" (cliente, CEP, situação) e gera o código com o adicional, sem digitar endereço
+  const api = (fn, ...args) => p.evaluate(async ({ fn, args }) => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href);
+    return api[fn](...args);
+  }, { fn, args });
+  const pend = await api('painelPendencias', { sessao: { ator: 'prime' } });
+  const item = pend.itens.find((x) => x.tipo === 'autorizacao_cep');
+  assert.ok(item && /35400-000/.test(item.sub), 'pendência com o CEP');
+  const g = await api('gerarCodigoCep', item.ref.autorizacaoId, { taxaCentavos: 3500 }, { sessao: { ator: 'prime' }, chave: 'gera-cep-0001' });
+  assert.match(g.codigo, /^[A-Z2-9]{8}$/);
+  await p.fill('input[id^=codigo-cep-]', 'ERRADO12'); await p.getByRole('button', { name: 'Usar código' }).click();
+  await p.waitForFunction(() => /Código inválido ou vencido/.test(document.querySelector('.codigo-cep')?.innerText || ''));
+  await p.fill('input[id^=codigo-cep-]', g.codigo.toLowerCase()); await p.getByRole('button', { name: 'Usar código' }).click();
+  await p.waitForSelector('[data-regiao=autorizada]');
+  assert.equal(await p.locator('[data-regiao=autorizada]').innerText(), T3.cepAutorizado);
+  await p.fill('#numero', '7'); await p.selectOption('#tipoImovel', 'Casa'); await marcar(p, 'usoEndereco', 'salvar');
+  await continuar(p); await p.waitForSelector('[data-passo=local]');
+  await p.fill('#metragem', '45'); await p.getByRole('button', { name: 'Aumentar quartos' }).click();
+  await marcar(p, 'animais', 'nao'); await marcar(p, 'localRefeicao', 'sim'); await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
+  await marcar(p, 'modalidade', 'avulsa'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await escolherData(p, diaUtil(4)); await horario(p, 'horario', '09', '00');
+  await continuar(p); await p.waitForSelector('[data-valor=total]');
+  assert.match(await p.locator('[data-bloco=valores]').innerText(), /Adicional de deslocamento, Adicional regional autorizado[\s\S]*\+ R\$35,00/);
+  assert.equal(await p.locator('[data-valor=total]').textContent(), 'R$210,00');
+  await aceitarEEnviar(p);
+  // uso único: o mesmo código não vale de novo
+  const de2 = await p.evaluate(async () => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href);
+    const l = await api.autorizacoesCepPendentes({ sessao: { ator: 'prime' } });
+    return l.length;
+  });
+  assert.equal(de2, 0, 'saiu do "Precisa de você" depois de usada');
+  assert.deepEqual(p.erros, []);
+});
+
+t.teste('C 22: rascunho no servidor a cada etapa; recarregar devolve o endereço; outro aparelho, depois de entrar, vê "Encontramos uma solicitação não concluída."', async () => {
+  const p = await novaPagina(1440);
+  const email = `rasc-${Date.now()}@exemplo.com`;
+  await ateIdentificacao(p); await cadastroNovo(p, { email, cpf: '71460163079' });
+  await enderecoNovo(p); await continuar(p); await p.waitForSelector('[data-passo=local]');
+  // no aparelho: nada de endereço; no servidor: o rascunho com a etapa
+  assert.ok(!(await p.evaluate(() => localStorage.getItem('prime.rascunho.agendamento.v3'))).includes('Rua Fictícia'), 'endereço fora do aparelho');
+  await p.waitForFunction(async () => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href);
+    const t = JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).ticket;
+    const r = await api.meuRascunho({ ticket: t });
+    return r?.etapa === 'local' && r.dados.endereco.novo.logradouro === 'Rua Fictícia' && !JSON.stringify(r).includes('71460163079');
+  });
+  await p.fill('#metragem', '45'); await p.getByRole('button', { name: 'Aumentar quartos' }).click();
+  await marcar(p, 'animais', 'nao'); await marcar(p, 'localRefeicao', 'sim'); await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
+  await p.reload(); await p.waitForSelector('[data-passo=modalidade]');
+  await marcar(p, 'modalidade', 'avulsa'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await escolherData(p, diaUtil(4)); await horario(p, 'horario', '09', '00');
+  await continuar(p); await p.waitForSelector('[data-valor=total]');
+  assert.match(await p.locator('[data-bloco=atendimentos]').innerText(), /Rua Fictícia, 100/, 'endereço voltou do servidor depois de recarregar');
+  // "outro aparelho": sem o rascunho local; entra com e-mail e senha (identidade verificada) e escolhe continuar
+  await p.evaluate(() => localStorage.removeItem('prime.rascunho.agendamento.v3'));
+  await p.goto(URL_V3()); await p.waitForSelector('[data-passo=servico]');
+  await marcar(p, 'segmento', 'residencial'); await marcar(p, 'servico', 'residencial'); await continuar(p); await p.waitForSelector('[data-passo=identificacao]');
+  await marcar(p, 'identificacao', 'cliente'); await p.waitForSelector('#entrar-identificador');
+  await p.fill('#entrar-identificador', email); await p.fill('#entrar-senha', '714601');
+  await p.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await p.waitForSelector('dialog[data-dialogo=retomada]');
+  assert.match(await p.locator('dialog[data-dialogo=retomada]').innerText(), /Encontramos uma solicitação não concluída\.[\s\S]*Última etapa preenchida: (Data e horário|Revisão)[\s\S]*Continuar de onde parei[\s\S]*Iniciar nova solicitação/);
+  await foto(p, '14-rascunho');
+  await p.getByRole('button', { name: 'Continuar de onde parei' }).click();
+  await p.waitForSelector('[data-valor=total]');
+  assert.deepEqual(p.erros, []);
+});
+
 t.teste('V2 empresarial: tipos de imóvel empresariais; responsável com nome completo e CNPJ', async () => {
   const p = await novaPagina(1440);
   await ateIdentificacao(p, { segmento: 'empresa', servico: 'empresarial' });
@@ -244,8 +320,9 @@ t.teste('V2 voltar do navegador e recarregar mantêm o rascunho (sem CPF); deep 
   await p.goto(URL_V3()); await p.waitForSelector('[data-passo=identificacao]');
   await marcar(p, 'identificacao', 'novo'); await continuar(p); await p.waitForSelector('[data-passo=cadastro]');
   await p.fill('#nome', 'Bia Rascunho'); await p.fill('#cpf', '52998224725');
+  // seção 6 do turno e 22: nada pessoal no aparelho (nome, telefone, e-mail, endereço); a etapa e as escolhas voltam
+  assert.ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Bia Rascunho'), 'nome fora do localStorage');
   await p.reload(); await p.waitForSelector('[data-passo=cadastro]');
-  assert.equal(await p.locator('#nome').inputValue(), 'Bia Rascunho');
   assert.equal(await p.locator('#cpf').inputValue(), '', 'CPF não volta do aparelho');
   await p.goBack(); await p.waitForSelector('[data-passo=identificacao]');
   assert.deepEqual(p.erros, []);
@@ -940,8 +1017,8 @@ t.teste('CEP: resposta atrasada do ViaCEP não sobrescreve o CEP digitado depois
   const p = await novaPagina(375, { atrasar: { 30130010: 1500 } });
   await ateIdentificacao(p); await cadastroNovo(p);
   await p.fill('#cep', '30130010'); await p.fill('#cep', '32010000');
-  const cidade = () => p.evaluate(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).endereco.novo.cidade);
-  await p.waitForSelector('[data-regiao=atendida]'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).endereco.novo.cidade === 'Contagem');
+  const cidade = () => p.locator('#cidade').inputValue();
+  await p.waitForSelector('[data-regiao=atendida]'); await p.waitForFunction(() => document.querySelector('#cidade')?.value === 'Contagem');
   await p.waitForTimeout(1800);
   assert.equal(await cidade(), 'Contagem', 'resposta velha não sobrescreve');
   await p.fill('#cep', '99999999'); await p.waitForSelector('#cidade-manual');

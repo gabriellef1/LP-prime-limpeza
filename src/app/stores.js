@@ -34,5 +34,9 @@ export const STORES = {
   vinculosFixos: { chave: 'id', indices: ['pedidoId'] },
   // autoagendamento definitivo 23.3: pedidos de alteração depois do envio (revisão da Prime)
   alteracoesPedido: { chave: 'id', indices: ['pedidoId'] },
+  // definitivo 3.2: autorização excepcional de CEP (código só em hash)
+  autorizacoesCep: { chave: 'id', indices: ['clienteId'] },
+  // definitivo 22: rascunho recuperável (um ativo por cliente)
+  rascunhos: { chave: 'id', indices: ['clienteId'] },
 };
 export const NOMES_STORES = Object.keys(STORES);

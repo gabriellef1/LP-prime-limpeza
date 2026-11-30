@@ -44,6 +44,10 @@ export async function entrarNoFluxo(p, identificador, senha) {
   await p.fill('#entrar-identificador', identificador); await p.fill('#entrar-senha', senha);
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
   await p.waitForSelector('[data-passo=endereco]', { timeout: 30000 });
+  // definitivo 22.2: se houver rascunho de outra visita, aparece "Encontramos uma solicitação não concluída." (os testes começam do zero)
+  if (await p.locator('dialog[data-dialogo=retomada]').waitFor({ timeout: 2500 }).then(() => true, () => false)) {
+    await p.getByRole('button', { name: 'Iniciar nova solicitação' }).click();
+  }
   await p.waitForFunction(() => !/Carregando seus endereços/.test(document.querySelector('[data-passo=endereco]')?.textContent || ''), null, { timeout: 30000 });
 }
 export async function enderecoNovo(p, { cep = '30130010', numero = '100', tipo = 'Apartamento', uso = 'salvar' } = {}) {

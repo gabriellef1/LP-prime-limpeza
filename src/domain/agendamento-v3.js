@@ -443,7 +443,10 @@ export function cotarV3(pedido, ctx, cfg) {
     } else if (a.data === hoje && RE_HORA.test(ctx.agora || '') && a.horaInicio <= ctx.agora) {
       problemas.push({ sequencia: seq, data: a.data, motivo: `o horário ${a.horaInicio} já passou. Escolha um horário mais tarde ou outra data` });
     }
-    const reg = regiaoV3(a.endereco, cfg);
+    let reg = regiaoV3(a.endereco, cfg);
+    // definitivo 3.2: CEP fora da cobertura com autorização excepcional já conferida entra com o adicional definido pela equipe
+    const cepA = String(a.endereco?.cep || '').replace(/\D/g, '');
+    if ((!reg || reg.sobConsulta) && objeto(ctx.autorizacoesCep) && Object.hasOwn(ctx.autorizacoesCep, cepA)) reg = { nome: 'Adicional regional autorizado', taxaCentavos: ctx.autorizacoesCep[cepA] };
     if (!reg) throw new ErroNegocio('REGIAO_NAO_ATENDIDA', `Ainda não realizamos agendamentos automáticos nessa região (${a.endereco.cidade || 'CEP'})`);
     if (reg.sobConsulta) throw new ErroNegocio('REGIAO_SOB_CONSULTA', `${reg.nome}: atendimento sob consulta. Fale com a Prime pelo WhatsApp.`);
     const tipo = P.tiposServico[a.servico];
