@@ -18,7 +18,7 @@ import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { T3, TIPOS_COM_UNIDADE } from '../../../config/agendamento-v3.js';
 import { regiaoV3 } from '../../../domain/agendamento-v3.js';
 import * as V from '../../../domain/validacao.js';
-import { estado, salvar, logada, vazioEndereco } from './estado.js';
+import { estado, salvar, logada, vazioEndereco, pfComImovelEmpresarial } from './estado.js';
 
 /** "Rua X, 10, ap 2 - Bairro, Cidade/UF" (uma linha, pro card e pra mensagem de remoção). */
 export function enderecoEmLinha(e) {
@@ -88,6 +88,11 @@ async function validarEndereco(ctx, raiz) {
   }
   const tipos = ctx.conteudo.tiposImovel[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
   const erros = V.validarEnderecoV3(r.endereco.novo, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE);
+  // 2.4: com CPF num atendimento empresarial, a razão social e o CNPJ do imóvel são pedidos
+  if (pfComImovelEmpresarial(ctx) && r.servico === 'empresarial') {
+    if (!String(r.endereco.novo.empresaRazaoSocial || '').trim() && !erros.empresaRazaoSocial) erros.empresaRazaoSocial = 'Informe a razão social';
+    if (!V.soDigitos(r.endereco.novo.empresaCnpj || '') && !erros.empresaCnpj) erros.empresaCnpj = 'Informe o CNPJ';
+  }
   if (Object.keys(erros).length) { aplicarErros(erros, ctx.camposEndereco || {}); return false; }
   if (r.endereco.substituindo) {
     const b = raiz.closest('form')?.querySelector('button[type=submit]');
@@ -172,6 +177,16 @@ function formularioNovo(ctx, redesenhar) {
       c.tipoImovelOutro.input.addEventListener('input', () => { n.tipoImovelOutro = c.tipoImovelOutro.input.value; salvar(); });
       trocar(outro, c.tipoImovelOutro.raiz);
     };
+    // definitivo 2.4 (visual-12): cliente PF num atendimento empresarial informa a empresa do imóvel (sem segundo cadastro)
+    let blocoEmpresa = null;
+    if (pfComImovelEmpresarial(ctx)) {
+      c.empresaRazaoSocial = campo({ id: 'empresaRazaoSocial', rotulo: 'Razão social', valor: n.empresaRazaoSocial || '', attrs: { autocomplete: 'organization', maxlength: 120, placeholder: 'Nome da empresa' } });
+      c.empresaCnpj = campo({ id: 'empresaCnpj', rotulo: 'CNPJ da empresa', valor: n.empresaCnpj || '', mascara: V.mascaraCNPJ, attrs: { autocomplete: 'off', maxlength: 18, placeholder: '00.000.000/0000-00' } });
+      for (const k of ['empresaRazaoSocial', 'empresaCnpj']) c[k].input.addEventListener('input', () => { n[k] = c[k].input.value; salvar(); });
+      blocoEmpresa = el('div', { class: 'endereco-extra bloco-empresa-imovel', dataset: { bloco: 'imovel-empresarial' } }, [
+        el('h4', { text: T3.imovelEmpresarialTitulo }), el('p', { class: 'mudo', text: T3.cadastroPrincipalPF }),
+        c.empresaRazaoSocial.raiz, c.empresaCnpj.raiz, el('p', { class: 'nota-discreta', text: T3.imovelEmpresarialNota })]);
+    }
     for (const k of ['logradouro', 'numero', 'complemento', 'bairro', 'pontoReferencia']) c[k].input.addEventListener('input', () => { n[k] = c[k].input.value; salvar(); });
     // definitivo 4.1: nos tipos com unidade o complemento passa a ser obrigatório (o rótulo avisa); casa e os demais seguem opcionais
     const comUnidade = ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE;
@@ -207,7 +222,7 @@ function formularioNovo(ctx, redesenhar) {
     }
     trocar(detalhes, el('h3', { class: 'subtitulo-passo', text: T3.tituloEndereco }),
       el('div', { class: 'grade-endereco' }, [c.logradouro.raiz, c.numero.raiz, c.complemento.raiz, c.bairro.raiz, c.cidade.raiz, c.uf.raiz, c.pontoReferencia.raiz, c.tipoImovel.raiz, outro]),
-      ...uso);
+      blocoEmpresa, ...uso);
   };
   const tituloCep = logada() || r.endereco.substituindo ? [el('h3', { class: 'subtitulo-passo', text: T3.tituloCep }), el('p', { class: 'sub-passo', text: T3.subCep })] : [];
   trocar(caixa, ...tituloCep, cep.raiz, status, detalhes);

@@ -240,6 +240,27 @@ async function enviarPeloTicket(pedido, extra = {}) {
 const pgs = (id) => sql(`select parcela, valor_centavos::int v, to_char(vence_em, 'YYYY-MM-DD') vence, to_char(marco_data, 'YYYY-MM-DD') marco, status, id from public.pagamentos where pedido_id = $1 order by vence_em`, [id]);
 const datasPacote = (n) => Array.from({ length: n }, (_, i) => somarDias(D1, 7 * i));
 
+t.teste('B 2.4, 9 e 10: PF pede atendimento empresarial com razão social e CNPJ no imóvel (sem segundo cadastro); ambientes próprios; sem animais', async () => {
+  const ped = PED({ segmento: 'empresa' }, { servico: 'empresarial', duracaoHoras: 2, caracteristicas: { metragem: 30, ambientes: { salasEscritorios: 1, circulacao: 2 } } });
+  const end = { ...ENDN, tipoImovel: 'Escritório', numero: String(900 + Math.floor(Math.random() * 90)), uso: 'salvar' };
+  const { ticket } = await cadastroComTicket();
+  const cot = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': end } } });
+  assert.ok(cot.ok, JSON.stringify(cot));
+  const sem = await rpcAnon('solicitar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': end }, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `b24-${randomUUID()}` });
+  assert.equal(sem.erro, 'DADOS_INVALIDOS'); assert.match(sem.detalhes, /razão social e o CNPJ/);
+  const cnpjRuim = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': { ...end, empresaRazaoSocial: 'Empresa Exemplo', empresaCnpj: '11222333000182' } } } });
+  assert.equal(cnpjRuim.erro, 'DADOS_INVALIDOS');
+  const comEmp = { ...end, empresaRazaoSocial: 'Empresa  Exemplo Ltda', empresaCnpj: '11.222.333/0001-81' };
+  const ok = await rpcAnon('solicitar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': comEmp }, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `b24-${randomUUID()}` });
+  assert.ok(ok.ok, JSON.stringify(ok));
+  const [e] = await sql(`select e.empresa_razao_social, e.empresa_cnpj, c.tipo from public.pedidos p join public.clientes c on c.id = p.cliente_id
+    join public.enderecos e on e.cliente_id = c.id and e.numero = $2 where p.id = $1`, [ok.ok.pedido.id, end.numero]);
+  assert.deepEqual(e, { empresa_razao_social: 'Empresa Exemplo Ltda', empresa_cnpj: '11222333000181', tipo: 'residencial' }, 'empresa no imóvel, cadastro continua PF');
+  // ambiente residencial no empresarial é recusado
+  const ruim = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: PED({ segmento: 'empresa' }, { servico: 'empresarial', caracteristicas: { metragem: 30, ambientes: { quartos: 2 } } }), enderecosNovos: { 'novo:0': comEmp } } });
+  assert.equal(ruim.erro, 'DADOS_INVALIDOS');
+});
+
 t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o número da solicitação; pagar confirma a diária', async () => {
   const r = await enviarPeloTicket(PED());
   const c01 = await mensagemDa('C01', r.pedidoId);

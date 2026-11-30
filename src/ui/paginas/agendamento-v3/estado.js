@@ -21,6 +21,7 @@ export function novoRascunho() {
     caracteristicas: {}, localRefeicao: null,
     duracaoHoras: 0, duracaoManual: false, cienteMenor: false, justificativa: '',
     cienteFinal: false, // definitivo 8.5 / 18.4: ciência na revisão quando a configuração final continua abaixo da estimativa
+    tipoCadastro: '', // definitivo 2.4: 'pf' ou 'pj' quando o atendimento é empresarial
     modalidade: '', frequencia: '', pagamentoPacote: '', datas: [], qtdDiarias: 4, qtdProfissionais: 2, horario: '', manterHorario: null, horarios: {},
     itens: {}, // V4: configuração por diária (data) ou por profissional (índice)
     cupom: '', cupomAplicado: '', origem: { origem: '', quemIndicou: '', outroQual: '' },
@@ -61,5 +62,7 @@ export function apagarRascunho() { try { localStorage.removeItem(LS); } catch { 
 export const mem = { cpf: '', dataNascimento: '' };
 
 export const logada = () => sessaoAtual()?.ator === 'cliente';
-export const empresa = () => r.segmento === 'empresa';
+export const empresa = () => r.segmento === 'empresa' && r.tipoCadastro !== 'pf';
+/** Definitivo 2.4: cadastro PF num atendimento empresarial (a empresa vai no imóvel). Logada: pelo tipo do cadastro. */
+export const pfComImovelEmpresarial = (ctx) => r.segmento === 'empresa' && (logada() ? ctx?.tipoCliente === 'residencial' : r.tipoCadastro === 'pf');
 export const passadoria = () => r.servico === 'passadoria';

@@ -13,7 +13,7 @@ import { sql, fecharSql, limparFicticios, emailTeste, cpfFicticio, entrar, criar
 import { somarDias } from '../src/domain/calendario.js';
 import { T3 } from '../src/config/agendamento-v3.js';
 import { CONFIG_PRECOS } from '../src/config/precos.js';
-import { diaUtil, continuar, marcar, titulo, escolherData, horario, semOverflow, inicio, cadastro, entrarNoFluxo, enderecoNovo, local, avulsa, aceitarEEnviar } from './lib-v3-pw.mjs';
+import { diaUtil, continuar, marcar, titulo, escolherData, horario, semOverflow, inicio, cadastro, entrarNoFluxo, enderecoNovo, local, avulsa, aceitarEEnviar, novoImovelNaDiaria } from './lib-v3-pw.mjs';
 
 const branch = execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim().replace(/[/_.]/g, '-').toLowerCase();
 const URL_ARG = process.argv.slice(2).find((a, i, l) => /^https?:/.test(a) && l[i - 1] !== '--so');
@@ -122,12 +122,7 @@ t.teste('3 profissionais no mesmo dia em endereços diferentes (uma em Contagem 
   await horario(p, 'horario', '08', '00'); await marcar(p, 'manterHorario', 'sim');
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]'); await semOverflow(p);
   for (const [i, cep, num] of [[1, '32010000', '9'], [2, '30140000', '55']]) {
-    const c = p.locator('details.card-config').nth(i);
-    if (await c.getAttribute('open') === null) await c.locator('summary').click();
-    await c.locator('select[id^=end-]').selectOption('outro');
-    await p.locator(`#cep-p${i}`).fill(cep); await c.locator('.endereco-extra [data-regiao=atendida]').waitFor({ timeout: 15000 });
-    await p.fill(`#num-p${i}`, num); await p.selectOption(`#tipo-p${i}`, 'Casa');
-    await p.locator(`input[name="uso-p${i}"][value="unico"]`).evaluate((x) => x.click());
+    await novoImovelNaDiaria(p, p.locator('details.card-config').nth(i), `p${i}`, { cep, numero: num, uso: 'unico', metragem: '45' });
   }
   await continuar(p); await p.waitForSelector('[data-valor=total]', { timeout: 30000 }); await semOverflow(p);
   assert.match(await valores(p), /Valor dos serviços \(3 profissionais\)[\s\S]*R\$525,00[\s\S]*Adicional de deslocamento, Contagem[\s\S]*\+ R\$10,00[\s\S]*Desconto por profissionais[\s\S]*– R\$20,00[\s\S]*R\$515,00/);
@@ -185,12 +180,8 @@ t.teste('pacote com endereço novo numa diária: aviso na configuração e flag 
   await horario(p, 'horario', '10', '00'); await marcar(p, 'manterHorario', 'sim');
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]');
   const datas = await p.evaluate(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).datas);
-  const c = p.locator('details.card-config').nth(1); await c.locator('summary').click();
-  await c.locator('select[id^=end-]').selectOption('outro');
-  await p.locator(`#cep-${datas[1]}`).fill('30140000'); await c.locator('.endereco-extra [data-regiao=atendida]').waitFor({ timeout: 15000 });
-  await p.fill(`#num-${datas[1]}`, '12'); await p.selectOption(`#tipo-${datas[1]}`, 'Casa');
-  // 5.2: no pacote o endereço novo precisa ser salvo (o eventual é recusado)
-  await p.locator(`input[name="uso-${datas[1]}"][value="salvar"]`).evaluate((x) => x.click());
+  // 15.2: imóvel novo cadastrado dentro da diária; 5.2: no pacote ele precisa ser salvo (o eventual é recusado)
+  await novoImovelNaDiaria(p, p.locator('details.card-config').nth(1), datas[1], { cep: '30140000', numero: '12', uso: 'salvar', metragem: '45' });
   await p.locator('[data-aviso=pacote-endereco-novo]').waitFor();
   await continuar(p); await p.waitForSelector('[data-valor=total]', { timeout: 30000 });
   const numero = await aceitarEEnviar(p);

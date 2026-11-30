@@ -259,6 +259,11 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     editarHorariosTrabalho: (d, o) => rpc('editar_horarios_trabalho', { p_dados: d, p_chave: o?.chave ?? null }, o),
     editarPassadoria: (d, o) => rpc('editar_passadoria', { p_dados: d, p_chave: o?.chave ?? null }, o),
     editarPesosAmbientes: (d, o) => rpc('editar_pesos_ambientes', { p_dados: d, p_chave: o?.chave ?? null }, o),
+    // definitivo 23.3: alteração depois do envio vai pra revisão da Prime
+    pedirAlteracao: (pedidoId, d, o) => rpc('pedir_alteracao', { p_pedido: uuid(pedidoId), p_dados: d, p_chave: o?.chave ?? null }, o),
+    listarAlteracoes: (pedidoId, o) => rpc('listar_alteracoes', { p_pedido: uuid(pedidoId) }, o),
+    alteracoesPendentes: (o) => rpc('alteracoes_pendentes', {}, o),
+    responderAlteracao: (id, d, o) => rpc('responder_alteracao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
     reprocessarEvento: (id, o) => rpc('reprocessar_evento', { p_dados: { id: uuid(id) }, p_chave: o?.chave ?? null }, o),
     registrarContatoManual: (d, o) => rpc('registrar_contato_manual', { p_dados: d, p_chave: o?.chave ?? null }, o),
     listarAtendimentos: (f = {}, o) => rpc('listar_atendimentos', { p_filtro: f }, o),

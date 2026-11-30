@@ -82,6 +82,12 @@ export function passoCadastro(ctx) {
   const k = r.contato;
   if (r.ticket) return cadastroConcluido(ctx);
   const c = {};
+  // definitivo 2.4: no atendimento empresarial a pessoa escolhe o cadastro (CNPJ ou CPF); com CPF a empresa vai no imóvel
+  const tipoCad = r.segmento === 'empresa' ? cardsEscolha({
+    nome: 'tipoCadastro', legenda: T3.tipoCadastro, valor: r.tipoCadastro || 'pj', colunas: 2,
+    opcoes: ['pj', 'pf'].map((k) => ({ valor: k, titulo: T3.tiposCadastro[k][0], sub: T3.tiposCadastro[k][1] })),
+    aoMudar: (v) => { r.tipoCadastro = v; salvar(); ctx.render(); },
+  }).raiz : null;
   if (empresa()) {
     c.responsavel = campo({ id: 'responsavel', rotulo: 'Nome completo do responsável', valor: k.responsavel, attrs: { autocomplete: 'name', maxlength: 120 } });
     c.razaoSocial = campo({ id: 'razaoSocial', rotulo: 'Razão social', valor: k.razaoSocial, attrs: { autocomplete: 'organization', maxlength: 120 } });
@@ -153,7 +159,7 @@ export function passoCadastro(ctx) {
   }
   if (ctx.errosPendentes) { const ep = ctx.errosPendentes; ctx.errosPendentes = null; queueMicrotask(() => aplicarErros(ep, c)); }
   const ordem = empresa() ? ['responsavel', 'razaoSocial', 'cnpj', 'telefone', 'email'] : ['nome', 'telefone', 'email', 'cpf', 'dataNascimento'];
-  const corpo = [];
+  const corpo = tipoCad ? [tipoCad] : [];
   for (const kk of ordem) { corpo.push(c[kk].raiz); if (kk === 'telefone') corpo.push(confirmacao); }
   corpo.push(blocoVerificacao());
   const m = moldura({

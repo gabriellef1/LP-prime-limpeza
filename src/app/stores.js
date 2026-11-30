@@ -32,5 +32,7 @@ export const STORES = {
   configPainel: { chave: 'chave', indices: [] },
   // Agenda e Escala: profissional fixa por dia da semana no pacote
   vinculosFixos: { chave: 'id', indices: ['pedidoId'] },
+  // autoagendamento definitivo 23.3: pedidos de alteração depois do envio (revisão da Prime)
+  alteracoesPedido: { chave: 'id', indices: ['pedidoId'] },
 };
 export const NOMES_STORES = Object.keys(STORES);

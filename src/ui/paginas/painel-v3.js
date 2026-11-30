@@ -74,7 +74,36 @@ export function detalhesSolicitacaoV3(p, c, atendimentos) {
     el('ul', { class: 'lista-v3' }, linhasAt),
     valores.length ? el('dl', { class: 'linhas-valor' }, valores.flatMap(([x, y]) => [el('dt', { text: x }), el('dd', { text: y })])) : null,
     el('p', { class: 'valor-total' }, [el('span', { text: 'Total: ' }), el('strong', { text: brl(cot.totalCentavos) })]),
+    blocoAlteracoes(p.id),
   ]);
+}
+
+const CAMPOS_ALTERACAO = { endereco: 'Endereço', data: 'Data', horario: 'Horário', servico: 'Serviço', duracao: 'Duração', quantidade: 'Quantidade de profissionais ou diárias' };
+export { CAMPOS_ALTERACAO };
+/**
+ * Definitivo 23.3: alterações pedidas depois do envio. A solicitação original não muda sozinha: a equipe ajusta pelo painel
+ * (remarcar, endereço etc., com o histórico de sempre) e marca a alteração como atendida ou recusada, com resposta.
+ */
+function blocoAlteracoes(pedidoId) {
+  const caixa = el('div', { class: 'alteracoes-pedido', dataset: { alteracoes: pedidoId } });
+  const desenhar = async () => {
+    let lista = [];
+    try { lista = await api.listarAlteracoes(pedidoId); } catch { trocar(caixa); return; }
+    if (!lista.length) { trocar(caixa); return; }
+    trocar(caixa, el('h4', { text: 'Alterações pedidas pela cliente' }), el('ul', { class: 'lista-v3' }, lista.map((a) => {
+      const resposta = campo({ id: `resp-${a.id}`, rotulo: 'Resposta para a cliente (opcional)', tipo: 'textarea', attrs: { maxlength: 500, rows: 2 } });
+      return el('li', { dataset: { alteracao: a.id, situacao: a.situacao } }, [
+        el('p', {}, [el('strong', { text: a.campos.map((k) => CAMPOS_ALTERACAO[k] || k).join(', ') }), ` · ${formatarInstante(a.criadoEm)}`]),
+        el('p', { text: a.descricao }),
+        a.situacao === 'pendente' ? el('div', {}, [resposta.raiz,
+          acao('Marcar como atendida', () => api.responderAlteracao(a.id, { situacao: 'atendida', resposta: resposta.input.value }), desenhar, 'btn-primario'),
+          acao('Recusar', () => api.responderAlteracao(a.id, { situacao: 'recusada', resposta: resposta.input.value }), desenhar)])
+          : el('p', { class: 'mudo', text: `${a.situacao === 'atendida' ? 'Atendida' : 'Recusada'}${a.resposta ? `: ${a.resposta}` : ''}` }),
+      ]);
+    })));
+  };
+  desenhar();
+  return caixa;
 }
 
 /** Parcelas do pedido v3: as geradas (status próprio) e a 2ª do pacote prevista pela agenda vigente. */

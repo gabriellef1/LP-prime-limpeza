@@ -249,7 +249,9 @@ begin
     perform privado.erro('DADOS_INVALIDOS', 'Seu cadastro é de empresa. Escolha o tipo de atendimento do seu cadastro ou fale com a Prime.');
   end if;
   if v_cli.tipo is distinct from 'empresa' and v_ped ->> 'segmento' = 'empresa'
-     and exists (select 1 from jsonb_array_elements(v_ped -> 'atendimentos') x where x ->> 'servico' = 'empresarial' and coalesce(x #>> '{endereco,empresaCnpj}', '') = '') then
+     and exists (select 1 from jsonb_array_elements(v_ped -> 'atendimentos') with ordinality x(a, o)
+                  join jsonb_array_elements(m -> 'refs') with ordinality y(rf, o2) on o2 = o
+                 where x.a ->> 'servico' = 'empresarial' and coalesce(y.rf #>> '{endereco,empresaCnpj}', '') = '') then
     perform privado.erro('DADOS_INVALIDOS', 'Informe a razão social e o CNPJ da empresa do imóvel.', '{"endereco.empresaCnpj": "Informe a razão social e o CNPJ da empresa do imóvel."}');
   end if;
   v_cfg := privado.cfg_v3();
@@ -333,3 +335,110 @@ begin
   perform privado.idem_gravar('solicitarV3', s, p_chave, v_conteudo, r);
   return r;
 end $$;
+
+-- ---------------------------------------------------------------- 23.3: alteração depois do envio vai pra revisão da Prime
+-- A cliente pede (o que mudar + descrição); a solicitação original NÃO muda e fica guardada (original). A Prime marca como
+-- atendida (depois de ajustar pelo painel, com o histórico de sempre) ou recusada, com resposta.
+create table if not exists public.pedidos_alteracoes (
+  id uuid primary key default gen_random_uuid(),
+  pedido_id uuid not null references public.pedidos (id),
+  cliente_id uuid not null references public.clientes (id),
+  campos text[] not null check (cardinality(campos) between 1 and 6 and campos <@ array['endereco', 'data', 'horario', 'servico', 'duracao', 'quantidade']),
+  descricao text not null check (char_length(descricao) between 3 and 500),
+  original jsonb not null,
+  situacao text not null default 'pendente' check (situacao in ('pendente', 'atendida', 'recusada')),
+  resposta text check (resposta is null or char_length(resposta) <= 500),
+  respondido_por uuid,
+  respondido_em timestamptz,
+  criado_em timestamptz not null default now(),
+  ficticio boolean not null default false
+);
+create index if not exists pedidos_alteracoes_pedido on public.pedidos_alteracoes (pedido_id);
+create index if not exists pedidos_alteracoes_pendentes on public.pedidos_alteracoes (criado_em) where situacao = 'pendente';
+alter table public.pedidos_alteracoes enable row level security;
+alter table public.pedidos_alteracoes force row level security;
+revoke all on public.pedidos_alteracoes from public, anon, authenticated;
+
+create or replace function privado.j_alteracao(a public.pedidos_alteracoes) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', a.id, 'pedidoId', a.pedido_id, 'campos', to_jsonb(a.campos), 'descricao', a.descricao, 'situacao', a.situacao,
+    'resposta', a.resposta, 'criadoEm', a.criado_em, 'respondidoEm', a.respondido_em, 'original', a.original)
+$$;
+
+create or replace function public.pedir_alteracao(p_pedido uuid, p_dados jsonb, p_chave text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s jsonb := privado.ator(); r jsonb; p public.pedidos; v_campos text[]; v_desc text; v_orig jsonb; a public.pedidos_alteracoes;
+begin
+  if s ->> 'ator' <> 'cliente' or s ->> 'id' is null then perform privado.erro('ATOR_SEM_PERMISSAO', 'Entre na sua conta'); end if;
+  r := privado.idem_ler('pedirAlteracao', s, p_chave, jsonb_build_object('pedido', p_pedido, 'dados', p_dados));
+  if r is not null then return r; end if;
+  select * into p from public.pedidos where id = p_pedido and cliente_id = (s ->> 'id')::uuid for update;
+  if not found then perform privado.erro('NAO_ENCONTRADO', 'Solicitação não encontrada'); end if;
+  if p.status in ('cancelado', 'concluido', 'recusado') then perform privado.erro('TRANSICAO_PROIBIDA', 'Esta solicitação não pode mais ser alterada'); end if;
+  if jsonb_typeof(p_dados -> 'campos') is distinct from 'array' then perform privado.erro('DADOS_INVALIDOS', 'Escolha o que deseja alterar', '{"campos": "Escolha o que deseja alterar"}'); end if;
+  select coalesce(array_agg(distinct x), '{}') into v_campos from jsonb_array_elements_text(p_dados -> 'campos') x;
+  if cardinality(v_campos) < 1 or not v_campos <@ array['endereco', 'data', 'horario', 'servico', 'duracao', 'quantidade'] then
+    perform privado.erro('DADOS_INVALIDOS', 'Escolha o que deseja alterar', '{"campos": "Escolha o que deseja alterar"}');
+  end if;
+  v_desc := regexp_replace(trim(coalesce(p_dados ->> 'descricao', '')), '\s+', ' ', 'g');
+  if char_length(v_desc) not between 3 and 500 then perform privado.erro('DADOS_INVALIDOS', 'Descreva a alteração (até 500 caracteres)', '{"descricao": "Descreva a alteração (até 500 caracteres)"}'); end if;
+  -- o que foi enviado fica preservado (23.3): pedido e diárias como estavam no momento do pedido de alteração
+  v_orig := jsonb_build_object('status', p.status, 'pacote', p.pacote, 'endereco', p.endereco,
+    'atendimentos', (select coalesce(jsonb_agg(jsonb_build_object('sequencia', t.sequencia, 'data', t.data, 'status', t.status) order by t.sequencia), '[]')
+                       from public.atendimentos t where t.pedido_id = p.id));
+  insert into public.pedidos_alteracoes (pedido_id, cliente_id, campos, descricao, original, ficticio)
+  values (p.id, p.cliente_id, v_campos, v_desc, v_orig, coalesce(p.ficticio, false)) returning * into a;
+  r := privado.j_alteracao(a);
+  perform privado.idem_gravar('pedirAlteracao', s, p_chave, jsonb_build_object('pedido', p_pedido, 'dados', p_dados), r);
+  return r;
+end $$;
+revoke execute on function public.pedir_alteracao(uuid, jsonb, text) from public, anon;
+grant execute on function public.pedir_alteracao(uuid, jsonb, text) to authenticated, service_role;
+
+/** Alterações de uma solicitação: a cliente dona vê as dela; a Prime vê todas. */
+create or replace function public.listar_alteracoes(p_pedido uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s jsonb := privado.ator(); p public.pedidos;
+begin
+  select * into p from public.pedidos where id = p_pedido;
+  if not found or not (s ->> 'ator' = 'prime' or (s ->> 'ator' = 'cliente' and p.cliente_id = (s ->> 'id')::uuid)) then
+    perform privado.erro('NAO_ENCONTRADO', 'Solicitação não encontrada');
+  end if;
+  return (select coalesce(jsonb_agg(privado.j_alteracao(a) order by a.criado_em desc), '[]') from public.pedidos_alteracoes a where a.pedido_id = p_pedido);
+end $$;
+revoke execute on function public.listar_alteracoes(uuid) from public, anon;
+grant execute on function public.listar_alteracoes(uuid) to authenticated, service_role;
+
+/** Pendentes pra Prime (painel e "Precisa de você"). */
+create or replace function public.alteracoes_pendentes() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s jsonb := privado.ator();
+begin
+  perform privado.exigir_prime(s);
+  return (select coalesce(jsonb_agg(privado.j_alteracao(a) || jsonb_build_object('numero', p.numero_solicitacao, 'cliente', c.nome) order by a.criado_em), '[]')
+            from public.pedidos_alteracoes a join public.pedidos p on p.id = a.pedido_id join public.clientes c on c.id = a.cliente_id
+           where a.situacao = 'pendente');
+end $$;
+revoke execute on function public.alteracoes_pendentes() from public, anon;
+grant execute on function public.alteracoes_pendentes() to authenticated, service_role;
+
+create or replace function public.responder_alteracao(p_id uuid, p_dados jsonb, p_chave text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s jsonb := privado.ator(); r jsonb; a public.pedidos_alteracoes; v_sit text := p_dados ->> 'situacao';
+begin
+  perform privado.exigir_prime(s);
+  r := privado.idem_ler('responderAlteracao', s, p_chave, jsonb_build_object('id', p_id, 'dados', p_dados));
+  if r is not null then return r; end if;
+  if coalesce(v_sit, '') not in ('atendida', 'recusada') then perform privado.erro('DADOS_INVALIDOS', 'Escolha atendida ou recusada'); end if;
+  if char_length(coalesce(p_dados ->> 'resposta', '')) > 500 then perform privado.erro('DADOS_INVALIDOS', 'Resposta: até 500 caracteres'); end if;
+  select * into a from public.pedidos_alteracoes where id = p_id for update;
+  if not found then perform privado.erro('NAO_ENCONTRADO', 'Alteração não encontrada'); end if;
+  if a.situacao <> 'pendente' then perform privado.erro('TRANSICAO_PROIBIDA', 'Esta alteração já foi respondida'); end if;
+  update public.pedidos_alteracoes set situacao = v_sit, resposta = nullif(trim(coalesce(p_dados ->> 'resposta', '')), ''),
+    respondido_por = auth.uid(), respondido_em = now() where id = p_id returning * into a;
+  r := privado.j_alteracao(a);
+  perform privado.idem_gravar('responderAlteracao', s, p_chave, jsonb_build_object('id', p_id, 'dados', p_dados), r);
+  return r;
+end $$;
+revoke execute on function public.responder_alteracao(uuid, jsonb, text) from public, anon;
+grant execute on function public.responder_alteracao(uuid, jsonb, text) to authenticated, service_role;

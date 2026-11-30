@@ -395,3 +395,14 @@ table.painel tbody tr:hover td{background:var(--cor-fundo-sutil)}
 .enviado{text-align:center}
 .icone-enviado{margin:0;color:var(--sucesso-texto)}
 .aviso-recebida{border-top:var(--borda);padding-top:var(--e-3)}
+/* definitivo 14 e 15: cards das diárias (número, endereço em destaque, serviço e duração, data e horário, lápis) */
+.card-config summary{flex-direction:column;align-items:stretch;gap:var(--e-1)}
+.config-topo{display:flex;justify-content:space-between;align-items:center;gap:var(--e-3)}
+.config-lapis{display:inline-flex;color:var(--cor-texto-2)}
+.config-local{display:flex;gap:var(--e-1);align-items:flex-start;color:var(--cor-texto);overflow-wrap:anywhere}
+.config-quando{font-size:var(--fs-14);color:var(--cor-texto-2);font-weight:var(--peso-normal)}
+.meus-imoveis{margin:0 0 var(--e-3)}
+.meus-imoveis .cards-escolha{margin-bottom:var(--e-2)}
+.aviso-mesmo-endereco:empty{display:none}
+.acoes-parte{display:flex;flex-wrap:wrap;gap:var(--e-2);margin:var(--e-3) 0}
+.bloco-empresa-imovel h4{margin:0 0 var(--e-1)}
