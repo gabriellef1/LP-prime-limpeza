@@ -42,6 +42,8 @@ const SEGMENTO_DO_SERVICO = { residencial: 'residencial', passadoria: 'residenci
 const raiz = el('div', { class: 'fluxo-agendamento fluxo-v3' });
 montarPagina(raiz, { ctaDiscreto: true, cabecalhoEscuro: true });
 document.body.classList.add('pagina-agendamento', 'agendamento-v3');
+// a abertura entra já na carga (antes das chamadas à API): sem ela o conteúdo desce depois (CLS) e o LCP atrasa
+definirAbertura({ rotulo: 'Agendamento', titulo: T3.titulo, lead: T3.lead });
 
 const ctx = {
   hoje: '', conteudo: CONTEUDO_AGENDAMENTO_PADRAO, enderecos: null, errosPendentes: null, cadastroConteudo: '', url,
@@ -173,7 +175,7 @@ window.addEventListener('popstate', (ev) => {
 const TELAS = { servico: passoServico, identificacao: passoIdentificacao, cadastro: passoCadastro, endereco: passoEndereco, local: passoLocal, modalidade: passoModalidade, datas: passoDatas, configuracao: passoConfiguracao, revisao: passoRevisao };
 export function registrarTelas(t, faltaExtra) { Object.assign(TELAS, t); const ant = ctx.faltaExtra; ctx.faltaExtra = (p) => faltaExtra?.(p) ?? ant?.(p) ?? null; }
 
-let leadAtual = '';
+let leadAtual = T3.lead;
 function render() {
   const r = estado();
   if (!ETAPA[r.passo] || indice(r.passo) < 0) r.passo = primeiroIncompleto();
