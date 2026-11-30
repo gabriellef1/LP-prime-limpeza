@@ -93,6 +93,10 @@ export const T3 = {
   cepAtendido: 'Atendimento disponível para o CEP informado.',
   foraArea: 'Ainda não realizamos agendamentos automáticos nessa região.',
   cepNaoLocalizado: 'Não foi possível localizar esse CEP. Confira os números informados.',
+  // definitivo 22.2: retomada do rascunho (textos literais)
+  retomadaTitulo: 'Encontramos uma solicitação não concluída.',
+  retomadaContinuar: 'Continuar de onde parei',
+  retomadaNova: 'Iniciar nova solicitação',
   // definitivo 3.2: autorização excepcional de CEP (botão literal da cliente)
   entreiEmContato: 'Entrei em contato com a Prime',
   codigoAutorizacao: 'Código de autorização',

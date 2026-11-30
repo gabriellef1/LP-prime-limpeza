@@ -228,6 +228,13 @@ async function mensagemDa(regra, pedidoId) {
   }
   return null;
 }
+async function enviarPeloTicketDe(ticket, pedido = PED(), extra = {}) {
+  const dados = { ticket, pedido, enderecosNovos: { 'novo:0': { ...ENDN, numero: String(100 + Math.floor(Math.random() * 800)), uso: 'salvar' } }, ...extra };
+  const cot = await rpcAnon('cotar_v3', { p_dados: dados }); assert.ok(cot.ok, JSON.stringify(cot));
+  const r = await rpcAnon('solicitar_v3', { p_dados: { ...dados, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `env-${randomUUID()}` });
+  assert.ok(r.ok, JSON.stringify(r));
+  return { cot: cot.ok, pedidoId: r.ok.pedido.id, numero: r.ok.pedido.numero };
+}
 async function enviarPeloTicket(pedido, extra = {}) {
   const { ticket } = await cadastroComTicket();
   const dados = { ticket, pedido, enderecosNovos: { 'novo:0': { ...ENDN, numero: String(100 + Math.floor(Math.random() * 800)), uso: 'salvar' } }, ...extra };
@@ -334,6 +341,29 @@ t.teste('C 3.2: autorização de CEP: pedido sem endereço completo, código só
   const pend = await PRIME_ATD.rpc('painel_pendencias'); assert.ifError(pend.error);
   assert.ok(pend.data.itens.some((x) => x.tipo === 'autorizacao_cep' && x.ref.autorizacaoId === s2.ok.id), 'no "Precisa de você"');
   assert.ok(!JSON.stringify(pend.data.itens.filter((x) => x.tipo === 'autorizacao_cep')).includes(g2.data.codigo), 'o código não volta na lista');
+});
+
+t.teste('C 22: rascunho no servidor: ticket novo grava e lê (sem CPF), ticket de CPF já cadastrado não lê nem grava, cliente logada lê o dela, o envio conclui', async () => {
+  const { c, ticket } = await cadastroComTicket();
+  const rasc = { chave: 'k1', passo: 'local', servico: 'residencial', cpf: c.cpf, dataNascimento: '1990-01-01', ticket, endereco: { modo: 'novo', novo: { cep: '30130010', logradouro: 'Rua Fictícia' } } };
+  const g = await rpcAnon('salvar_rascunho', { p_dados: { ticket, etapa: 'local', rascunho: rasc } }); assert.ok(g.ok, JSON.stringify(g));
+  const g2 = await rpcAnon('salvar_rascunho', { p_dados: { ticket, etapa: 'modalidade', rascunho: { ...rasc, passo: 'modalidade' } } }); assert.equal(g2.ok.id, g.ok.id, 'um ativo por cliente');
+  const lido = await rpcAnon('meu_rascunho', { p_dados: { ticket } });
+  assert.equal(lido.ok.etapa, 'modalidade'); assert.equal(lido.ok.dados.endereco.novo.logradouro, 'Rua Fictícia');
+  assert.ok(!('cpf' in lido.ok.dados) && !('dataNascimento' in lido.ok.dados) && !('ticket' in lido.ok.dados), 'CPF, nascimento e ticket fora');
+  // alguém que digita o mesmo CPF (ticket vinculado, sem login): não lê nem sobrescreve
+  const intruso = await cadastrar({ ...(await PF()), cpf: c.cpf });
+  assert.equal((await rpcAnon('meu_rascunho', { p_dados: { ticket: intruso.corpo.ticket } })).ok, null);
+  assert.equal((await rpcAnon('salvar_rascunho', { p_dados: { ticket: intruso.corpo.ticket, etapa: 'servico', rascunho: { chave: 'x' } } })).erro, 'ATOR_SEM_PERMISSAO');
+  assert.equal((await rpcAnon('meu_rascunho', { p_dados: {} })).ok, null, 'sem identidade, nada');
+  // a cliente logada lê o mesmo rascunho
+  const eu = await entrar({ email: c.email, senha: c.cpf.slice(0, 6) });
+  const meu = await eu.rpc('meu_rascunho', { p_dados: {} }); assert.ifError(meu.error); assert.equal(meu.data.id, g.ok.id);
+  // o envio conclui o rascunho (deixa de ser abandonado)
+  const r = await enviarPeloTicketDe(ticket);
+  const [ra] = await sql('select situacao, pedido_id from public.rascunhos_agendamento where id = $1', [g.ok.id]);
+  assert.deepEqual(ra, { situacao: 'concluido', pedido_id: r.pedidoId });
+  assert.equal((await eu.rpc('meu_rascunho', { p_dados: {} })).data, null);
 });
 
 t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o número da solicitação; pagar confirma a diária', async () => {

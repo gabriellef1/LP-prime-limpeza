@@ -55,7 +55,27 @@ export function carregar() {
 let r = carregar();
 export const estado = () => r;
 export function trocarRascunho(novo) { r = novo; salvar(); }
-export function salvar() { try { localStorage.setItem(LS, JSON.stringify(r)); } catch { /* sem storage: segue sem retomar */ } }
+/**
+ * O que vai pro aparelho (localStorage): o rascunho SEM dado pessoal (nome, telefone, e-mail, endereços, quem indicou).
+ * Esses ficam na memória e, depois da identificação, no rascunho do servidor (definitivo 22), que devolve ao recarregar.
+ */
+export function semDadosPessoais(x) {
+  const vazio = vazioEndereco();
+  return {
+    ...x,
+    contato: Object.fromEntries(Object.keys(x.contato || {}).map((k) => [k, ''])),
+    endereco: { ...x.endereco, novo: vazio, apelido: '', cepSituacao: x.endereco?.modo === 'novo' ? '' : x.endereco?.cepSituacao },
+    enderecosExtras: (x.enderecosExtras || []).map(() => ({ ...vazio, uso: '' })),
+    origem: { ...x.origem, quemIndicou: '', outroQual: '' },
+    telefoneConfirmado: '',
+  };
+}
+/** O que vai pro rascunho do servidor: tudo, menos o ticket e o contato (o contato já está no cadastro). */
+export function paraServidor(x) {
+  const { ticket: _t, ticketEm: _te, chaveCadastro: _k, contato: _c, telefoneConfirmado: _w, ...resto } = x;
+  return resto;
+}
+export function salvar() { try { localStorage.setItem(LS, JSON.stringify(semDadosPessoais(r))); } catch { /* sem storage: segue sem retomar */ } }
 export function apagarRascunho() { try { localStorage.removeItem(LS); } catch { /* ignora */ } }
 
 /** Só em memória: nunca no localStorage. */

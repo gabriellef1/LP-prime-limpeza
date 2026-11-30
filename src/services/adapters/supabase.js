@@ -270,6 +270,10 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     autorizacoesCepPendentes: (o) => rpc('autorizacoes_cep_pendentes', {}, o),
     gerarCodigoCep: (id, d, o) => rpc('gerar_codigo_cep', { p_id: uuid(id), p_dados: d }, o),
     cancelarAutorizacaoCep: (id, o) => rpc('cancelar_autorizacao_cep', { p_id: uuid(id) }, o),
+    // definitivo 22: rascunho recuperável no servidor
+    salvarRascunho: (d, o) => rpc('salvar_rascunho', { p_dados: d }, o),
+    meuRascunho: (d, o) => rpc('meu_rascunho', { p_dados: d || {} }, o),
+    descartarRascunho: (d, o) => rpc('descartar_rascunho', { p_dados: d || {} }, o),
     reprocessarEvento: (id, o) => rpc('reprocessar_evento', { p_dados: { id: uuid(id) }, p_chave: o?.chave ?? null }, o),
     registrarContatoManual: (d, o) => rpc('registrar_contato_manual', { p_dados: d, p_chave: o?.chave ?? null }, o),
     listarAtendimentos: (f = {}, o) => rpc('listar_atendimentos', { p_filtro: f }, o),

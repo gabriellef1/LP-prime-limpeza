@@ -198,6 +198,8 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         await tx.put('aceitesSolicitacao', { pedidoId, clienteId: cli.id, nome: info.nome, documento: info.documento || info.cpf || info.cnpj, whatsapp: info.telefone,
           aceitoEm: em, versaoCondicoes: VERSAO_CONDICOES, versaoTermosUso: VERSAO_LEGAL, versaoPrivacidade: VERSAO_LEGAL, hashAceite });
         if (q.ticketHash) { const t = await tx.get('tickets', q.ticketHash); await tx.put('tickets', { ...t, usadoEm: agoraISO(), usadoPedido: pedidoId }); }
+        // definitivo 22.3: o envio conclui o rascunho
+        for (const ra of await tx.por('rascunhos', 'clienteId', q.clienteId)) if (ra.situacao === 'ativo') await tx.put('rascunhos', { ...ra, situacao: 'concluido', concluidoEm: agoraISO(), pedidoId, atualizadoEm: agoraISO() });
         // definitivo 3.2: autorização de CEP é de uso único
         const cepsDoPedido = new Set(m.pedido.atendimentos.map((x) => String(x.endereco?.cep || '').replace(/\D/g, '')));
         for (const au of await tx.por('autorizacoesCep', 'clienteId', q.clienteId)) {
@@ -269,6 +271,38 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         const f = { clienteId, autorizado: !!dados.autorizado, forma: dados.forma === 'transferencia' ? 'transferencia' : 'pix', prazoDias: Math.max(0, Math.min(120, Number(dados.prazoDias) || 0)), nf: dados.nf !== false, observacao: limpa(dados.observacao).slice(0, 500), atualizadoEm: agoraISO() };
         await tx.put('faturamento', f);
         return f;
+      });
+    },
+    // ---------------------------------------------------------------- definitivo 22: rascunho recuperável no servidor
+    /** Mesma regra de privado.rascunho_quem: sessão de cliente ou ticket NOVO (o vinculado, sem login, nem lê nem grava). */
+    async salvarRascunho(dados = {}, { sessao } = {}) {
+      const q = await quem(sessao, dados.ticket);
+      if (!q || !['logada', 'novo'].includes(q.modo)) throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Identifique-se para salvar o rascunho');
+      const ETAPAS = ['servico', 'identificacao', 'cadastro', 'endereco', 'local', 'modalidade', 'datas', 'configuracao', 'revisao'];
+      if (!ETAPAS.includes(dados.etapa)) throw new ErroNegocio('DADOS_INVALIDOS', 'Etapa inválida');
+      const d = dados.rascunho;
+      if (!d || typeof d !== 'object' || Array.isArray(d) || JSON.stringify(d).length > 60000) throw new ErroNegocio('DADOS_INVALIDOS', 'Rascunho inválido');
+      const { cpf: _c, dataNascimento: _n, ticket: _t, ticketEm: _te, chaveCadastro: _k, ...limpo } = d;
+      return repo.transacao(TODOS, async (tx) => {
+        const ativo = (await tx.por('rascunhos', 'clienteId', q.clienteId)).find((x) => x.situacao === 'ativo');
+        const ra = ativo ? { ...ativo, etapa: dados.etapa, etapaIndice: ETAPAS.indexOf(dados.etapa) + 1, dados: limpo, atualizadoEm: agoraISO() }
+          : { id: gerarId(), clienteId: q.clienteId, etapa: dados.etapa, etapaIndice: ETAPAS.indexOf(dados.etapa) + 1, dados: limpo, situacao: 'ativo', iniciadoEm: agoraISO(), atualizadoEm: agoraISO() };
+        await tx.put('rascunhos', ra);
+        return { id: ra.id, etapa: ra.etapa, atualizadoEm: ra.atualizadoEm };
+      });
+    },
+    async meuRascunho(dados = {}, { sessao } = {}) {
+      const q = await quem(sessao, dados?.ticket);
+      if (!q || !['logada', 'novo'].includes(q.modo)) return null;
+      const ra = (await repo.leitura(TODOS, (tx) => tx.por('rascunhos', 'clienteId', q.clienteId))).find((x) => x.situacao === 'ativo');
+      return ra ? { id: ra.id, etapa: ra.etapa, dados: ra.dados, iniciadoEm: ra.iniciadoEm, atualizadoEm: ra.atualizadoEm } : null;
+    },
+    async descartarRascunho(dados = {}, { sessao } = {}) {
+      const q = await quem(sessao, dados?.ticket);
+      if (!q || !['logada', 'novo'].includes(q.modo)) throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Identifique-se');
+      return repo.transacao(TODOS, async (tx) => {
+        for (const ra of await tx.por('rascunhos', 'clienteId', q.clienteId)) if (ra.situacao === 'ativo') await tx.put('rascunhos', { ...ra, situacao: 'descartado', atualizadoEm: agoraISO() });
+        return { ok: true };
       });
     },
     // ---------------------------------------------------------------- definitivo 3.2: autorização excepcional de CEP

@@ -132,6 +132,85 @@ end $$;
 revoke execute on function public.cancelar_autorizacao_cep(uuid) from public, anon;
 grant execute on function public.cancelar_autorizacao_cep(uuid) to authenticated, service_role;
 
+-- ---------------------------------------------------------------- 22: rascunho recuperável no servidor
+-- Um rascunho ATIVO por cliente (o pré-cadastro do fluxo, que só conta como cliente depois do primeiro envio). Salvo a cada
+-- etapa válida, com a etapa alcançada. Ler só com identidade verificada: sessão (login) ou o ticket NOVO do próprio aparelho;
+-- o ticket de um CPF já cadastrado (sem login) não lê nem grava. CPF e nascimento nunca entram (o servidor rejeita as chaves).
+create table if not exists public.rascunhos_agendamento (
+  id uuid primary key default gen_random_uuid(),
+  cliente_id uuid not null references public.clientes (id),
+  etapa text not null check (etapa in ('servico', 'identificacao', 'cadastro', 'endereco', 'local', 'modalidade', 'datas', 'configuracao', 'revisao')),
+  etapa_indice int not null check (etapa_indice between 1 and 9),
+  dados jsonb not null check (jsonb_typeof(dados) = 'object' and octet_length(dados::text) <= 60000),
+  situacao text not null default 'ativo' check (situacao in ('ativo', 'concluido', 'descartado')),
+  iniciado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  concluido_em timestamptz,
+  pedido_id uuid references public.pedidos (id),
+  ficticio boolean not null default false
+);
+create unique index if not exists rascunhos_agendamento_ativo on public.rascunhos_agendamento (cliente_id) where situacao = 'ativo';
+create index if not exists rascunhos_agendamento_atualizado on public.rascunhos_agendamento (atualizado_em) where situacao = 'ativo';
+alter table public.rascunhos_agendamento enable row level security;
+alter table public.rascunhos_agendamento force row level security;
+revoke all on public.rascunhos_agendamento from public, anon, authenticated;
+
+/** Quem pode ler/gravar o rascunho: sessão de cliente ou ticket do cadastro NOVO (nunca o vinculado). */
+create or replace function privado.rascunho_quem(p_dados jsonb) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare q jsonb := privado.cep_quem(p_dados);
+begin
+  if q is null or q ->> 'modo' not in ('logada', 'novo') then return null; end if;
+  return (q ->> 'clienteId')::uuid;
+end $$;
+
+create or replace function public.salvar_rascunho(p_dados jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_cli uuid := privado.rascunho_quem(p_dados); v_etapa text := p_dados ->> 'etapa'; v_d jsonb := p_dados -> 'rascunho'; r public.rascunhos_agendamento;
+        etapas text[] := array['servico', 'identificacao', 'cadastro', 'endereco', 'local', 'modalidade', 'datas', 'configuracao', 'revisao'];
+begin
+  if v_cli is null then perform privado.erro('ATOR_SEM_PERMISSAO', 'Identifique-se para salvar o rascunho'); end if;
+  if not (v_etapa = any(etapas)) then perform privado.erro('DADOS_INVALIDOS', 'Etapa inválida'); end if;
+  if jsonb_typeof(v_d) is distinct from 'object' or octet_length(v_d::text) > 60000 then perform privado.erro('DADOS_INVALIDOS', 'Rascunho inválido'); end if;
+  -- CPF e data de nascimento nunca ficam no rascunho, nem o ticket
+  v_d := v_d - 'cpf' - 'dataNascimento' - 'ticket' - 'ticketEm' - 'chaveCadastro';
+  update public.rascunhos_agendamento set etapa = v_etapa, etapa_indice = array_position(etapas, v_etapa), dados = v_d, atualizado_em = now()
+   where cliente_id = v_cli and situacao = 'ativo' returning * into r;
+  if r.id is null then
+    insert into public.rascunhos_agendamento (cliente_id, etapa, etapa_indice, dados, ficticio)
+    values (v_cli, v_etapa, array_position(etapas, v_etapa), v_d, coalesce((select ficticio from public.clientes where id = v_cli), false))
+    on conflict (cliente_id) where situacao = 'ativo' do update set etapa = excluded.etapa, etapa_indice = excluded.etapa_indice, dados = excluded.dados, atualizado_em = now()
+    returning * into r;
+  end if;
+  return jsonb_build_object('id', r.id, 'etapa', r.etapa, 'atualizadoEm', r.atualizado_em);
+end $$;
+revoke execute on function public.salvar_rascunho(jsonb) from public;
+grant execute on function public.salvar_rascunho(jsonb) to anon, authenticated, service_role;
+
+create or replace function public.meu_rascunho(p_dados jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_cli uuid := privado.rascunho_quem(p_dados); r public.rascunhos_agendamento;
+begin
+  if v_cli is null then return null; end if;
+  select * into r from public.rascunhos_agendamento where cliente_id = v_cli and situacao = 'ativo';
+  if not found then return null; end if;
+  return jsonb_build_object('id', r.id, 'etapa', r.etapa, 'dados', r.dados, 'iniciadoEm', r.iniciado_em, 'atualizadoEm', r.atualizado_em);
+end $$;
+revoke execute on function public.meu_rascunho(jsonb) from public;
+grant execute on function public.meu_rascunho(jsonb) to anon, authenticated, service_role;
+
+/** "Iniciar nova solicitação": o rascunho anterior sai (descartado, preservado no histórico; não é apagado). */
+create or replace function public.descartar_rascunho(p_dados jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_cli uuid := privado.rascunho_quem(p_dados);
+begin
+  if v_cli is null then perform privado.erro('ATOR_SEM_PERMISSAO', 'Identifique-se'); end if;
+  update public.rascunhos_agendamento set situacao = 'descartado', atualizado_em = now() where cliente_id = v_cli and situacao = 'ativo';
+  return jsonb_build_object('ok', true);
+end $$;
+revoke execute on function public.descartar_rascunho(jsonb) from public;
+grant execute on function public.descartar_rascunho(jsonb) to anon, authenticated, service_role;
+
 create or replace function privado.v3_contexto(q jsonb, p_cupom text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare v_cli uuid := (q ->> 'clienteId')::uuid; v_cup public.cupons; v_cond public.condicoes_comerciais; v_fat public.faturamento_empresarial;
@@ -411,6 +490,9 @@ begin
     on conflict (titular_tipo, titular_id, versao) do nothing;
   end if;
   if q ? 'ticketHash' then update public.tickets_fluxo set usado_em = now(), usado_pedido = v_p.id where hash = q ->> 'ticketHash'; end if;
+  -- definitivo 22.3/22.4: o envio conclui o rascunho (deixa de ser rascunho abandonado)
+  update public.rascunhos_agendamento set situacao = 'concluido', concluido_em = now(), pedido_id = v_p.id, atualizado_em = now()
+   where cliente_id = v_cli.id and situacao = 'ativo';
   -- definitivo 3.2: a autorização de CEP é de uso único (vale pra esta solicitação; outra precisa de código novo)
   update public.autorizacoes_cep set situacao = 'usada', usado_em = now(), usado_pedido = v_p.id
    where cliente_id = v_cli.id and situacao = 'validada' and expira_em > now()
@@ -459,3 +541,4 @@ begin
   return jsonb_build_object('solicitacoesNovas', (select count(*) from public.pedidos where status = 'solicitado'),
     'pendencias', jsonb_array_length(l), 'urgentes', (select count(*) from jsonb_array_elements(l) x where (x ->> 'urgente')::boolean));
 end $$;
+
