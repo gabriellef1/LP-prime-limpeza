@@ -95,6 +95,15 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
       r.push({ id: `cep:${a.id}`, tipo: 'autorizacao_cep', categoria: 'solicitacoes', urgente: false, titulo: `Liberar CEP fora da cobertura: ${primeiro(c?.nome)}`,
         sub: [`${a.cep.slice(0, 5)}-${a.cep.slice(5)}`, [a.cidade, a.uf].filter(Boolean).join('/'), sit].filter(Boolean).join(' · '), ref: { autorizacaoId: a.id, telefone: c?.telefone, cep: a.cep, situacao: a.situacao }, em: a.criadoEm });
     }
+    // clientes 3.6: retornos de recuperação do dia ou atrasados (sem quem tem "Não prospectar")
+    const altsCli = await tx.todos('alertasCliente');
+    const fimHoje = `${hoje}T23:59:59.999Z`;
+    for (const ra of (await tx.todos('rascunhos')).filter((y) => y.situacao === 'ativo' && y.acao === 'retorno_programado' && y.retornoEm && y.retornoEm <= fimHoje && !(y.acaoEm && y.atualizadoEm > y.acaoEm))
+      .filter((y) => !altsCli.some((a) => a.clienteId === y.clienteId && a.ativo && a.tipo === 'nao_prospectar'))) {
+      const c = C[ra.clienteId];
+      r.push({ id: `rec:${ra.id}`, tipo: 'retorno_recuperacao', categoria: 'solicitacoes', urgente: ra.retornoEm < agora, titulo: `Retorno de recuperação: ${primeiro(c?.nome)}`,
+        sub: [ddmm(ra.retornoEm.slice(0, 10)), ra.retornoObs].filter(Boolean).join(' · '), ref: { rascunhoId: ra.id, clienteId: ra.clienteId, telefone: c?.telefone }, em: ra.retornoEm });
+    }
     for (const x of (await tx.todos('alteracoesPedido')).filter((y) => y.situacao === 'pendente').sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))) {
       const p = P[x.pedidoId];
       r.push({ id: `alt:${x.id}`, tipo: 'alteracao_pedido', categoria: 'solicitacoes', urgente: false, titulo: `Alteração pedida: ${primeiro(C[x.clienteId]?.nome)}${p?.numeroSolicitacao ? ` · nº ${num6(p.numeroSolicitacao)}` : ''}`,

@@ -201,7 +201,7 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
           aceitoEm: em, versaoCondicoes: VERSAO_CONDICOES, versaoTermosUso: VERSAO_LEGAL, versaoPrivacidade: VERSAO_LEGAL, hashAceite });
         if (q.ticketHash) { const t = await tx.get('tickets', q.ticketHash); await tx.put('tickets', { ...t, usadoEm: agoraISO(), usadoPedido: pedidoId }); }
         // definitivo 22.3: o envio conclui o rascunho
-        if (['logada', 'novo'].includes(q.modo)) for (const ra of await tx.por('rascunhos', 'clienteId', q.clienteId)) if (ra.situacao === 'ativo') await tx.put('rascunhos', { ...ra, situacao: 'concluido', concluidoEm: agoraISO(), pedidoId, atualizadoEm: agoraISO() });
+        if (['logada', 'novo'].includes(q.modo)) for (const ra of await tx.por('rascunhos', 'clienteId', q.clienteId)) if (ra.situacao === 'ativo') await tx.put('rascunhos', { ...ra, situacao: 'concluido', concluidoEm: agoraISO(), pedidoId, atualizadoEm: agoraISO(), recuperadoTipo: (ra.contatos || 0) > 0 ? 'pos_contato' : ra.interrompido || ra.acao ? 'espontanea' : null });
         // definitivo 3.2: autorização de CEP é de uso único
         const cepsDoPedido = new Set(m.pedido.atendimentos.map((x) => String(x.endereco?.cep || '').replace(/\D/g, '')));
         for (const au of await tx.por('autorizacoesCep', 'clienteId', q.clienteId)) {
@@ -287,7 +287,9 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
       const { cpf: _c, dataNascimento: _n, ticket: _t, ticketEm: _te, chaveCadastro: _k, ...limpo } = d;
       return repo.transacao(TODOS, async (tx) => {
         const ativo = (await tx.por('rascunhos', 'clienteId', q.clienteId)).find((x) => x.situacao === 'ativo');
-        const ra = ativo ? { ...ativo, etapa: dados.etapa, etapaIndice: ETAPAS.indexOf(dados.etapa) + 1, dados: limpo, atualizadoEm: agoraISO() }
+        // clientes 3.1/3.7: voltar depois do prazo de "disponível" (1 hora) marca a interrupção
+        const interrompido = !!ativo && (ativo.interrompido || Date.parse(agoraISO()) - Date.parse(ativo.atualizadoEm) > 3600000);
+        const ra = ativo ? { ...ativo, etapa: dados.etapa, etapaIndice: ETAPAS.indexOf(dados.etapa) + 1, dados: limpo, atualizadoEm: agoraISO(), interrompido }
           : { id: gerarId(), clienteId: q.clienteId, etapa: dados.etapa, etapaIndice: ETAPAS.indexOf(dados.etapa) + 1, dados: limpo, situacao: 'ativo', iniciadoEm: agoraISO(), atualizadoEm: agoraISO() };
         await tx.put('rascunhos', ra);
         return { id: ra.id, etapa: ra.etapa, atualizadoEm: ra.atualizadoEm };
