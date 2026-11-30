@@ -355,3 +355,7 @@ Base: spec-agendamento-v2.txt, autoagendamento-isa.txt (31 itens) e decisões da
 - [ ] **"Orientação do WhatsApp com seta" (checklist 25):** a spec não descreve a seta além da imagem; o quadro "Confirme seu WhatsApp" ficou com o número em destaque e só o "Corrigir". Conferir com a cliente se falta alguma seta.
 - [ ] **Fases seguintes:** 2.4 (PF com imóvel empresarial), 9 e 10 (formulários empresarial e condominial com contador), 14, 15, 18.2 completo por diária com troca de imóvel, 23.3: fase B. 3.2 (código de autorização de CEP) e 22 (rascunho no servidor): fase C.
 
+
+## Falhas de teste que já existiam na main (29/11/2026)
+- [ ] `testa-auth`, "confirmação de e-mail": depois do link de confirmação o login dá 401 no homolog. Registrada em 18/11; independe das fases do turno (Auth do Supabase). Precisa da Gabrielle olhar a configuração de confirmação de e-mail do homolog.
+- [ ] `testa-painel2-novato` e 2 do `testa-painel2-navegador` dependem do dia (seed do Início): falharam no sábado 28/11 também na main e passaram no domingo 29/11.
