@@ -216,6 +216,17 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
   rasc('Larissa Nogueira', 'endereco', 600); // com restrição: não entra em "Disponíveis para contato"
   rasc('Paulo Henrique', 'datas', 3 * 1440, { situacao: 'concluido', concluidoEm: agoraISO(-120), recuperadoTipo: 'pos_contato', contatos: 1, acao: 'contatado', acaoEm: agoraISO(-2 * 1440) });
   rasc('Ricardo Almeida', 'revisao', 2 * 1440, { situacao: 'concluido', concluidoEm: agoraISO(-300), recuperadoTipo: 'espontanea', interrompido: true });
+  // ---------- módulo Pacotes (fase F): renovação automática e manual, NF a emitir e a enviar, conferência enviada
+  r.pacotesGestao = []; r.pacotesEventos = [];
+  const pacs = r.pedidos.filter((x) => x.modalidade === 'pacote' && x.status !== 'cancelado');
+  const gest = (pp, extra) => { if (pp) r.pacotesGestao.push({ pedidoId: pp.id, renovacaoModo: 'manual', nf: {}, conferencia: {}, ...extra }); };
+  const ev = (pp, tipo, dados, min) => { if (pp) r.pacotesEventos.push({ id: id('e'), pedidoId: pp.id, tipo, dados, porNome: 'Isa', origem: 'equipe', em: agoraISO(-min) }); };
+  gest(pacs[0], { renovacaoModo: 'automatica' });
+  if (pacs[1]) { pacs[1].faturamento = true; gest(pacs[1], { renovacaoModo: 'automatica' }); }
+  if (pacs[2]) { pacs[2].faturamento = true; gest(pacs[2], { nf: { numero: '001276', emitidaEm: somarDias(diaD, -1), valorCentavos: pacs[2].pacote.totalCentavos, registradaEm: agoraISO(-1440) } }); ev(pacs[2], 'nf_registrada', { numero: '001276' }, 1440); }
+  gest(pacs[3], { renovacaoSituacao: 'aguardando', conferencia: { versao: '00000000', enviadaEm: agoraISO(-2880), canal: 'whatsapp', por: 'Isa' } });
+  ev(pacs[3], 'conferencia_enviada', { canal: 'whatsapp' }, 2880); ev(pacs[3], 'renovacao', { situacao: 'aguardando', canal: 'whatsapp' }, 2000);
+  gest(pacs[4], { renovacaoSituacao: 'atendimento_solicitado', renovacaoObs: 'Cliente pediu para trocar o horário para a tarde.' });
   // ---------- stand-by: Roberta reservada pra hoje, 10:00, 6 horas (decisão 1 h antes)
   r.standbyDecisoes.push({ chave: `${dias[3].id}:${diaD}`, diaristaId: dias[3].id, data: diaD, estado: 'confirmada', horaInicio: '10:00', duracaoMinutos: 360, regiao: 'Contagem/BH',
     decidirAte: iso(diaD, '09:00'), atendimentoId: null, motivo: null, decididoPor: 'seed', em: agoraISO(-600), historico: [{ estado: 'reservada', em: agoraISO(-700), por: 'Isa' }, { estado: 'confirmada', em: agoraISO(-600), por: 'Isa' }] });

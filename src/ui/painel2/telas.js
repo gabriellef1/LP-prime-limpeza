@@ -100,6 +100,24 @@ export async function fichaCliente(alvo, clienteId, { sessao }) {
   trocar(alvo, el('p', {}, [el('a', { class: 'p-link', href: url('painel/', { tela: 'clientes' }) }, [icone('voltar', { pequeno: true }), 'Voltar pra Clientes'])]), cab, linha, lgpd);
 }
 
+/** Linha do tempo e privacidade da cliente (os mesmos blocos da ficha antiga), pra abrir de forma discreta no perfil (7.5). */
+export async function linhaDoTempoCliente(alvo, clienteId) {
+  trocar(alvo, esqueleto(4));
+  let f;
+  try { f = await api.painelFichaCliente(clienteId); } catch (e) { trocar(alvo, erroBloco(e, () => linhaDoTempoCliente(alvo, clienteId))); return; }
+  const fatos = [['Solicitações', f.resumo.pedidos], ['Diárias feitas', f.resumo.diariasFeitas], ['Total pago', formatarBRL(f.resumo.totalPagoCentavos || 0)]];
+  trocar(alvo, el('dl', { class: 'p-numeros p-numeros-auto' }, fatos.map(([k, v]) => el('div', {}, [el('dt', { text: k }), el('dd', { text: String(v) })]))),
+    el('h3', { id: 'tl-titulo', text: 'Linha do tempo' }),
+    f.linhaDoTempo.length ? el('ul', { class: 'p-lista' }, f.linhaDoTempo.map((x) => el('li', { dataset: { tipo: x.tipo } }, [
+      el('span', { class: `p-ic-item ${x.tipo === 'pagamento' ? 'ok' : x.tipo === 'ocorrencia' ? 'urgente' : ''}`, 'aria-hidden': 'true' }, [icone(ICONE_TL[x.tipo] || 'ponto', { pequeno: true })]),
+      el('span', { class: 'p-texto-item' }, [el('b', { text: x.titulo }), el('span', { text: [quando(x.em), x.detalhe].filter(Boolean).join(' · ') })]),
+      x.ref?.pedidoId ? el('a', { class: 'p-btn p-discreto', href: url('painel/', { tela: 'solicitacoes', estado: 'todas', pedido: x.ref.pedidoId }), text: 'Ver' }) : null,
+    ]))) : vazio('Nada registrado ainda.'),
+    el('h3', { text: 'Privacidade' }),
+    el('p', { class: 'p-sec', text: f.consentimentos.length ? f.consentimentos.map((k) => `${k.tipo}: ${k.concedido ? 'aceitou' : 'recusou'} em ${quando(k.em)}`).join(' · ') : 'Sem consentimentos registrados.' }),
+    el('p', { class: 'p-sec', text: f.pedidosDados.length ? `Pedidos de dados: ${f.pedidosDados.map((p) => `${p.tipo} (${p.estado})`).join(', ')}` : 'Nenhum pedido de dados (LGPD).' }));
+}
+
 // ---------------------------------------------------------------- Profissionais: equipe com habilidades
 export async function secaoEquipe(alvo) {
   const lista = el('div', {}, [esqueleto(4)]);

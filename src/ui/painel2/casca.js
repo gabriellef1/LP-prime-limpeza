@@ -16,6 +16,7 @@ export const TELAS = {
   agenda: { rotulo: 'Agenda e Escala', curto: 'Agenda', ic: 'agenda' },
   clientes: { rotulo: 'Clientes', ic: 'clientes' },
   profissionais: { rotulo: 'Profissionais', ic: 'profissionais' },
+  pacotes: { rotulo: 'Pacotes', ic: 'pacote' },
   financeiro: { rotulo: 'Financeiro', ic: 'financeiro' },
   gestao: { rotulo: 'Gestão', ic: 'gestao' },
 };
@@ -46,12 +47,14 @@ export function montarCasca({ tela, sec, sessao, hoje, compacta = false }) {
     trocar(btnGestao.lastChild, icone(abrir ? 'acima' : 'abaixo', { pequeno: true }));
     guardado.gravar('menu.gestao', abrir ? '1' : null);
   });
-  const itens = Object.entries(TELAS).filter(([k]) => k !== 'gestao').map(([k, t]) => el('li', {}, [el('a', { class: 'p-menu-item', href: hrefTela(k), 'aria-current': tela === k ? 'page' : null, title: compacta ? t.rotulo : null }, [icone(t.ic), el('span', { class: 'p-menu-rot', text: t.rotulo }), k === 'solicitacoes' ? contSol : null])]));
-  const sair = el('button', { type: 'button', class: 'p-menu-item', title: compacta ? 'Sair' : null }, [icone('sair'), el('span', { class: 'p-menu-rot', text: 'Sair' })]);
+  const itens = Object.entries(TELAS).filter(([k]) => k !== 'gestao').map(([k, t]) => el('li', {}, [el('a', { class: 'p-menu-item', href: hrefTela(k), 'aria-current': tela === k ? 'page' : null, title: t.rotulo }, [icone(t.ic), el('span', { class: 'p-menu-rot', text: t.rotulo }), k === 'solicitacoes' ? contSol : null])]));
+  const sair = el('button', { type: 'button', class: 'p-menu-item', title: 'Sair' }, [icone('sair'), el('span', { class: 'p-menu-rot', text: 'Sair' })]);
   sair.addEventListener('click', async () => { await auth.sair(); location.href = url(''); });
   const trocarArea = linkTrocarArea(sessao);
-  const expandido = compacta && guardado.ler('menu.expandido') === '1';
-  const alternarMenu = compacta ? el('button', { type: 'button', class: 'p-menu-item p-menu-alternar', 'aria-expanded': String(expandido), 'aria-label': expandido ? 'Recolher o menu' : 'Expandir o menu', title: expandido ? 'Recolher o menu' : 'Expandir o menu' }, [icone(expandido ? 'esquerda' : 'direita')]) : null;
+  // menu retrátil em todas as telas (spec Pacotes 01): na Agenda segue recolhido por padrão; nas outras, aberto, e a
+  // preferência de cada usuária fica salva neste navegador. Recolhido, o nome do módulo aparece ao passar o mouse.
+  const expandido = compacta ? guardado.ler('menu.expandido') === '1' : guardado.ler('menu.recolhido') !== '1';
+  const alternarMenu = el('button', { type: 'button', class: 'p-menu-item p-menu-alternar', 'aria-expanded': String(expandido), 'aria-label': expandido ? 'Recolher o menu' : 'Expandir o menu', title: expandido ? 'Recolher o menu' : 'Expandir o menu' }, [icone(expandido ? 'esquerda' : 'direita')]);
   const menu = el('nav', { class: 'p-menu', 'aria-label': 'Menu do painel' }, [
     // logo oficial branco no menu azul-noite e a folhagem dourada embaixo, como nas imagens da cliente (17/11/2026)
     el('a', { class: 'p-marca', href: hrefTela('inicio'), 'aria-label': 'Prime Limpeza Especializada, painel da equipe: Início' }, [el('img', { class: 'p-marca-logo', src: url('assets/marca/logo-branco.svg'), alt: '', width: '128', height: '90' }), el('img', { class: 'p-marca-simbolo', src: url('assets/marca/simbolo-branco.svg'), alt: '', width: '44', height: '14' })]),
@@ -85,7 +88,7 @@ export function montarCasca({ tela, sec, sessao, hoje, compacta = false }) {
   const topo = compacta ? null : el('header', { class: 'p-topo' }, [busca.raiz, topoAcoes]);
 
   // ---------- menu inferior (celular): 4 telas + "Mais"
-  const maisBtn = el('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-current': ['profissionais', 'financeiro', 'gestao'].includes(tela) ? 'page' : null }, [icone('mais'), 'Mais']);
+  const maisBtn = el('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-current': ['profissionais', 'pacotes', 'financeiro', 'gestao'].includes(tela) ? 'page' : null }, [icone('mais'), 'Mais']);
   maisBtn.addEventListener('click', () => abrirFolha(tela, sec, sessao));
   const barra = el('nav', { class: 'p-barra-inferior', 'aria-label': 'Menu do painel' }, [
     ...['inicio', 'solicitacoes', 'agenda', 'clientes'].map((k) => el('a', { href: hrefTela(k), 'aria-current': tela === k ? 'page' : null }, [icone(TELAS[k].ic), TELAS[k].curto || TELAS[k].rotulo, k === 'solicitacoes' ? contSolBaixo : null])),
@@ -93,14 +96,15 @@ export function montarCasca({ tela, sec, sessao, hoje, compacta = false }) {
   ]);
 
   trocar(document.body, el('a', { class: 'p-pular', href: '#conteudo', text: 'Pular para o conteúdo' }),
-    el('div', { class: `p-casca${compacta ? ` p-casca-compacta${expandido ? '' : ' p-casca-recolhida'}` : ''}` }, [el('div', { class: 'p-menu-col' }, [menu]), el('div', { class: 'p-principal' }, [topo, conteudo])]), barra);
+    el('div', { class: `p-casca${compacta || !expandido ? ` p-casca-compacta${expandido ? '' : ' p-casca-recolhida'}` : ''}` }, [el('div', { class: 'p-menu-col' }, [menu]), el('div', { class: 'p-principal' }, [topo, conteudo])]), barra);
   alternarMenu?.addEventListener('click', () => {
     const abrir = alternarMenu.getAttribute('aria-expanded') !== 'true';
     document.querySelector('.p-casca').classList.toggle('p-casca-recolhida', !abrir);
     alternarMenu.setAttribute('aria-expanded', String(abrir));
     const r = abrir ? 'Recolher o menu' : 'Expandir o menu'; alternarMenu.setAttribute('aria-label', r); alternarMenu.title = r;
     trocar(alternarMenu, icone(abrir ? 'esquerda' : 'direita'));
-    guardado.gravar('menu.expandido', abrir ? '1' : null);
+    if (compacta) guardado.gravar('menu.expandido', abrir ? '1' : null);
+    else { guardado.gravar('menu.recolhido', abrir ? null : '1'); document.querySelector('.p-casca').classList.toggle('p-casca-compacta', !abrir); }
   });
 
   /** Contadores do menu e do sino (anunciados pro leitor de tela pelo rótulo). */
@@ -131,6 +135,7 @@ function abrirFolha(tela, sec, sessao) {
     el('div', { class: 'u-fim' }, [botao('Fechar', { ic: 'fechar', tom: 'discreto', aoClicar: () => fechar() })]),
     el('ul', { class: 'p-menu-lista' }, [
       item(hrefTela('profissionais'), 'profissionais', 'Profissionais', tela === 'profissionais'),
+      item(hrefTela('pacotes'), 'pacote', 'Pacotes', tela === 'pacotes'),
       item(hrefTela('financeiro'), 'financeiro', 'Financeiro', tela === 'financeiro'),
       ...GESTAO.map(([k, r, ic]) => item(hrefTela('gestao', { sec: k }), ic, r, tela === 'gestao' && sec === k)),
       el('li', {}, [linkTrocarArea(sessao)]), el('li', {}, [sair]),

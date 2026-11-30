@@ -261,6 +261,9 @@ t.teste('B4 Clientes: a busca abre a ficha com a linha do tempo única e o resum
   await p.fill('#p-busca', 'Ana Teste');
   await p.waitForSelector('#p-busca-res [role=option]');
   await p.keyboard.press('Enter');
+  // fase E: a busca abre o perfil; a linha do tempo fica no Resumo, recolhida (7.5)
+  await p.waitForSelector('.pf-hist-cli summary');
+  await p.locator('.pf-hist-cli summary').click();
   await p.waitForSelector('#tl-titulo');
   const txt = await p.locator('main').innerText();
   assert.match(txt, /Ana Teste Fictícia[\s\S]*Solicitações[\s\S]*Diárias feitas[\s\S]*Linha do tempo[\s\S]*Solicitação enviada/);
