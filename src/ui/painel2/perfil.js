@@ -1,5 +1,5 @@
 // Perfil individual da cliente (spec-modulo-clientes.md, seções 06 a 09): cabeçalho padronizado em todas as abas e as abas
-// Resumo, Atendimentos e Endereços e Imóveis. Pacotes, Financeiro, Contratos e Reclamações chegam nas fases F, G e H.
+// Resumo, Atendimentos, Endereços e Imóveis e Pacotes (fase F). Financeiro, Contratos e Reclamações chegam nas fases G e H.
 // Reaproveita a pele do painel e os componentes do módulo Clientes. Conteúdo de pessoas sempre como texto. Na URL só o id.
 import { el, trocar } from '../dom.js';
 import { url } from '../../config/app.js';
@@ -12,6 +12,8 @@ import { icone, ICONE_SERVICO } from './icones.js';
 import { botao, zap, esqueleto, vazio, modal, erroBloco, guardado, fotoUrl } from './componentes.js';
 import { alertasCliente, gerirAlertas, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 import { abrirFichaCliente } from '../paginas/painel-v3.js';
+import { pacotesDaCliente } from './pacotes.js';
+import { linhaDoTempoCliente } from './telas.js';
 
 export const ABAS_PERFIL = [['resumo', 'Resumo', 'inicio'], ['atendimentos', 'Atendimentos', 'agenda'], ['imoveis', 'Endereços e Imóveis', 'local'],
   ['pacotes', 'Pacotes', 'pacote'], ['financeiro', 'Financeiro', 'carteira'], ['contratos', 'Contratos', 'documento'], ['reclamacoes', 'Reclamações', 'aviso']];
@@ -79,6 +81,7 @@ export async function perfilCliente(alvo, clienteId, ctx) {
   if (aba === 'resumo') resumo(corpo, r, { ...ctx, recarregar });
   else if (aba === 'atendimentos') await atendimentos(corpo, clienteId);
   else if (aba === 'imoveis') await imoveis(corpo, clienteId, { ...ctx, recarregar });
+  else if (aba === 'pacotes') await pacotesDaCliente(corpo, clienteId);
   else trocar(corpo, el('section', { class: 'p-bloco p-bloco-solto' }, [el('h2', { text: ABAS_PERFIL.find(([k]) => k === aba)[1] }),
     vazio('Esta aba entra na próxima etapa do módulo. Os dados continuam nas telas de Solicitações e Financeiro.')]));
 }
@@ -136,7 +139,11 @@ function resumo(corpo, r, ctx) {
   const imovel = cartao('Imóvel principal', 'local', e ? el('div', { class: 'pf-imovel' }, [icone('casa'), el('div', {}, [el('b', { text: e.apelido || 'Endereço principal' }),
     el('span', { class: 'p-sec', text: [[e.logradouro, e.numero].filter(Boolean).join(', '), e.bairro, [e.cidade, e.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ') })])])
     : vazio('Sem endereço salvo.'), el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'clientes', cliente: r.cabecalho.id, sec: 'imoveis' }) }, ['Ver imóveis ', icone('externo', { pequeno: true })]));
-  trocar(corpo, el('div', { class: 'pf-grade' }, [el('div', { class: 'u-col' }, [dados, comercial]), el('div', { class: 'u-col' }, [pref, prox, imovel])]));
+  // 7.5: histórico (linha do tempo, mensagens, pagamentos e privacidade) por ação discreta, carregado só ao abrir
+  const tl = el('div', { class: 'u-col' });
+  const hist = el('details', { class: 'p-bloco p-bloco-solto pf-hist-cli' }, [el('summary', {}, [icone('historico', { pequeno: true }), ' Linha do tempo e histórico']), tl]);
+  hist.addEventListener('toggle', () => { if (hist.open && !tl.childElementCount) linhaDoTempoCliente(tl, r.cabecalho.id); });
+  trocar(corpo, el('div', { class: 'pf-grade' }, [el('div', { class: 'u-col' }, [dados, comercial]), el('div', { class: 'u-col' }, [pref, prox, imovel])]), hist);
 }
 
 function campo(rotulo, entrada) { return el('label', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: rotulo }), entrada]); }

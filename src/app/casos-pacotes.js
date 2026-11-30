@@ -63,7 +63,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
       financeiro: { totalCentavos: total, brutoCentavos: bruto, descontoCentavos: Math.max(bruto - total, 0), descontoEspecial: !!p.condicaoComercialId, pagoCentavos: pago, saldoCentavos: pend, vencidoCentavos: venc,
         condicao: p.faturamento ? 'faturamento' : p.pacote?.pagamentoPacote || 'integral', quitadoEm: pend === 0 && pago > 0 ? pags.map((x) => x.confirmadoEm).filter(Boolean).sort().at(-1) || null : null, aCobrar,
         parcelas: [...pags].sort((x, y) => String(x.venceEm || '9').localeCompare(String(y.venceEm || '9'))).map((x) => ({ id: x.id, parcela: x.parcela, valorCentavos: x.valorCentavos, status: x.status, venceEm: x.venceEm || null,
-          envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, metodo: x.metodo, formaFaturamento: x.formaFaturamento || null, confirmadoEm: x.confirmadoEm || null, informadoEm: x.informadoEm || null, temPix: !!x.pixTxid })) },
+          envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, metodo: x.metodo, formaFaturamento: x.formaFaturamento || null, confirmadoEm: x.confirmadoEm || null, informadoEm: x.informadoEm || null, brcode: x.status === 'pendente' ? x.brcode || null : null })) },
       cobrancaNf: cob === 'atraso' ? 'atraso' : ['nf_a_emitir', 'nf_pendente_envio'].includes(nf) ? nf : cob || nf || 'sem_pendencias', cobranca: cob, nf, nfDados: nfD,
       renovacao: { modo: g.renovacaoModo || 'manual', situacao: ren, obs: g.renovacaoObs || null,
         proximo: prox2 ? { id: prox2.id, codigo: codigoPacote(prox2.numeroSolicitacao), status: prox2.status, diarias: (b.A.get(prox2.id) || []).filter((a) => a.status !== 'cancelado').length,

@@ -15,6 +15,7 @@ import * as T from './telas.js';
 import { secaoClientes, secaoRecuperacao, secaoLgpd, secaoProspeccao, novoCliente, importarClientes } from './clientes.js';
 import { api } from '../../services/api.js';
 import { perfilCliente } from './perfil.js';
+import { telaPacotes, paginaPacote } from './pacotes.js';
 
 const REAL = ADAPTER === 'supabase';
 
@@ -71,6 +72,13 @@ async function iniciar() {
   const ctx = { sessao, hoje, casca, real: REAL };
   if (tela === 'inicio') { await telaInicio(ctx); return; }
   if (tela === 'agenda') { await telaAgendaEscala(ctx); return; }
+  // módulo Pacotes (fase F): página geral e página individual (?pacote=id)
+  if (tela === 'pacotes') {
+    const alvo = el('div', { class: 'pc' });
+    trocar(casca.conteudo, alvo);
+    if (param('pacote')) await paginaPacote(alvo, param('pacote'), ctx); else await telaPacotes(alvo, ctx);
+    return;
+  }
   // perfil individual da cliente (fase E): cabeçalho padronizado e sete abas; na URL só o id e a aba
   if (tela === 'clientes' && param('cliente')) {
     const alvo = el('div', { class: 'pf' });

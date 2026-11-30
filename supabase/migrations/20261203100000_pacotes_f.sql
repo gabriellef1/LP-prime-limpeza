@@ -98,7 +98,7 @@ begin
     into v_pago, v_pend, v_venc, v_quit from public.pagamentos x where x.pedido_id = p.id and x.parcela <> 'hora_extra';
   select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'parcela', x.parcela, 'valorCentavos', x.valor_centavos, 'status', x.status, 'venceEm', x.vence_em,
            'envioEm', x.envio_em, 'enviadoEm', x.enviado_em, 'metodo', x.metodo, 'formaFaturamento', x.forma_faturamento, 'confirmadoEm', x.confirmado_em, 'informadoEm', x.informado_em,
-           'temPix', x.brcode is not null) order by x.vence_em nulls last, x.criado_em), '[]')
+           'brcode', case when x.status = 'pendente' then x.brcode end) order by x.vence_em nulls last, x.criado_em), '[]')
     into v_parc from public.pagamentos x where x.pedido_id = p.id and x.parcela <> 'hora_extra';
   v_desc := greatest(v_bruto - coalesce(p.total_centavos, 0), 0);
   -- situação do pacote
