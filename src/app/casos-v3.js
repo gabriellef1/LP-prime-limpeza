@@ -198,6 +198,11 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         await tx.put('aceitesSolicitacao', { pedidoId, clienteId: cli.id, nome: info.nome, documento: info.documento || info.cpf || info.cnpj, whatsapp: info.telefone,
           aceitoEm: em, versaoCondicoes: VERSAO_CONDICOES, versaoTermosUso: VERSAO_LEGAL, versaoPrivacidade: VERSAO_LEGAL, hashAceite });
         if (q.ticketHash) { const t = await tx.get('tickets', q.ticketHash); await tx.put('tickets', { ...t, usadoEm: agoraISO(), usadoPedido: pedidoId }); }
+        // definitivo 3.2: autorização de CEP é de uso único
+        const cepsDoPedido = new Set(m.pedido.atendimentos.map((x) => String(x.endereco?.cep || '').replace(/\D/g, '')));
+        for (const au of await tx.por('autorizacoesCep', 'clienteId', q.clienteId)) {
+          if (au.situacao === 'validada' && Date.parse(au.expiraEm) > Date.parse(agoraISO()) && cepsDoPedido.has(au.cep)) await tx.put('autorizacoesCep', { ...au, situacao: 'usada', usadoEm: agoraISO(), usadoPedido: pedidoId });
+        }
         if (cli.statusProspeccao !== 'convertido') await tx.put('clientes', { ...cli, statusProspeccao: 'convertido' });
         await registrarEvento(tx, 'pedido_criado', { pedidoId, clienteId: cli.id });
         return { pedido: { id: pedidoId, numero } };
@@ -264,6 +269,76 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         const f = { clienteId, autorizado: !!dados.autorizado, forma: dados.forma === 'transferencia' ? 'transferencia' : 'pix', prazoDias: Math.max(0, Math.min(120, Number(dados.prazoDias) || 0)), nf: dados.nf !== false, observacao: limpa(dados.observacao).slice(0, 500), atualizadoEm: agoraISO() };
         await tx.put('faturamento', f);
         return f;
+      });
+    },
+    // ---------------------------------------------------------------- definitivo 3.2: autorização excepcional de CEP
+    async solicitarAutorizacaoCep(dados = {}, { sessao } = {}) {
+      const q = await quem(sessao, dados.ticket);
+      if (!q) throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Identifique-se para continuar');
+      const cep = soDigitos(dados.cep);
+      if (!/^\d{8}$/.test(cep)) throw new ErroNegocio('DADOS_INVALIDOS', 'Informe o CEP com 8 números');
+      return repo.transacao(TODOS, async (tx) => {
+        let a = (await tx.por('autorizacoesCep', 'clienteId', q.clienteId)).find((x) => x.cep === cep && ['solicitada', 'codigo_gerado', 'validada'].includes(x.situacao));
+        if (!a) {
+          a = { id: gerarId(), clienteId: q.clienteId, cep, cidade: limpa(dados.cidade).slice(0, 80) || null, uf: limpa(dados.uf).toUpperCase().slice(0, 2) || null, bairro: limpa(dados.bairro).slice(0, 80) || null,
+            situacao: 'solicitada', taxaCentavos: null, codigoHash: null, tentativas: 0, expiraEm: null, criadoEm: agoraISO() };
+          await tx.put('autorizacoesCep', a);
+        }
+        return { id: a.id, situacao: a.situacao === 'validada' ? 'validada' : 'solicitada', taxaCentavos: a.situacao === 'validada' ? a.taxaCentavos : null };
+      });
+    },
+    async validarCodigoCep(dados = {}, { sessao } = {}) {
+      const q = await quem(sessao, dados.ticket);
+      if (!q) throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Identifique-se para continuar');
+      const cep = soDigitos(dados.cep);
+      const cod = String(dados.codigo || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      const lista = await repo.leitura(TODOS, (tx) => tx.por('autorizacoesCep', 'clienteId', q.clienteId));
+      const a = lista.find((x) => x.cep === cep && ['codigo_gerado', 'validada'].includes(x.situacao));
+      const agora = Date.parse(agoraISO());
+      if (a?.situacao === 'validada' && Date.parse(a.expiraEm) > agora) return { ok: true, taxaCentavos: a.taxaCentavos };
+      const h = a ? await sha256Hex(`${cod}:${a.id}`) : null;
+      return repo.transacao(TODOS, async (tx) => {
+        if (!a || Date.parse(a.expiraEm) <= agora || a.tentativas >= 5 || a.codigoHash !== h) {
+          if (a) await tx.put('autorizacoesCep', { ...a, tentativas: a.tentativas + 1 });
+          return { ok: false, erro: 'CODIGO_INVALIDO' };
+        }
+        await tx.put('autorizacoesCep', { ...a, situacao: 'validada', validadoEm: agoraISO(), tentativas: a.tentativas + 1 });
+        return { ok: true, taxaCentavos: a.taxaCentavos };
+      });
+    },
+    async autorizacoesCepPendentes({ sessao } = {}) {
+      exigirPrimeV3(sessao);
+      return repo.leitura(TODOS, async (tx) => {
+        const lista = (await tx.todos('autorizacoesCep')).filter((a) => ['solicitada', 'codigo_gerado'].includes(a.situacao)).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+        return Promise.all(lista.map(async (a) => {
+          const c = await tx.get('clientes', a.clienteId);
+          const vencida = a.situacao === 'codigo_gerado' && Date.parse(a.expiraEm) <= Date.parse(agoraISO());
+          return { id: a.id, cliente: c?.nome || '', telefone: c?.telefone || '', cep: a.cep, cidade: a.cidade, uf: a.uf, bairro: a.bairro, situacao: vencida ? 'expirada' : a.situacao, taxaCentavos: a.taxaCentavos, expiraEm: a.expiraEm, criadoEm: a.criadoEm };
+        }));
+      });
+    },
+    async gerarCodigoCep(id, dados = {}, { sessao } = {}) {
+      exigirPrimeV3(sessao);
+      const t = dados.taxaCentavos;
+      if (!Number.isInteger(t) || t < 0 || t > 100000) throw new ErroNegocio('DADOS_INVALIDOS', 'Adicional regional: de R$ 0,00 a R$ 1.000,00');
+      const alf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const codigo = [...bytesAleatorios(8)].map((x) => alf[x % 32]).join('');
+      const h = await sha256Hex(`${codigo}:${id}`);
+      return repo.transacao(TODOS, async (tx) => {
+        const a = await tx.get('autorizacoesCep', id);
+        if (!a || !['solicitada', 'codigo_gerado'].includes(a.situacao)) throw new ErroNegocio('NAO_ENCONTRADO', 'Autorização não encontrada ou já resolvida');
+        const expiraEm = new Date(Date.parse(agoraISO()) + 24 * 3600000).toISOString();
+        await tx.put('autorizacoesCep', { ...a, situacao: 'codigo_gerado', taxaCentavos: t, tentativas: 0, codigoHash: h, expiraEm, geradoEm: agoraISO(), geradoPor: sessao.id || null });
+        return { id, codigo, expiraEm, taxaCentavos: t };
+      });
+    },
+    async cancelarAutorizacaoCep(id, { sessao } = {}) {
+      exigirPrimeV3(sessao);
+      return repo.transacao(TODOS, async (tx) => {
+        const a = await tx.get('autorizacoesCep', id);
+        if (!a || !['solicitada', 'codigo_gerado', 'validada'].includes(a.situacao)) throw new ErroNegocio('NAO_ENCONTRADO', 'Autorização não encontrada ou já resolvida');
+        await tx.put('autorizacoesCep', { ...a, situacao: 'cancelada' });
+        return { id, situacao: 'cancelada' };
       });
     },
     /** Definitivo 23.3: a cliente pede alteração; o original fica guardado; a Prime responde (mesma regra de public.pedir_alteracao). */
@@ -419,6 +494,11 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
   async function contexto(tx, q, codigoCupom) {
     const ctx = { hoje: hojeSP(), agora: horaNoFuso(agoraISO(), cfg.regrasNotificacao?.fuso), primeiraContratacao: false };
     const cli = q?.clienteId ? await tx.get('clientes', q.clienteId) : null;
+    // definitivo 3.2: autorizações de CEP já conferidas, no prazo e não usadas
+    if (q?.clienteId) {
+      ctx.autorizacoesCep = Object.fromEntries((await tx.por('autorizacoesCep', 'clienteId', q.clienteId))
+        .filter((a) => a.situacao === 'validada' && Date.parse(a.expiraEm) > Date.parse(agoraISO())).map((a) => [a.cep, a.taxaCentavos]));
+    }
     if (cli) {
       const peds = await tx.por('pedidos', 'clienteId', cli.id);
       ctx.primeiraContratacao = !peds.some((p) => ['disponibilidade_confirmada', 'aguardando_pagamento', 'confirmado', 'concluido'].includes(p.status)) && cli.origem !== 'importado';

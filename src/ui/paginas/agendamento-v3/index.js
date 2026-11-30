@@ -72,12 +72,13 @@ function falta(passo) {
     case 'cadastro': return logada() || r.ticket ? null : 'Conclua o cadastro';
     case 'endereco': {
       if (r.endereco.modo === 'salvo') return r.endereco.id ? null : 'Escolha o endereço';
-      if (r.endereco.cepSituacao !== 'atendida') return 'Informe um CEP atendido';
+      // definitivo 3.2: 'autorizada' = CEP fora da cobertura liberado pelo código da Prime
+      if (!['atendida', 'autorizada'].includes(r.endereco.cepSituacao)) return 'Informe um CEP atendido';
       const tipos = ctx.conteudo.tiposImovel[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
       const e = V.validarEnderecoV3(r.endereco.novo, tipos, ctx.conteudo.tiposComUnidade || TIPOS_COM_UNIDADE);
       if (Object.keys(e).length) return Object.values(e)[0];
       const reg = regiaoV3(r.endereco.novo, CFG);
-      if (!reg || reg.sobConsulta) return T3.foraArea;
+      if ((!reg || reg.sobConsulta) && r.endereco.cepSituacao !== 'autorizada') return T3.foraArea;
       return r.endereco.uso ? null : 'Escolha como deseja utilizar este endereço';
     }
     case 'local': return faltaLocal();

@@ -264,6 +264,12 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     listarAlteracoes: (pedidoId, o) => rpc('listar_alteracoes', { p_pedido: uuid(pedidoId) }, o),
     alteracoesPendentes: (o) => rpc('alteracoes_pendentes', {}, o),
     responderAlteracao: (id, d, o) => rpc('responder_alteracao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    // definitivo 3.2: autorização excepcional de CEP
+    solicitarAutorizacaoCep: (d, o) => rpc('solicitar_autorizacao_cep', { p_dados: d }, o),
+    validarCodigoCep: (d, o) => rpc('validar_codigo_cep', { p_dados: d }, o),
+    autorizacoesCepPendentes: (o) => rpc('autorizacoes_cep_pendentes', {}, o),
+    gerarCodigoCep: (id, d, o) => rpc('gerar_codigo_cep', { p_id: uuid(id), p_dados: d }, o),
+    cancelarAutorizacaoCep: (id, o) => rpc('cancelar_autorizacao_cep', { p_id: uuid(id) }, o),
     reprocessarEvento: (id, o) => rpc('reprocessar_evento', { p_dados: { id: uuid(id) }, p_chave: o?.chave ?? null }, o),
     registrarContatoManual: (d, o) => rpc('registrar_contato_manual', { p_dados: d, p_chave: o?.chave ?? null }, o),
     listarAtendimentos: (f = {}, o) => rpc('listar_atendimentos', { p_filtro: f }, o),

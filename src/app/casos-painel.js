@@ -88,6 +88,18 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
     for (const x of sols.filter((y) => y.estado === 'pendente')) r.push({ id: `sol:${x.id}`, tipo: x.tipo, categoria: 'financeiro', urgente: false, titulo: x.tipo === 'adiantamento' ? 'Aprovar adiantamento' : 'Uber / transporte', sub: [D[x.diaristaId]?.nome, brl(x.valorCentavos), x.descricao].filter(Boolean).join(' · '), ref: { solicitacaoId: x.id, diaristaId: x.diaristaId, atendimentoId: x.atendimentoId }, em: x.criadoEm });
     for (const p of peds.filter((y) => y.status === 'solicitado' && y.pacoteEnderecoNovo)) r.push({ id: `end:${p.id}`, tipo: 'pacote_endereco_novo', categoria: 'contratos', urgente: false, titulo: 'Pacote com endereço novo', sub: [C[p.clienteId]?.nome, `nº ${num6(p.numeroSolicitacao)}`].join(' · '), ref: { pedidoId: p.id }, em: p.criadoEm });
     for (const d of dias.filter((y) => y.status === 'pendente')) r.push({ id: `cad:${d.id}`, tipo: 'cadastro_profissional', categoria: 'contratos', urgente: false, titulo: 'Cadastro de profissional pra analisar', sub: d.nome, ref: { diaristaId: d.id }, em: d.atualizadoEm || d.criadoEm || '' });
+    // autoagendamento definitivo (mesma regra de privado.pendencias_definitivo): CEP a liberar (3.2) e alteração pedida (23.3)
+    for (const a of (await tx.todos('autorizacoesCep')).filter((y) => ['solicitada', 'codigo_gerado'].includes(y.situacao)).sort((x, y) => x.criadoEm.localeCompare(y.criadoEm))) {
+      const c = C[a.clienteId];
+      const sit = a.situacao === 'codigo_gerado' ? (Date.parse(a.expiraEm) > Date.parse(agora) ? 'código enviado, aguardando uso' : 'código vencido') : 'aguardando código';
+      r.push({ id: `cep:${a.id}`, tipo: 'autorizacao_cep', categoria: 'solicitacoes', urgente: false, titulo: `Liberar CEP fora da cobertura: ${primeiro(c?.nome)}`,
+        sub: [`${a.cep.slice(0, 5)}-${a.cep.slice(5)}`, [a.cidade, a.uf].filter(Boolean).join('/'), sit].filter(Boolean).join(' · '), ref: { autorizacaoId: a.id, telefone: c?.telefone, cep: a.cep, situacao: a.situacao }, em: a.criadoEm });
+    }
+    for (const x of (await tx.todos('alteracoesPedido')).filter((y) => y.situacao === 'pendente').sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))) {
+      const p = P[x.pedidoId];
+      r.push({ id: `alt:${x.id}`, tipo: 'alteracao_pedido', categoria: 'solicitacoes', urgente: false, titulo: `Alteração pedida: ${primeiro(C[x.clienteId]?.nome)}${p?.numeroSolicitacao ? ` · nº ${num6(p.numeroSolicitacao)}` : ''}`,
+        sub: x.descricao.slice(0, 120), ref: { alteracaoId: x.id, pedidoId: x.pedidoId }, em: x.criadoEm });
+    }
     return r;
   }
   const ordenar = (l) => [...l].sort((a, b) => Number(b.urgente) - Number(a.urgente) || String(a.em).localeCompare(String(b.em)));

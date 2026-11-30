@@ -6,6 +6,7 @@ import { el, trocar } from '../dom.js';
 import { url, ADAPTER } from '../../config/app.js';
 import { api } from '../../services/api.js';
 import { executarAcao } from '../acoes.js';
+import { hrefSeguro } from '../dom.js';
 import { formatarBRL } from '../../domain/dinheiro.js';
 import { somarDias, diaDaSemana, NOMES_DIA } from '../../domain/calendario.js';
 import { horariosPermitidos } from '../../domain/agendamento-v3.js';
@@ -100,7 +101,7 @@ export async function telaInicio({ sessao, hoje, casca }) {
       const itens = [...r0.itens].sort((a, b) => Number(urgenteNaTela(b)) - Number(urgenteNaTela(a)));
       const r = { ...r0, itens, urgentes: itens.filter(urgenteNaTela).length };
       if (!r.itens.length) return { contagem: 0, conteudo: tudoResolvido('Tudo resolvido. Nada esperando por você agora.') };
-      const CATS = [['todas', 'Todas'], ['escala', 'Escala'], ['financeiro', 'Financeiro'], ['contratos', 'Contratos'], ['ocorrencias', 'Ocorrências'], ['automacoes', 'Automações']];
+      const CATS = [['todas', 'Todas'], ['solicitacoes', 'Solicitações'], ['escala', 'Escala'], ['financeiro', 'Financeiro'], ['contratos', 'Contratos'], ['ocorrencias', 'Ocorrências'], ['automacoes', 'Automações']];
       // todas inteiras, sem rolagem interna: a lista cortada no meio parecia quebrada e "Mostrar mais" escondia o que o
       // teste do novato alcança em 2 cliques (revisão do acabamento, 21/10)
       const lista = el('ul', { class: 'p-lista', 'aria-live': 'polite', 'aria-label': 'Pendências' });
@@ -426,6 +427,13 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
       acoes = [ir('Ver', url('painel/', { tela: 'profissionais', aba: 'cadastros' }))]; break;
     case 'ocorrencia':
       acoes = [ir('Ver', url('painel/', { tela: 'clientes', aba: 'ocorrencias' }))]; break;
+    case 'autorizacao_cep':
+      // definitivo 3.2: a equipe define o adicional e gera o código (sem digitar endereço); o código aparece uma vez pra enviar pelo WhatsApp
+      acoes = [botao('Gerar código', { aoClicar: () => gerarCodigoCep(x, () => recarregar('pendencias')) }),
+        nao(x.titulo, (m, k) => api.cancelarAutorizacaoCep(x.ref.autorizacaoId, { chave: k }), { titulo: 'Não liberar este CEP', consequencia: 'O pedido de liberação sai da lista. A cliente continua sem agendamento automático para esse CEP.' })]; break;
+    case 'alteracao_pedido':
+      acoes = [ok(x.titulo, (k) => api.responderAlteracao(x.ref.alteracaoId, { situacao: 'atendida' }, { chave: k }), 'Alteração marcada como atendida.'),
+        nao(x.titulo, (m, k) => api.responderAlteracao(x.ref.alteracaoId, { situacao: 'recusada', resposta: m.texto }, { chave: k }), { titulo: 'Não atender a alteração', consequencia: 'A resposta fica registrada e aparece pra cliente no acompanhamento.' })]; break;
     case 'falha_automacao':
       acoes = [botao('Reprocessar', { acao: (k) => api.acaoExecucao(x.ref.execucaoId, 'reenviar', { chave: k }), sucesso: 'Mensagem enviada de novo pra fila.', aoSucesso: () => recarregar('pendencias') })]; break;
     default: acoes = [];
@@ -437,6 +445,29 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
     el('span', { class: 'p-texto-item' }, [el('b', {}, [urg ? el('span', { class: 'p-sr', text: 'Urgente: ' }) : null, x.titulo]), el('span', { text: x.sub || '' })]),
     el('span', { class: 'p-acoes-item' }, acoes),
   ]);
+}
+
+/** Definitivo 3.2: adicional regional (R$) e código gerado na hora; o código só aparece aqui, uma vez. */
+function gerarCodigoCep(x, depois) {
+  const tx = el('input', { id: 'taxa-cep', type: 'number', min: 0, max: 1000, step: '0.01', value: '0' });
+  const saida = el('div', { 'aria-live': 'polite', dataset: { saida: 'codigo-cep' } });
+  modal({ titulo: x.titulo, corpo: el('div', { class: 'u-col' }, [el('p', { text: x.sub }),
+    el('div', { class: 'campo' }, [el('label', { for: 'taxa-cep', text: 'Adicional regional (R$)' }), tx]),
+    el('p', { class: 'p-consequencia', text: 'O código vale 24 horas, uma vez, só para esta cliente e este CEP. Não libera a região.' }), saida]),
+  botoes: (fechar) => {
+    const b = botao('Gerar código', { tom: 'primario', aoClicar: () => executarAcao(b, (k) => api.gerarCodigoCep(x.ref.autorizacaoId, { taxaCentavos: Math.round(Number(tx.value || 0) * 100) }, { chave: k }), {
+      sucesso: 'Código gerado.',
+      aoSucesso: (r) => {
+        const texto = `Olá! Seu código para continuar o agendamento na Prime é ${r.codigo}. Vale por 24 horas, uma vez, para o CEP ${x.ref.cep.slice(0, 5)}-${x.ref.cep.slice(5)}.`;
+        const tel = String(x.ref.telefone || '').replace(/\D/g, '').replace(/^55/, '');
+        const link = tel.length >= 10 ? hrefSeguro(`https://wa.me/55${tel}?text=${encodeURIComponent(texto)}`) : null; // abrir o WhatsApp não é envio
+        trocar(saida, el('p', {}, [el('strong', { dataset: { codigoCep: r.codigo }, text: r.codigo }), ' (anote ou envie agora: ele não aparece de novo)']),
+          link ? el('a', { class: 'btn btn-p btn-secundario', href: link, target: '_blank', rel: 'noopener', text: 'Abrir WhatsApp com o código' }) : null);
+        b.disabled = true; depois();
+      },
+    }) });
+    return [botao('Fechar', { aoClicar: () => fechar() }), b];
+  } });
 }
 
 function darPrazo(x, hoje, depois) {
