@@ -9,6 +9,7 @@ const PAGINAS = [
   { arq: 'pagamento/index.html', titulo: 'Pagamento Pix', modulo: 'pagamento.js', noindex: true },
   { arq: 'acompanhamento/index.html', titulo: 'Acompanhamento', modulo: 'acompanhamento.js', noindex: true },
   { arq: 'avaliacao/index.html', titulo: 'Avaliar diária', modulo: 'avaliacao.js', noindex: true },
+  { arq: 'aceite/index.html', titulo: 'Aceite dos Termos', modulo: 'aceite.js', noindex: true },
   { arq: 'diarista/cadastro/index.html', titulo: 'Cadastro de diarista', modulo: 'cadastro-diarista.js', descricao: 'Cadastre-se como diarista na Prime Limpeza Especializada.' },
   { arq: 'diarista/antecedentes/index.html', titulo: 'Certidão de antecedentes', modulo: 'antecedentes.js', descricao: 'Como emitir a certidão de antecedentes criminais em Minas Gerais e na Polícia Federal.' },
   { arq: 'entrar/index.html', titulo: 'Entrar', modulo: 'entrar.js', noindex: true },

@@ -5,6 +5,7 @@ Disallow: /entrar/
 Disallow: /minha-conta/
 Disallow: /pagamento/
 Disallow: /acompanhamento/
+Disallow: /aceite/
 Disallow: /avaliacao/
 Disallow: /diarista/entrar/
 Disallow: /diarista/agenda/

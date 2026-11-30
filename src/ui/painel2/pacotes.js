@@ -372,7 +372,7 @@ export async function pacotesDaCliente(alvo, clienteId) {
   try { r = await api.pacotesLista({ cliente: clienteId, aba: 'todas', tamanho: 50 }); } catch (e) { trocar(alvo, erroBloco(e, () => pacotesDaCliente(alvo, clienteId))); return; }
   const ativos = r.itens.filter((j) => j.emGestao); const outros = r.itens.filter((j) => !j.emGestao);
   trocar(alvo, el('section', { class: 'p-bloco p-bloco-solto' }, [
-    el('div', { class: 'u-entre' }, [el('h2', {}, [icone('pacote'), ' Pacotes']), el('a', { class: 'btn btn-p btn-primario', href: url('autoagendamento/') }, [icone('mais_sinal', { pequeno: true }), ' Novo pacote'])]),
+    el('div', { class: 'u-entre' }, [el('h2', {}, [icone('pacote'), ' Pacotes']), el('a', { class: 'btn btn-p btn-primario', href: url('painel/', { tela: 'clientes', cliente: clienteId, sec: 'agendar' }) }, [icone('mais_sinal', { pequeno: true }), ' Novo pacote'])]),
     el('h3', { text: `Pacotes ativos (${ativos.length})` }), ativos.length ? cardsPacotes(ativos, () => pacotesDaCliente(alvo, clienteId)) : vazio('Nenhum pacote ativo.'),
     outros.length ? el('details', {}, [el('summary', { text: `Pacotes encerrados (${outros.length})` }), tabelaHistorico(outros)]) : null,
   ]));
