@@ -14,6 +14,7 @@ import { telaAgendaEscala, secaoConfigAgenda } from './agenda-escala.js';
 import * as T from './telas.js';
 import { secaoClientes, secaoRecuperacao, secaoLgpd, secaoProspeccao, novoCliente, importarClientes } from './clientes.js';
 import { api } from '../../services/api.js';
+import { perfilCliente } from './perfil.js';
 
 const REAL = ADAPTER === 'supabase';
 
@@ -70,6 +71,13 @@ async function iniciar() {
   const ctx = { sessao, hoje, casca, real: REAL };
   if (tela === 'inicio') { await telaInicio(ctx); return; }
   if (tela === 'agenda') { await telaAgendaEscala(ctx); return; }
+  // perfil individual da cliente (fase E): cabeçalho padronizado e sete abas; na URL só o id e a aba
+  if (tela === 'clientes' && param('cliente')) {
+    const alvo = el('div', { class: 'pf' });
+    trocar(casca.conteudo, alvo);
+    await perfilCliente(alvo, param('cliente'), { ...ctx, sec: param('sec') });
+    return;
+  }
   await telaComSecoes(tela === 'gestao' ? `gestao:${sec}` : tela, aba, ctx);
 }
 

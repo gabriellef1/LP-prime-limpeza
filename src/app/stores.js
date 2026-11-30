@@ -41,5 +41,8 @@ export const STORES = {
   // módulo Clientes (fase D): alertas e restrições, prazos da Recuperação e do LGPD
   alertasCliente: { chave: 'id', indices: ['clienteId'] },
   configClientes: { chave: 'chave', indices: [] },
+  // fase E: perfil da cliente (preferências e orientações) e detalhe do imóvel
+  perfilCliente: { chave: 'clienteId', indices: [] },
+  imoveisDetalhe: { chave: 'enderecoId', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);
