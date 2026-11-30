@@ -20,7 +20,7 @@ Ela diz, serviço por serviço, LIGADO, DESLIGADO, MAL CONFIGURADO (sai com erro
 | Web Analytics | `WEB_ANALYTICS_TOKEN` | `~/.prime-env` de produção (vai no build) | Token do snippet da Cloudflare | Gabrielle (seção 8) | Nenhum script de análise carrega | Visitas por página, sem cookie |
 | Automações (worker) | `WORKER_SEGREDO`, `URL_SITE` | `~/.prime-env`, segredos do Supabase e Vault do banco (`node scripts/configura-worker.mjs https://<domínio>/`) | URL com barra final | Gabrielle | Nenhuma mensagem é processada | Fila processada a cada minuto |
 | Pix | `pix.chave`, `nomeRecebedor`, `cidadeRecebedor` | `src/config/prime.js` (dado da empresa, não segredo) | Até 25 e 15 caracteres | Prime | Sem QR; a página manda pedir os dados no WhatsApp | QR e copia e cola com o identificador |
-| Pix automático e cartão (Asaas previsto) | Não existe | A montar depois do lançamento (seção 10) | | Prime (conta no CNPJ e definições de cobrança) | A Prime cobra como hoje e confirma no painel; cartão aparece "Em breve" | Ver a seção 10 |
+| Pix automático e cartão (AbacatePay previsto) | Não existe | A montar depois do lançamento (seção 10) | | Prime (conta no CNPJ e definições de cobrança) | A Prime cobra como hoje e confirma no painel; cartão aparece "Em breve" | Ver a seção 10 |
 | Domínio | DNS e domínio personalizado do Pages | Cloudflare (depois da troca dos servidores) | | Prime (login do registro.br e da Hostinger), Gabrielle | Site antigo na Hostinger | Site novo; e-mail continua na Hostinger |
 
 O build de produção recusa a chave de TESTE do Turnstile quando `PRIME_AMBIENTE=producao` (`scripts/gera-ambiente.mjs`). Com o segredo real no backend, a chave de teste faria todo login ser recusado.
@@ -32,7 +32,7 @@ O site vai pro domínio com o agendamento recebendo as solicitações normalment
 - **Com a chave Pix preenchida** em `src/config/prime.js`: a página de pagamento mostra o QR e o copia e cola da chave da Prime. Sem a chave, pede os dados no WhatsApp.
 - **A cliente** pode tocar em "Já paguei". O pagamento aparece em "Precisa de você" e no Financeiro.
 - **A equipe** confere no extrato e clica em "Confirmar recebimento". A diária fica confirmada e o recibo em PDF fica disponível.
-- **Nada disso depende do Asaas.** É o caminho que os testes de pagamento já cobrem: "Já paguei" e confirmação em `testa-e4-navegador`, `testa-b3` e `testa-f2-preview` (no preview real), e o painel em `testa-e6-navegador`.
+- **Nada disso depende do provedor de pagamento (AbacatePay).** É o caminho que os testes de pagamento já cobrem: "Já paguei" e confirmação em `testa-e4-navegador`, `testa-b3` e `testa-f2-preview` (no preview real), e o painel em `testa-e6-navegador`.
 
 ## 2. Antes: o que precisa ter chegado da cliente
 1. Razão social, CNPJ, endereço com CEP, e-mail e o encarregado de dados. Vão em `src/config/prime.js`, `src/config/seo.js` e nas 3 páginas legais.
@@ -132,20 +132,24 @@ A sessão do wrangler não tem as permissões pra criar isso por API: `wrangler 
   - Nunca rodada contra projeto remoto.
 - **Rede de segurança:** o plano Pro guarda backup diário por 7 dias ([supabase.com/pricing](https://supabase.com/pricing)).
 
-## 10. Pix automático (Asaas): o que falta pra existir (logo depois do lançamento)
-Não há integração com o Asaas no código. O que existe:
-- as colunas `asaas_id` e `asaas_invoice_url` em `pagamentos`;
+## 10. Pix automático (AbacatePay): o que falta pra existir (logo depois do lançamento)
+Decisão de 30/11/2026: o provedor é a AbacatePay, não mais o Asaas. Não há integração no código. O que existe:
+- as colunas `asaas_id` (única) e `asaas_invoice_url` em `pagamentos`: o nome fica (sem migration só pra renomear) e passam a guardar o id e o recibo da cobrança na AbacatePay;
 - o cartão desabilitado atrás de `PAGAMENTO_CARTAO`;
-- a confirmação manual que o webhook chamaria como sistema.
+- a baixa idempotente (`confirmar_pagamento`), que o webhook vai usar por uma função própria do papel de serviço (hoje o webhook cairia como ator "público").
 
-Não há conta sandbox configurada (nenhuma variável do Asaas no `~/.prime-env`). Pra construir, falta decidir:
-- se a cobrança Pix passa a ser do Asaas ou continua o Pix da chave da Prime;
+O que a Prime providencia:
+- **conta na AbacatePay no CNPJ da Prime**;
+- **chave de API** gerada no painel da AbacatePay (primeiro a de modo de teste, `abc_dev_`; depois a de produção, `abc_prod_`), criada já com as permissões `TRANSPARENT:CREATE` e `TRANSPARENT:READ`; vai só como segredo do Supabase;
+- o **webhook** é cadastrado por nós no painel (URL da function, secret de 32+ caracteres, evento `transparent.completed`).
+
+Pra construir, falta decidir:
 - o cartão à vista e em 2x no pacote (`docs/PENDENCIAS.md`);
 - quem paga as taxas;
 - a segunda parcela do pacote;
 - o comprovante.
 
-Construir e testar em sandbox é uma etapa própria, depois dessas respostas. As perguntas foram pra cliente no tema "Cobrança pelo Pix automático" do `pendencias-cliente.docx`.
+Endpoints, expiração, verificação do webhook e modo de teste, só com o que está na documentação pública: `docs/ABACATEPAY.md`. Construir e testar no modo de teste é uma etapa própria, depois dessas respostas. As perguntas foram pra cliente no tema "Cobrança pelo Pix automático" do `pendencias-cliente.docx`.
 
 ## 11. Ensaios feitos em 27/10/2026 (sem custo, sem tocar no homolog além de leitura)
 - `node scripts/ensaio-producao-local.mjs` (Supabase local, descartável):
@@ -192,7 +196,7 @@ Construir e testar em sandbox é uma etapa própria, depois dessas respostas. As
 ## Legal e LGPD (fase 2, L1)
 - Preencher os `PREENCHER` das páginas `privacidade/` e `termos/` (razão social, CNPJ, endereço, encarregado, política de cancelamento e estorno) e passar as duas por advogado.
 - Mudou o texto de forma relevante: nova linha em `documentos_legais` (migration nova) e `VERSAO_LEGAL` em `src/config/legal.js` com a mesma data; `verifica-seo` confere as duas. Quem já tem conta aceita de novo no próximo acesso.
-- Quando entrarem Asaas e WhatsApp oficial, atualizar a lista de operadores da Política de Privacidade (hoje citados como "no futuro").
+- Quando entrarem a AbacatePay (antes prevista: Asaas) e o WhatsApp oficial, atualizar a lista de operadores da Política de Privacidade (hoje cita "no futuro: Asaas").
 
 ## Admin da cliente (fase 2, A0)
 - Produção: criar o admin da cliente com `bash scripts/cli.sh node22 scripts/a0-admin-cliente.mjs <email>` apontando o `~/.prime-env` pro projeto de produção (senha temporária só no terminal, troca obrigatória no primeiro acesso). O e-mail não pode ser de conta de cliente ou profissional (o script aborta).
