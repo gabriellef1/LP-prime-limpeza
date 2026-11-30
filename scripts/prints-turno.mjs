@@ -12,7 +12,7 @@ const SAIDA = `${ONEDRIVE}/prints-turno/${FASE}`;
 const REF_AUTO = `${ONEDRIVE}/autoagendamento-definitivo`;
 mkdirSync(SAIDA, { recursive: true });
 
-const VIACEP = { 30130010: { logradouro: 'Rua Fictícia', bairro: 'Savassi', localidade: 'Belo Horizonte', uf: 'MG' }, 35400000: { logradouro: 'Rua Direita', bairro: 'Centro', localidade: 'Ouro Preto', uf: 'MG' } };
+const VIACEP = { 30130010: { logradouro: 'Rua Fictícia', bairro: 'Savassi', localidade: 'Belo Horizonte', uf: 'MG' }, 32010000: { logradouro: 'Avenida Exemplo', bairro: 'Centro', localidade: 'Contagem', uf: 'MG' }, 35400000: { logradouro: 'Rua Direita', bairro: 'Centro', localidade: 'Ouro Preto', uf: 'MG' } };
 const { base, fechar } = await subirServidor();
 const b = await abrirNavegador();
 
@@ -32,7 +32,39 @@ async function ateLocal(p, servico = 'residencial') {
   await V3.inicio(p, base, { servico }); await V3.cadastro(p, pessoa()); await p.waitForSelector('[data-passo=endereco]');
   await V3.enderecoNovo(p);
 }
+/** Pacote semanal de 3 diárias até a configuração (residencial, cliente nova). */
+async function ateConfiguracao(p) {
+  await ateLocal(p); await V3.local(p); await V3.marcar(p, 'modalidade', 'pacote'); await V3.marcar(p, 'pagamentoPacote', 'duas_etapas');
+  await V3.continuar(p); await p.waitForSelector('[data-passo=datas]'); await V3.marcar(p, 'frequencia', 'semanal'); await V3.escolherData(p, V3.diaUtil(3));
+  await p.getByRole('button', { name: 'Diminuir quantidade de diárias' }).click();
+  await V3.horario(p, 'horario', '08', '00'); await V3.marcar(p, 'manterHorario', 'sim');
+  await V3.continuar(p); await p.waitForSelector('[data-passo=configuracao]');
+}
+async function empresaPF(p, servico) {
+  await V3.inicio(p, base, { segmento: 'empresa', servico }); await V3.marcar(p, 'identificacao', 'novo'); await V3.continuar(p); await p.waitForSelector('[data-passo=cadastro]');
+  await V3.marcar(p, 'tipoCadastro', 'pf'); await p.waitForSelector('#cpf');
+  const c = pessoa(); await p.fill('#nome', c.nome); await p.fill('#telefone', c.telefone); await p.fill('#email', c.email); await p.fill('#cpf', c.cpf); await p.fill('#dataNascimento', '1990-03-07');
+  await V3.continuar(p); await p.waitForSelector('[data-passo=endereco]');
+  await p.fill('#cep', '30130010'); await p.waitForSelector('[data-regiao=atendida]'); await p.fill('#numero', '500'); await p.selectOption('#tipoImovel', 'Escritório'); await p.fill('#complemento', 'Sala 4');
+}
 const ROTEIROS = {
+  B: [
+    ['01-pf-imovel-empresarial', 'visual-12-pf-imovel-empresarial.png', async (p) => { await empresaPF(p, 'empresarial'); await p.locator('[data-bloco=imovel-empresarial]').scrollIntoViewIfNeeded(); }],
+    ['02-empresarial', 'visual-04a-empresarial-contadores.png', async (p) => {
+      await empresaPF(p, 'empresarial'); await p.fill('#empresaRazaoSocial', 'Empresa Exemplo Ltda'); await p.fill('#empresaCnpj', '11222333000181');
+      await V3.marcar(p, 'usoEndereco', 'salvar'); await V3.continuar(p); await p.waitForSelector('[data-passo=local]');
+    }],
+    ['03-condominial', 'visual-05-condominial.png', async (p) => { await empresaPF(p, 'condominial'); await V3.marcar(p, 'usoEndereco', 'salvar'); await V3.continuar(p); await p.waitForSelector('[data-passo=local]'); }],
+    ['04-configuracao-diarias', 'visual-07-configuracao-diarias.png', async (p) => { await ateConfiguracao(p); }],
+    ['05-meus-imoveis', 'visual-13-meus-imoveis.png', async (p) => {
+      await ateConfiguracao(p); const c = p.locator('details.card-config').nth(1); await c.locator('summary').click(); await c.locator('.meus-imoveis').scrollIntoViewIfNeeded();
+    }],
+    ['06-revisao-enderecos', 'visual-15-revisao-pacote-enderecos.png', async (p) => {
+      await ateConfiguracao(p);
+      await V3.novoImovelNaDiaria(p, p.locator('details.card-config').nth(1), (await p.evaluate(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).datas))[1], { metragem: '60' });
+      await V3.continuar(p); await p.waitForSelector('[data-valor=total]');
+    }],
+  ],
   A: [
     ['01-servico', 'layout-1-etapa1-servico.png', async (p) => { await p.goto(`${base}autoagendamento/`); await p.waitForSelector('[data-passo=servico]'); }],
     ['02-whatsapp', 'layout-2b-etapa2-seus-dados.png', async (p) => {
