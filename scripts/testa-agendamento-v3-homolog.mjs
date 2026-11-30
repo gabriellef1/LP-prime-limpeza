@@ -382,6 +382,18 @@ t.teste('C 22: rascunho no servidor: ticket novo grava e lê (sem CPF), ticket d
   assert.equal((await eu.rpc('meu_rascunho', { p_dados: {} })).data, null);
 });
 
+t.teste('Clientes 3.7 (revisão do Codex): parou mais de 1 hora e enviou direto: recuperada espontânea; sem parar, não conta', async () => {
+  const a = await cadastroComTicket();
+  const g = await rpcAnon('salvar_rascunho', { p_dados: { ticket: a.ticket, etapa: 'revisao', rascunho: { chave: 'k' } } }); assert.ok(g.ok);
+  await sql("update public.rascunhos_agendamento set atualizado_em = now() - interval '2 hours' where id = $1", [g.ok.id]);
+  await enviarPeloTicketDe(a.ticket);
+  assert.equal((await sql('select recuperado_tipo from public.rascunhos_agendamento where id = $1', [g.ok.id]))[0].recuperado_tipo, 'espontanea');
+  const b = await cadastroComTicket();
+  const g2 = await rpcAnon('salvar_rascunho', { p_dados: { ticket: b.ticket, etapa: 'revisao', rascunho: { chave: 'k' } } });
+  await enviarPeloTicketDe(b.ticket);
+  assert.equal((await sql('select recuperado_tipo from public.rascunhos_agendamento where id = $1', [g2.ok.id]))[0].recuperado_tipo, null, 'sem interrupção não é recuperação');
+});
+
 t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o número da solicitação; pagar confirma a diária', async () => {
   const r = await enviarPeloTicket(PED());
   const c01 = await mensagemDa('C01', r.pedidoId);

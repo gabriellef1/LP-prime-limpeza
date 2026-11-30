@@ -12,13 +12,15 @@ import { montarCasca, TELAS, GESTAO } from './casca.js';
 import { telaInicio } from './inicio.js';
 import { telaAgendaEscala, secaoConfigAgenda } from './agenda-escala.js';
 import * as T from './telas.js';
+import { secaoClientes, secaoRecuperacao, secaoLgpd, secaoProspeccao, novoCliente, importarClientes } from './clientes.js';
+import { api } from '../../services/api.js';
 
 const REAL = ADAPTER === 'supabase';
 
 /** Aba antiga -> [tela, seção da gestão]. */
 export const MAPA_ABAS = {
   solicitacoes: ['solicitacoes'], agenda: ['agenda'], atribuir: ['agenda'], pagamentos: ['financeiro'],
-  clientes: ['clientes'], prospeccao: ['clientes'], ocorrencias: ['clientes'], relacionamento: ['clientes'], privacidade: ['clientes'],
+  clientes: ['clientes'], prospeccao: ['clientes'], recuperacao: ['clientes'], ocorrencias: ['clientes'], relacionamento: ['clientes'], privacidade: ['clientes'],
   cadastros: ['profissionais'], avaliacoes: ['profissionais'],
   visao: ['gestao', 'indicadores'], notificacoes: ['gestao', 'automacoes'], config: ['gestao', 'configuracoes'], precos: ['gestao', 'configuracoes'], ajuda: ['gestao', 'ajuda'],
 };
@@ -26,7 +28,8 @@ export const MAPA_ABAS = {
 /** Seções de cada tela, na ordem em que aparecem: [chave, rótulo, seção nova?]. Sem função = aba antiga reaproveitada. */
 const SECOES = {
   solicitacoes: [['lista', 'Solicitações', T.secaoSolicitacoes], ['solicitacoes', 'Ajustar horários antes de aprovar']],
-  clientes: [['clientes', 'Clientes'], ['prospeccao', 'Cadastros sem solicitação'], ['ocorrencias', 'Ocorrências'], ['relacionamento', 'Relacionamento'], ['privacidade', 'Pedidos de dados (LGPD)']],
+  // módulo Clientes (spec-modulo-clientes 02): três abas; "Cadastros sem solicitação" virou Recuperação
+  clientes: [['clientes', 'Clientes', secaoClientes], ['recuperacao', 'Recuperação', secaoRecuperacao], ['privacidade', 'Pedidos de dados (LGPD)', secaoLgpd]],
   // a antiga agenda por profissional (disponibilidade, férias e folgas) mora em Profissionais; a escala é a Agenda e Escala
   profissionais: [['equipe', 'Equipe', T.secaoEquipe], ['agenda', 'Disponibilidade e folgas'], ['cadastros', 'Cadastros e documentos'], ['avaliacoes', 'Avaliações']],
   financeiro: [['pagamentos', 'Pagamentos'], ['adiantamentos', 'Adiantamentos e reembolsos', T.secaoAdiantamentos]],
@@ -37,7 +40,6 @@ const SECOES = {
 };
 const PROPOSITO = {
   solicitacoes: 'Confira e responda as solicitações que chegaram pelo site.',
-  clientes: 'Busque a cliente, veja a ficha e quem se cadastrou sem pedir.',
   profissionais: 'Cadastros pra analisar, documentos, disponibilidade e avaliações.',
   financeiro: 'Pagamentos pra conferir, vencidos, horas extras e recibos.',
   'gestao:indicadores': 'Números do período, busca e saúde do sistema.',
@@ -84,9 +86,24 @@ async function telaComSecoes(chave, aba, ctx) {
     href: url('painel/', { tela, ...(sec ? { sec } : {}), aba: k }), 'aria-current': k === atual ? 'page' : null, text: r,
   }))) : null;
   const semReal = !secoes.length ? el('p', { class: 'p-vazio', text: 'Esta parte do painel só existe com o backend real (homologação ou produção).' }) : null;
+  // Clientes: + Novo cliente e importação no cabeçalho; contadores nas abas; Ocorrências e Relacionamento continuam por link
+  const acoesCab = tela === 'clientes' ? el('div', { class: 'cl-cab-acoes' }, [
+    el('button', { type: 'button', class: 'btn btn-p btn-secundario', text: 'Importar clientes', on: { click: () => importarClientes(() => location.reload()) } }),
+    el('button', { type: 'button', class: 'btn btn-p btn-primario', text: '+ Novo cliente', on: { click: () => novoCliente((r) => { location.href = url('painel/', { tela: 'clientes', cliente: r.id }); }) } }),
+  ]) : null;
+  const extrasCli = tela === 'clientes' ? el('p', { class: 'p-sec cl-extras' }, ['Também: ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'ocorrencias' }), text: 'Ocorrências' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'relacionamento' }), text: 'Relacionamento' })]) : null;
   trocar(casca.conteudo,
-    el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', { text: titulo }), PROPOSITO[chave] ? el('p', { text: PROPOSITO[chave] }) : null])]),
-    abas, semReal, alvo);
+    el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', { text: titulo }), PROPOSITO[chave] ? el('p', { text: PROPOSITO[chave] }) : null]), acoesCab]),
+    abas, semReal, alvo, extrasCli);
+  if (tela === 'clientes' && abas) {
+    Promise.all([api.recuperacaoLista({ limite: 1 }).catch(() => null), api.lgpdLista({}).catch(() => null)]).then(([rc, lg]) => {
+      const n = { recuperacao: rc ? rc.indicadores.cadastros + rc.indicadores.solicitacoes : 0, privacidade: lg ? lg.indicadores.pendentes + lg.indicadores.emAnalise : 0 };
+      abas.querySelectorAll('a').forEach((a) => { const k = new URL(a.href).searchParams.get('aba'); if (n[k]) a.append(el('span', { class: 'ae-cont', text: String(n[k]) })); });
+    });
+  }
+  // prospecção: por enquanto a página "em breve"; Ocorrências, Relacionamento e a execução do LGPD seguem nas telas de antes
+  if (tela === 'clientes' && aba === 'prospeccao' && !param('cliente')) { await secaoProspeccao(alvo); return; }
+  if (tela === 'clientes' && ['ocorrencias', 'relacionamento', 'privacidade-legado'].includes(aba) && !param('cliente')) { await renderLegado(aba === 'privacidade-legado' ? 'privacidade' : aba, alvo, { sessao: s }); return; }
   // ficha da cliente (busca do topo, Novos cadastros, alertas): ?cliente=id
   if (tela === 'clientes' && param('cliente')) { await T.fichaCliente(alvo, param('cliente'), ctx); return; }
   const novo = secoes.find(([k]) => k === atual)?.[2];

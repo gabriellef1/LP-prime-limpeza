@@ -38,5 +38,8 @@ export const STORES = {
   autorizacoesCep: { chave: 'id', indices: ['clienteId'] },
   // definitivo 22: rascunho recuperável (um ativo por cliente)
   rascunhos: { chave: 'id', indices: ['clienteId'] },
+  // módulo Clientes (fase D): alertas e restrições, prazos da Recuperação e do LGPD
+  alertasCliente: { chave: 'id', indices: ['clienteId'] },
+  configClientes: { chave: 'chave', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);

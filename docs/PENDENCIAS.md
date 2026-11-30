@@ -85,6 +85,13 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Módulo Clientes (fase D, 30/11/2026)
+- **Prazo dos pedidos de dados (LGPD):** usamos 15 dias corridos do recebimento para responder, com aviso 3 dias antes. Está certo? Hoje: assim (dá pra mudar sem programação).
+- **Outros pedidos de dados:** hoje o sistema recebe pedidos de acesso e de exclusão. Pedidos de correção e outros direitos entram como? Hoje: a equipe registra como providência no pedido de acesso.
+- **Restrição "Não prospectar":** só a administração aplica e retira. As atendentes também devem poder? Hoje: só a administração.
+- **Mais filtros:** situação financeira, contratos pendentes, reclamações, perfil comercial e última contratação entram junto com as abas do perfil (fases E a H). Hoje: os outros filtros já funcionam.
+- **Unidades:** o sistema tem uma unidade só; não há seletor de unidade. Hoje: assim.
+
 ### Autoagendamento definitivo (documento de 24/11/2026)
 - **Termos de Contratação x Termos e Condições:** no agendamento o documento passou a se chamar "Termos de Contratação". A página do site (`/condicoes/`) ainda tem o título antigo "Termos e Condições do atendimento". Trocar o nome lá também? Hoje: o conteúdo é o mesmo, só o nome muda dentro do agendamento.
 - **Aceite dos Termos de Uso e da Privacidade:** o texto do aceite agora é só "Li e concordo com os Termos de Contratação.". Logo abaixo, uma linha discreta avisa que, ao enviar, a pessoa está ciente dos Termos de Uso e da Política de Privacidade. Está bom assim? Hoje: assim.
