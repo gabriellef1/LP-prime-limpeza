@@ -58,11 +58,14 @@ export async function local(p, servico = 'residencial', { refeicao = 'sim', extr
     await p.fill('#pecas-diaADia', '30'); await p.locator('#pecas-diaADia').blur();
   } else {
     await p.fill('#metragem', '45');
-    if (servico === 'pre_pos_evento') { await marcar(p, 'momento', 'antes'); for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Aumentar quantidade aproximada de ambientes utilizados' }).click(); } else await p.getByRole('button', { name: 'Aumentar quartos' }).click();
+    if (servico === 'pre_pos_evento') { await marcar(p, 'momento', 'antes'); for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Aumentar quantidade aproximada de ambientes utilizados' }).click(); }
+    else if (servico === 'empresarial') await p.getByRole('button', { name: 'Aumentar salas e escritórios' }).click();
+    else if (servico === 'condominial') await p.getByRole('button', { name: 'Aumentar corredores' }).click();
+    else await p.getByRole('button', { name: 'Aumentar quartos' }).click();
     if (servico === 'pre_pos_mudanca') { await marcar(p, 'mobiliado', 'mobiliado'); await marcar(p, 'condicao', 'leve'); }
   }
   if (extra) await extra();
-  if (servico !== 'passadoria' || await p.locator('input[name=animais]').count()) await marcar(p, 'animais', 'nao');
+  if (await p.locator('input[name=animais]').count()) await marcar(p, 'animais', 'nao'); // empresarial e condominial não perguntam
   await marcar(p, 'localRefeicao', refeicao);
   await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
 }
@@ -80,4 +83,22 @@ export async function aceitarEEnviar(p, { duplo = false } = {}) {
   if (duplo) await btn.dblclick(); else await btn.click();
   await p.waitForSelector('[data-passo=enviado]', { timeout: 30000 });
   return p.locator('[data-numero]').getAttribute('data-numero');
+}
+/**
+ * Definitivo 15.2: "+ Cadastrar novo imóvel" dentro do card da diária `chave` (aberto), parte 1 (endereço) e parte 2
+ * (características do serviço da diária e o uso), "Concluir e usar nesta diária".
+ */
+export async function novoImovelNaDiaria(p, card, chave, { cep = '32010000', numero = '9', tipo = 'Casa', uso = 'salvar', metragem = '40', empresa } = {}) {
+  if (await card.getAttribute('open') === null) await card.locator('summary').click();
+  await card.getByRole('button', { name: '+ Cadastrar novo imóvel' }).click();
+  await p.locator(`#cep-${chave}`).fill(cep); await card.locator('.endereco-extra [data-regiao=atendida]').waitFor({ timeout: 15000 });
+  await p.fill(`#num-${chave}`, numero); await p.selectOption(`#tipo-${chave}`, tipo);
+  if (empresa) { await p.fill(`#emp-rz-${chave}`, empresa.razaoSocial); await p.fill(`#emp-cnpj-${chave}`, empresa.cnpj); }
+  await card.getByRole('button', { name: 'Continuar para características' }).click();
+  await p.fill(`#met-${chave}`, metragem);
+  const mais = card.locator('.contador-btn[aria-label^="Aumentar"]').first();
+  if (await mais.count()) await mais.click();
+  if (await p.locator(`input[name="animais-${chave}"]`).count()) await marcar(p, `animais-${chave}`, 'nao');
+  await marcar(p, `uso-${chave}`, uso);
+  await card.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
 }

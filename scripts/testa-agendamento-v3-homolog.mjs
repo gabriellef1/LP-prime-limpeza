@@ -240,6 +240,56 @@ async function enviarPeloTicket(pedido, extra = {}) {
 const pgs = (id) => sql(`select parcela, valor_centavos::int v, to_char(vence_em, 'YYYY-MM-DD') vence, to_char(marco_data, 'YYYY-MM-DD') marco, status, id from public.pagamentos where pedido_id = $1 order by vence_em`, [id]);
 const datasPacote = (n) => Array.from({ length: n }, (_, i) => somarDias(D1, 7 * i));
 
+t.teste('B 2.4, 9 e 10: PF pede atendimento empresarial com razão social e CNPJ no imóvel (sem segundo cadastro); ambientes próprios; sem animais', async () => {
+  const ped = PED({ segmento: 'empresa' }, { servico: 'empresarial', duracaoHoras: 2, caracteristicas: { metragem: 30, ambientes: { salasEscritorios: 1, circulacao: 2 } } });
+  const end = { ...ENDN, tipoImovel: 'Escritório', numero: String(900 + Math.floor(Math.random() * 90)), uso: 'salvar' };
+  const { ticket } = await cadastroComTicket();
+  const cot = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': end } } });
+  assert.ok(cot.ok, JSON.stringify(cot));
+  const sem = await rpcAnon('solicitar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': end }, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `b24-${randomUUID()}` });
+  assert.equal(sem.erro, 'DADOS_INVALIDOS'); assert.match(sem.detalhes, /razão social e o CNPJ/);
+  const cnpjRuim = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': { ...end, empresaRazaoSocial: 'Empresa Exemplo', empresaCnpj: '11222333000182' } } } });
+  assert.equal(cnpjRuim.erro, 'DADOS_INVALIDOS');
+  const comEmp = { ...end, empresaRazaoSocial: 'Empresa  Exemplo Ltda', empresaCnpj: '11.222.333/0001-81' };
+  const ok = await rpcAnon('solicitar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': comEmp }, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `b24-${randomUUID()}` });
+  assert.ok(ok.ok, JSON.stringify(ok));
+  const [e] = await sql(`select e.empresa_razao_social, e.empresa_cnpj, c.tipo from public.pedidos p join public.clientes c on c.id = p.cliente_id
+    join public.enderecos e on e.cliente_id = c.id and e.numero = $2 where p.id = $1`, [ok.ok.pedido.id, end.numero]);
+  assert.deepEqual(e, { empresa_razao_social: 'Empresa Exemplo Ltda', empresa_cnpj: '11222333000181', tipo: 'residencial' }, 'empresa no imóvel, cadastro continua PF');
+  // ambiente residencial no empresarial é recusado
+  const ruim = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: PED({ segmento: 'empresa' }, { servico: 'empresarial', caracteristicas: { metragem: 30, ambientes: { quartos: 2 } } }), enderecosNovos: { 'novo:0': comEmp } } });
+  assert.equal(ruim.erro, 'DADOS_INVALIDOS');
+});
+
+t.teste('B 23.3: a cliente dona pede alteração (original guardado); outra cliente e anônimo não leem; a Prime responde uma vez', async () => {
+  const eu = await entrar({ email: S.cli.email, senha: S.cli.cpf.slice(0, 6) });
+  const [{ id: endId }] = await sql('select id from public.enderecos where cliente_id = $1 and ativo order by principal desc limit 1', [S.c.id]);
+  const base = { pedido: PED({}, { endereco: { ref: `salvo:${endId}` } }), enderecosNovos: {}, aceite: ACEITE };
+  const cot = await eu.rpc('cotar_v3', { p_dados: base }); assert.ifError(cot.error);
+  const env = await eu.rpc('solicitar_v3', { p_dados: { ...base, valorEsperadoCentavos: cot.data.totalCentavos }, p_chave: `env-${randomUUID()}` }); assert.ifError(env.error);
+  const pid = env.data.pedido.id;
+  const vazio = await eu.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: [], descricao: 'x' }, p_chave: `alt-${randomUUID()}` });
+  assert.equal(vazio.error?.message, 'DADOS_INVALIDOS');
+  const ch = `alt-${randomUUID()}`;
+  const a = await eu.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: ['horario', 'data'], descricao: 'Mudar para as 10h' }, p_chave: ch });
+  assert.ifError(a.error); assert.deepEqual(a.data.campos, ['data', 'horario']); assert.equal(a.data.original.atendimentos.length, 1);
+  const rep = await eu.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: ['horario', 'data'], descricao: 'Mudar para as 10h' }, p_chave: ch });
+  assert.equal(rep.data.id, a.data.id, 'mesma chave, um registro');
+  const c3 = await PF(); await cadastrar(c3);
+  const outra = await entrar({ email: c3.email, senha: c3.cpf.slice(0, 6) });
+  assert.equal((await outra.rpc('listar_alteracoes', { p_pedido: pid })).error?.message, 'NAO_ENCONTRADO');
+  assert.equal((await outra.rpc('pedir_alteracao', { p_pedido: pid, p_dados: { campos: ['data'], descricao: 'invasão' }, p_chave: `alt-${randomUUID()}` })).error?.message, 'NAO_ENCONTRADO');
+  assert.ok((await anonimo().rpc('listar_alteracoes', { p_pedido: pid })).error, 'anônimo não lê');
+  assert.ok((await eu.rpc('alteracoes_pendentes')).error, 'cliente não lista as pendentes da Prime');
+  const pend = await PRIME_ATD.rpc('alteracoes_pendentes'); assert.ifError(pend.error);
+  assert.ok(pend.data.some((x) => x.id === a.data.id));
+  const r = await PRIME_ATD.rpc('responder_alteracao', { p_id: a.data.id, p_dados: { situacao: 'atendida', resposta: 'Ajustado' }, p_chave: `resp-${randomUUID()}` });
+  assert.ifError(r.error); assert.equal(r.data.situacao, 'atendida');
+  assert.equal((await PRIME_ATD.rpc('responder_alteracao', { p_id: a.data.id, p_dados: { situacao: 'recusada' }, p_chave: `resp-${randomUUID()}` })).error?.message, 'TRANSICAO_PROIBIDA');
+  const minhas = await eu.rpc('listar_alteracoes', { p_pedido: pid }); assert.equal(minhas.data[0].resposta, 'Ajustado');
+  const [{ n }] = await sql('select count(*)::int n from public.pedidos_alteracoes where pedido_id = $1', [pid]); assert.equal(n, 1);
+});
+
 t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o número da solicitação; pagar confirma a diária', async () => {
   const r = await enviarPeloTicket(PED());
   const c01 = await mensagemDa('C01', r.pedidoId);
@@ -357,7 +407,7 @@ t.teste('V6 cupom consumido só na confirmação; condição comercial e faturam
   assert.equal(negado.error?.message, 'ATOR_SEM_PERMISSAO');
   await rpcP(PRIME_ADM, 'salvar_faturamento', { p_cliente: cli.id, p_dados: { autorizado: true, forma: 'transferencia', prazoDias: 10, nf: true } });
   const eu = await entrar({ email: emp.email, senha: emp.cnpj.slice(0, 6) });
-  const ped = PED({ segmento: 'empresa' }, { servico: 'empresarial' });
+  const ped = PED({ segmento: 'empresa' }, { servico: 'empresarial', caracteristicas: { metragem: 45, ambientes: { salasEscritorios: 2 } } });
   const dados = { pedido: ped, enderecosNovos: { 'novo:0': { ...ENDN, tipoImovel: 'Escritório', uso: 'salvar' } } };
   const cot = await eu.rpc('cotar_v3', { p_dados: dados });
   assert.ifError(cot.error);

@@ -395,3 +395,24 @@ table.painel tbody tr:hover td{background:var(--cor-fundo-sutil)}
 .enviado{text-align:center}
 .icone-enviado{margin:0;color:var(--sucesso-texto)}
 .aviso-recebida{border-top:var(--borda);padding-top:var(--e-3)}
+/* definitivo 14 e 15: cards das diárias (número, endereço em destaque, serviço e duração, data e horário, lápis) */
+.card-config summary{flex-direction:column;align-items:stretch;gap:var(--e-1)}
+.config-topo{display:flex;justify-content:space-between;align-items:center;gap:var(--e-3)}
+.config-lapis{display:inline-flex;color:var(--cor-texto-2)}
+.config-local{display:flex;gap:var(--e-1);align-items:flex-start;color:var(--cor-texto);overflow-wrap:anywhere}
+.config-quando{font-size:var(--fs-14);color:var(--cor-texto-2);font-weight:var(--peso-normal)}
+.meus-imoveis{margin:0 0 var(--e-3)}
+.meus-imoveis .cards-escolha{margin-bottom:var(--e-2)}
+.aviso-mesmo-endereco:empty{display:none}
+.acoes-parte{display:flex;flex-wrap:wrap;gap:var(--e-2);margin:var(--e-3) 0}
+.bloco-empresa-imovel h4{margin:0 0 var(--e-1)}
+/* Recado da Isa (29/11): "não perder muito do azul". No autoagendamento: cabeçalho azul-marinho (logo branco),
+   dourado só como detalhe e na opção selecionada; botão principal continua azul. Só tokens existentes. */
+header.cabecalho-escuro{background:var(--marinho-700);border-bottom-color:var(--marinho-800)}
+header.cabecalho-escuro nav.links a,header.cabecalho-escuro nav.links a:hover,header.cabecalho-escuro .btn-conta,header.cabecalho-escuro .conta-icone,header.cabecalho-escuro .menu-btn{color:var(--neutro-0)}
+header.cabecalho-escuro .btn-conta:hover,header.cabecalho-escuro .conta-icone:hover,header.cabecalho-escuro .menu-btn:hover{background:var(--marinho-600)}
+header.cabecalho-escuro .nav-cta .btn-secundario{background:var(--dourado-100);border-color:var(--dourado-300);color:var(--marinho-800)}
+header.cabecalho-escuro .mobile-nav{background:var(--marinho-700);border-top-color:var(--marinho-600)}
+header.cabecalho-escuro .mobile-nav a:not(.btn){color:var(--neutro-0)}
+.fluxo-v3 .card-escolha input:checked + .card-corpo{border-color:var(--dourado-400);background:var(--dourado-50);box-shadow:none}
+.fluxo-v3 .card-escolha input:checked + .card-corpo .card-check{background:var(--dourado-500);border-color:var(--dourado-500);color:var(--neutro-0)}

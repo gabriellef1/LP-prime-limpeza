@@ -53,8 +53,9 @@ async function ateIdentificacao(p, { segmento = 'residencial', servico = 'reside
   await marcar(p, 'segmento', segmento); await marcar(p, 'servico', servico); await continuar(p);
   await p.waitForSelector('[data-passo=identificacao]');
 }
-async function cadastroNovo(p, { nome = 'Ana Nova Fictícia', cpf = '36192847509', email = `nova-${Date.now()}@exemplo.com` } = {}) {
+async function cadastroNovo(p, { nome = 'Ana Nova Fictícia', cpf = '36192847509', email = `nova-${Date.now()}@exemplo.com`, empresa = false } = {}) {
   await marcar(p, 'identificacao', 'novo'); await continuar(p); await p.waitForSelector('[data-passo=cadastro]');
+  if (empresa) { await marcar(p, 'tipoCadastro', 'pf'); await p.waitForSelector('#cpf'); } // 2.4: PF num atendimento empresarial
   await p.fill('#nome', nome); await p.fill('#telefone', '31955554444');
 
   await p.fill('#email', email); await p.fill('#cpf', cpf); await p.fill('#dataNascimento', '1990-03-07');
@@ -489,6 +490,56 @@ t.teste('V3 mudança (definitivo 11): residencial + 0 / 2 / 4 horas, uma vez, e 
   assert.deepEqual([...p.erros, ...q.erros], []);
 });
 
+t.teste('B 2.4, 9 e 10: PF com imóvel empresarial (razão social e CNPJ no imóvel), formulário empresarial e condominial com contadores próprios, sem animais', async () => {
+  const p = await novaPagina(1440);
+  await ateIdentificacao(p, { segmento: 'empresa', servico: 'empresarial' });
+  await marcar(p, 'identificacao', 'novo'); await continuar(p); await p.waitForSelector('[data-passo=cadastro]');
+  assert.match(await p.locator('[data-campo=tipoCadastro]').innerText(), /Pessoa jurídica[\s\S]*CNPJ[\s\S]*Pessoa física[\s\S]*CPF/);
+  assert.equal(await p.locator('#cnpj').count(), 1, 'PJ por padrão');
+  await marcar(p, 'tipoCadastro', 'pf'); await p.waitForSelector('#cpf');
+  assert.equal(await p.locator('#cnpj').count(), 0, 'PF: sem CNPJ no cadastro');
+  await p.fill('#nome', 'Paula Fictícia Souza'); await p.fill('#telefone', '31955554444'); await p.fill('#email', `pf-emp-${Date.now()}@exemplo.com`);
+  await p.fill('#cpf', '36192847509'); await p.fill('#dataNascimento', '1990-03-07');
+  await continuar(p); await p.waitForSelector('[data-passo=endereco]');
+  await p.fill('#cep', '30130010'); await p.waitForSelector('[data-regiao=atendida]');
+  const bloco = await p.locator('[data-bloco=imovel-empresarial]').innerText();
+  for (const x of ['Informações do imóvel empresarial', 'Razão social', 'CNPJ da empresa', T3.imovelEmpresarialNota]) assert.ok(bloco.includes(x), x);
+  await p.fill('#numero', '500'); await p.selectOption('#tipoImovel', 'Escritório'); await marcar(p, 'usoEndereco', 'salvar');
+  await continuar(p);
+  assert.match(await p.locator('[data-campo=empresaRazaoSocial] .erro-campo').textContent(), /razão social/);
+  await p.fill('#empresaRazaoSocial', 'Empresa Exemplo Ltda'); await p.fill('#empresaCnpj', '11222333000181');
+  await continuar(p); await p.waitForSelector('[data-passo=local]');
+  // 9: formulário empresarial
+  const corpo = await p.locator('[data-passo=local]').innerText();
+  for (const x of ['Informações do ambiente empresarial', 'Informe os espaços que deverão ser considerados na estimativa.', 'Salas e escritórios', 'Banheiros', 'Copas e cozinhas', 'Recepção', 'Áreas de circulação', 'Outros ambientes']) assert.ok(corpo.includes(x), x);
+  assert.ok(!/Quartos|Há animais no local/.test(corpo), 'sem campos residenciais nem animais');
+  assert.deepEqual(await p.locator('input[name=duracaoHoras]').evaluateAll((xs) => xs.map((x) => x.value)), ['2', '4', '6', '8']);
+  await p.fill('#metragem', '30'); await p.getByRole('button', { name: 'Aumentar salas e escritórios' }).click();
+  assert.equal(await sugestao(p), '2');
+  await marcar(p, 'localRefeicao', 'sim');
+  await foto(p, '04-empresarial');
+  await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
+  await marcar(p, 'modalidade', 'avulsa'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await escolherData(p, diaUtil(4)); await horario(p, 'horario', '09', '00');
+  await continuar(p); await p.waitForSelector('[data-valor=total]');
+  await aceitarEEnviar(p).catch(async (e) => { throw new Error(`envio: ${await p.locator('.revisao-v3 .alerta-erro').textContent().catch(() => '')} ${e.message}`); });
+  const end = await p.evaluate(async () => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href);
+    const { itens } = await api.listarPedidos({}, { sessao: { ator: 'prime' } });
+    return itens.find((x) => x.endereco?.numero === '500')?.endereco;
+  });
+  assert.equal(end?.empresaCnpj, '11222333000181', 'CNPJ fica no imóvel');
+  // 10: condominial
+  const q = await novaPagina(375);
+  await ateLocal(q, { segmento: 'empresa', servico: 'condominial' });
+  const cq = await q.locator('[data-passo=local]').innerText();
+  for (const x of ['Informações das áreas condominiais', 'Qual é a área aproximada a ser limpa?', T3.metragemCondominialAjuda, 'Hall e recepção', 'Corredores', 'Escadarias', 'Elevadores', 'Banheiros comuns', 'Salão de festas', 'Outras áreas comuns']) assert.ok(cq.includes(x), x);
+  assert.ok(!/Metragem aproximada \(m²\)|Quartos|Há animais no local/.test(cq), 'rótulo genérico e perguntas residenciais saíram');
+  await foto(q, '04-condominial');
+  await semOverflow(q);
+  assert.deepEqual([...p.erros, ...q.erros], []);
+});
+
 t.teste('V3 animais: Não esconde as quantidades; Sim abre cães, gatos e outros; outros > 0 pede "Qual?"', async () => {
   const p = await novaPagina(375);
   await ateLocal(p);
@@ -633,23 +684,80 @@ t.teste('V4 pacote semanal: a 1ª data gera as ocorrências, quantidade sincroni
   await continuar(p); await p.waitForSelector('[data-passo=configuracao]');
   assert.equal(await p.locator('details.card-config').count(), 4);
   assert.equal(await p.locator('details.card-config[open]').count(), 1, 'só a primeira aberta');
-  assert.match(await p.locator('details.card-config summary').first().innerText(), /Diária 1 · \d\d\/\d\d/);
-  // endereço novo numa diária do pacote: aviso do item 46
+  // definitivo 14.1 (visual-07): título, orientação e cada card com número, endereço em destaque, serviço e duração, data e horário e lápis
+  assert.match(await p.locator('[data-passo=configuracao]').innerText(), /Configure suas diárias[\s\S]*Confira o endereço de cada diária e altere quando necessário\./);
+  assert.match(await p.locator('details.card-config summary').first().innerText(), /Diária 1[\s\S]*Rua Fictícia, 100[\s\S]*Limpeza Residencial · 4 horas[\s\S]*\d\d\/\d\d às 08:30/);
+  assert.equal(await p.locator('details.card-config summary .config-lapis svg').count(), 4, 'lápis em cada card');
+  // 14.3: todas no mesmo endereço, uma orientação só
+  assert.equal(await p.locator('[data-aviso=mesmo-endereco]').count(), 1);
+  assert.equal(await p.locator('[data-aviso=mesmo-endereco]').innerText(), T3.mesmoEndereco);
+  // 15: Meus imóveis dentro da diária 2 e cadastro em duas partes
   const c2 = p.locator('details.card-config').nth(1);
   await c2.locator('summary').click();
-  await c2.locator('select[id^=end-]').selectOption('outro');
+  const imoveis = await c2.locator('.meus-imoveis').innerText();
+  for (const x of ['Meus imóveis', T3.meusImoveisTexto, T3.meusImoveisOrientacao, '+ Cadastrar novo imóvel']) assert.ok(imoveis.includes(x), x);
+  await c2.getByRole('button', { name: '+ Cadastrar novo imóvel' }).click();
+  assert.match(await c2.locator('.endereco-extra').innerText(), /Parte 1: Endereço/);
   await p.locator(`#cep-${datas[1]}`).fill('32010000'); await p.waitForSelector('.endereco-extra [data-regiao=atendida]');
   await p.fill(`#num-${datas[1]}`, '9'); await p.selectOption(`#tipo-${datas[1]}`, 'Casa');
-  await p.locator(`input[name="uso-${datas[1]}"][value="unico"]`).evaluate((i) => i.click());
+  await c2.getByRole('button', { name: 'Continuar para características' }).click();
+  assert.match(await c2.locator('.endereco-extra').innerText(), /Parte 2: Características do imóvel/);
+  await p.fill(`#met-${datas[1]}`, '100'); await c2.getByRole('button', { name: 'Aumentar quartos' }).click(); await marcar(p, `animais-${datas[1]}`, 'nao');
+  await marcar(p, `uso-${datas[1]}`, 'unico');
   assert.match(await p.locator('[data-aviso=pacote-endereco-novo]').innerText(), /Novo endereço no pacote[\s\S]*A utilização deste endereço ficará sujeita à validação da Prime antes da confirmação da solicitação\./);
-  // 5.2: o endereço eventual não entra no pacote (mensagem literal só nessa tentativa)
+  // 5.2 / 15.4: o endereço eventual não entra no pacote (mensagem literal só nessa tentativa)
   assert.equal(await p.locator('.endereco-extra [data-aviso=endereco-eventual-pacote]').innerText(), T3.enderecoEventualPacote);
-  await continuar(p); assert.equal(await passo(p), 'configuracao', 'eventual não segue no pacote');
-  await p.locator(`input[name="uso-${datas[1]}"][value="salvar"]`).evaluate((i) => i.click());
+  await c2.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  assert.equal(await c2.locator('.endereco-extra').count(), 1, 'eventual não conclui no pacote');
+  await marcar(p, `uso-${datas[1]}`, 'salvar');
   assert.equal(await p.locator('.endereco-extra [data-aviso=endereco-eventual-pacote]').count(), 0);
+  await c2.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  // 15.3: volta pra diária 2 com o imóvel novo selecionado e a duração recalculada; as demais não mudam
+  await p.waitForFunction(() => !document.querySelector('.endereco-extra'));
+  assert.match(await c2.locator('summary').innerText(), /Diária 2[\s\S]*Avenida Exemplo, 9[\s\S]*8 horas/);
+  for (const n of [0, 2, 3]) assert.match(await p.locator('details.card-config summary').nth(n).innerText(), /Rua Fictícia, 100[\s\S]*4 horas/, `diária ${n + 1} preservada`);
+  assert.equal(await p.locator('[data-aviso=mesmo-endereco]').count(), 0, 'endereços diferentes: sem a orientação');
   await foto(p, '07-configuracao-pacote');
   await semOverflow(p);
   await continuar(p); await p.waitForSelector('[data-passo=revisao]');
+  assert.deepEqual(p.erros, []);
+});
+
+t.teste('B 15.2 (revisão do Codex): imóvel novo numa diária de mudança pede mobiliado e condição; reaproveitado numa diária de passadoria pede as peças; animais com quantidade', async () => {
+  const p = await novaPagina(1440);
+  await ateModalidade(p);
+  await marcar(p, 'modalidade', 'pacote'); await marcar(p, 'pagamentoPacote', 'duas_etapas'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await marcar(p, 'frequencia', 'semanal'); await escolherData(p, diaUtil(3));
+  await p.getByRole('button', { name: 'Diminuir quantidade de diárias' }).click();
+  await horario(p, 'horario', '08', '00'); await marcar(p, 'manterHorario', 'sim');
+  await continuar(p); await p.waitForSelector('[data-passo=configuracao]');
+  const datas = await p.evaluate(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).datas);
+  const c2 = p.locator('details.card-config').nth(1); await c2.locator('summary').click();
+  await c2.locator('select[id^=serv-]').selectOption('pre_pos_mudanca');
+  await c2.getByRole('button', { name: '+ Cadastrar novo imóvel' }).click();
+  await p.locator(`#cep-${datas[1]}`).fill('32010000'); await p.waitForSelector('.endereco-extra [data-regiao=atendida]');
+  await p.fill(`#num-${datas[1]}`, '9'); await p.selectOption(`#tipo-${datas[1]}`, 'Casa');
+  await c2.getByRole('button', { name: 'Continuar para características' }).click();
+  await p.fill(`#met-${datas[1]}`, '60'); await c2.getByRole('button', { name: 'Aumentar quartos' }).click();
+  await marcar(p, `animais-${datas[1]}`, 'sim'); await marcar(p, `uso-${datas[1]}`, 'salvar');
+  await c2.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  assert.match(await c2.locator('.endereco-extra .erro-campo').last().textContent(), /imóvel|animais|condição|mobiliado/i, 'sem os campos da mudança não conclui');
+  await marcar(p, `mobiliado-${datas[1]}`, 'vazio'); await marcar(p, `condicao-${datas[1]}`, 'moderada');
+  await c2.getByRole('button', { name: 'Aumentar cães' }).click();
+  await c2.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  await p.waitForFunction(() => !document.querySelector('.endereco-extra'));
+  // diária 3: mesmo imóvel, serviço passadoria: a parte 2 volta pedindo as peças
+  const c3 = p.locator('details.card-config').nth(2); await c3.locator('summary').click();
+  await c3.locator('select[id^=serv-]').selectOption('passadoria');
+  await marcar(p, `imovel-${datas[2]}`, 'extra:0');
+  await c3.locator('.endereco-extra').waitFor();
+  assert.match(await c3.locator('.endereco-extra').innerText(), /Roupas do dia a dia/);
+  await p.fill(`#pecas-${datas[2]}-diaADia`, '20'); await p.locator(`#pecas-${datas[2]}-diaADia`).blur();
+  await marcar(p, `animais-${datas[2]}`, 'nao');
+  await c3.getByRole('button', { name: 'Concluir e usar nesta diária' }).click();
+  await p.waitForFunction(() => !document.querySelector('.endereco-extra'));
+  await continuar(p); await p.waitForSelector('[data-valor=total]');
+  assert.equal(await p.locator('.atendimento-revisao').count(), 3);
   assert.deepEqual(p.erros, []);
 });
 
@@ -803,6 +911,28 @@ t.teste('V5 cliente que já tem cadastro: entra, usa o endereço salvo e envia; 
   assert.match(await p.locator('[data-bloco=atendimentos]').innerText(), /Rua Fictícia, 100/);
   await aceitarEEnviar(p);
   assert.equal(await p.getByRole('link', { name: 'Acompanhar a solicitação' }).count(), 1);
+  // definitivo 23.3: alteração depois do envio vai pra revisão da Prime; o original fica guardado
+  await p.getByRole('link', { name: 'Acompanhar a solicitação' }).click();
+  await p.waitForSelector('[data-bloco=alteracao]');
+  await p.locator('[data-bloco=alteracao] summary').click();
+  await p.getByRole('button', { name: 'Enviar pedido de alteração' }).click();
+  assert.match(await p.locator('#erro-alteracao').textContent(), /Escolha o que deseja alterar/);
+  await p.locator('input[name=campo-alteracao][value=horario]').check();
+  await p.fill('#descricao-alteracao', 'Preciso começar às 10:00');
+  await p.getByRole('button', { name: 'Enviar pedido de alteração' }).click();
+  await p.waitForSelector('[data-alteracao][data-situacao=pendente]');
+  assert.match(await p.locator('[data-alteracao]').innerText(), /Horário: Preciso começar às 10:00[\s\S]*Em revisão pela Prime/);
+  const r = await p.evaluate(async () => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/acompanhamento\/.*$/, '')).href);
+    const [a] = await api.alteracoesPendentes({ sessao: { ator: 'prime' } });
+    const resp = await api.responderAlteracao(a.id, { situacao: 'atendida', resposta: 'Ajustado para 10:00' }, { sessao: { ator: 'prime' }, chave: 'resp-alt-0001' });
+    const dup = await api.responderAlteracao(a.id, { situacao: 'recusada' }, { sessao: { ator: 'prime' }, chave: 'resp-alt-0002' }).then(() => 'ok', (e) => e.codigo);
+    return { situacao: resp.situacao, original: !!a.original?.atendimentos?.length, dup };
+  });
+  assert.deepEqual(r, { situacao: 'atendida', original: true, dup: 'TRANSICAO_PROIBIDA' });
+  await p.reload(); await p.waitForSelector('[data-bloco=alteracao]'); await p.locator('[data-bloco=alteracao] summary').click();
+  await p.waitForSelector('[data-alteracao][data-situacao=atendida]');
+  assert.match(await p.locator('[data-alteracao]').innerText(), /Atendida: Ajustado para 10:00/);
   assert.deepEqual(p.erros, []);
 });
 

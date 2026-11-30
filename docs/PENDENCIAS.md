@@ -90,6 +90,8 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Aceite dos Termos de Uso e da Privacidade:** o texto do aceite agora é só "Li e concordo com os Termos de Contratação.". Logo abaixo, uma linha discreta avisa que, ao enviar, a pessoa está ciente dos Termos de Uso e da Política de Privacidade. Está bom assim? Hoje: assim.
 - **Segunda parcela em pacotes de 2 a 4 diárias:** o documento só fala do pacote de cinco (antes da 3ª diária). Nos outros tamanhos a 2ª parcela segue a regra que já existia (antes do início da segunda metade do pacote). Está certo? Hoje: assim.
 - **Unidade obrigatória:** a identificação da unidade é exigida em Apartamento, Cobertura, Flat, Kitnet, Loft, Sala comercial e Consultório. Falta algum tipo? Hoje: essa lista (editável pela equipe técnica).
+- **Pesos dos ambientes (empresarial e condominial):** usamos os pesos sugeridos (salas e escritórios 1, banheiros 1,5, copas 1,5, recepção 1, circulação 0,5, outros 1; hall 1, corredores 0,5, escadarias 1, elevadores 0,5, banheiros comuns 1,5, salão de festas 2, outras 1). A equipe pode mudar em Gestão > Configurações. Conferir. Hoje: esses.
+- **Diária de 2 horas no empresarial:** a tabela da empresa recomenda 2 horas até 40 m², mas a diária de 2 horas só existe até 30 m². Entre 31 e 40 m² a recomendação de 2 horas aparece e não pode ser escolhida. Qual vale? Hoje: até 30 m².
 - **Mesmo dia:** a pessoa pode pedir para hoje, só em horário que ainda não passou e que caiba no expediente. Precisa de um tempo mínimo de antecedência (por exemplo, 2 horas)? Hoje: nenhum, basta o horário ser futuro.
 
 ## Precisa da Gabrielle (fica fora do documento da cliente)
@@ -353,3 +355,7 @@ Base: spec-agendamento-v2.txt, autoagendamento-isa.txt (31 itens) e decisões da
 - [ ] **"Orientação do WhatsApp com seta" (checklist 25):** a spec não descreve a seta além da imagem; o quadro "Confirme seu WhatsApp" ficou com o número em destaque e só o "Corrigir". Conferir com a cliente se falta alguma seta.
 - [ ] **Fases seguintes:** 2.4 (PF com imóvel empresarial), 9 e 10 (formulários empresarial e condominial com contador), 14, 15, 18.2 completo por diária com troca de imóvel, 23.3: fase B. 3.2 (código de autorização de CEP) e 22 (rascunho no servidor): fase C.
 
+
+## Falhas de teste que já existiam na main (29/11/2026)
+- [ ] `testa-auth`, "confirmação de e-mail": depois do link de confirmação o login dá 401 no homolog. Registrada em 18/11; independe das fases do turno (Auth do Supabase). Precisa da Gabrielle olhar a configuração de confirmação de e-mail do homolog.
+- [ ] `testa-painel2-novato` e 2 do `testa-painel2-navegador` dependem do dia (seed do Início): falharam no sábado 28/11 também na main e passaram no domingo 29/11.

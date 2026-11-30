@@ -192,7 +192,7 @@ t.teste('faturamento empresarial autorizado (itens 40 e 41): reconhecido ao entr
   await lancaCodigo(() => a.casos.salvarFaturamento(c.id, { autorizado: true }, { sessao: { ator: 'cliente', id: c.id } }), 'ATOR_SEM_PERMISSAO');
   await a.casos.salvarFaturamento(c.id, { autorizado: true, forma: 'transferencia', prazoDias: 15, nf: true }, PRIME);
   const sessao = { ator: 'cliente', id: c.id };
-  const pedido = { segmento: 'empresa', modalidade: 'avulsa', atendimentos: [AT('2026-10-06', { servico: 'empresarial', endereco: { ref: 'novo:0' } })] };
+  const pedido = { segmento: 'empresa', modalidade: 'avulsa', atendimentos: [AT('2026-10-06', { servico: 'empresarial', caracteristicas: { metragem: 45, ambientes: { salasEscritorios: 2 } }, endereco: { ref: 'novo:0' } })] };
   const r = await enviar(a, { sessao, pedido, enderecosNovos: { 'novo:0': { ...END, tipoImovel: 'Escritório', uso: 'salvar' } } });
   assert.deepEqual(r.cot.faturamento, { prazoDias: 15, forma: 'transferencia', nf: true });
   assert.deepEqual(r.cot.parcelas, [{ parcela: 'faturamento', marco: 'confirmacao', valorCentavos: 18500, venceEm: '2026-10-21', venceAs: null }]);
@@ -231,7 +231,7 @@ t.teste('4.1: apartamento, sala comercial e afins exigem a identificação da un
   assert.equal((await cot({ tipoImovel: 'Apartamento', complemento: 'Bloco B, apto 302' })).totalCentavos, 17500);
   // empresa: sala comercial e consultório pedem a unidade; loja e galpão não
   const emp = await novoCliente(a, { tipo: 'empresa', responsavel: 'Carlos Lima', razaoSocial: 'Empresa Teste Ltda', cnpj: '11222333000181', nome: undefined, cpf: undefined, dataNascimento: undefined });
-  const cotE = (end) => a.casos.cotarV3({ ticket: emp.ticket, pedido: { segmento: 'empresa', modalidade: 'avulsa', atendimentos: [AT('2026-10-06', { servico: 'empresarial' })] }, enderecosNovos: { 'novo:0': { ...END, uso: 'salvar', ...end } } });
+  const cotE = (end) => a.casos.cotarV3({ ticket: emp.ticket, pedido: { segmento: 'empresa', modalidade: 'avulsa', atendimentos: [AT('2026-10-06', { servico: 'empresarial', caracteristicas: { metragem: 45, ambientes: { salasEscritorios: 2 } } })] }, enderecosNovos: { 'novo:0': { ...END, uso: 'salvar', ...end } } });
   for (const tipoImovel of ['Sala comercial', 'Consultório']) await lancaCodigo(() => cotE({ tipoImovel, complemento: '' }), 'DADOS_INVALIDOS');
   for (const tipoImovel of ['Loja', 'Galpão']) assert.equal((await cotE({ tipoImovel, complemento: '' })).totalCentavos, 18500);
 });

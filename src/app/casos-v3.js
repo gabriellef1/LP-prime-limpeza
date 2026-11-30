@@ -6,7 +6,7 @@
 // - meusEnderecos / substituirEndereco: endereços da cliente logada (item 9).
 // - conteudoAgendamento: tipos de imóvel e "Ver mais" (editáveis no painel; aqui o padrão do arquivo).
 import { ErroNegocio } from '../domain/modelo.js';
-import { validarCadastroV3, validarEnderecoV3, soDigitos } from '../domain/validacao.js';
+import { validarCadastroV3, validarEnderecoV3, soDigitos, normalizarCNPJ } from '../domain/validacao.js';
 import { regiaoV3, cotarV3, calculoPassadoria, validarParametrosPassadoria } from '../domain/agendamento-v3.js';
 import { horaNoFuso } from '../domain/calendario.js';
 import { VERSAO_CONDICOES, VERSAO_LEGAL } from '../config/legal.js';
@@ -36,6 +36,8 @@ export function normalizarEnderecoV3(e = {}) {
     cep: soDigitos(e.cep), logradouro: limpa(e.logradouro), numero: limpa(e.numero), complemento: limpa(e.complemento), bairro: limpa(e.bairro),
     cidade: limpa(e.cidade), uf: String(e.uf ?? '').toUpperCase(), pontoReferencia: limpa(e.pontoReferencia), tipoImovel: t,
     tipoImovelOutro: t === 'Outro' ? limpa(e.tipoImovelOutro) : '',
+    // definitivo 2.4: razão social e CNPJ da empresa do imóvel (cliente PF com imóvel empresarial)
+    empresaRazaoSocial: limpa(e.empresaRazaoSocial), empresaCnpj: normalizarCNPJ(e.empresaCnpj ?? ''),
   };
 }
 
@@ -148,7 +150,11 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
           origem = { origem: o.origem, ...(o.origem === 'indicacao' && limpa(o.quemIndicou) ? { quemIndicou: limpa(o.quemIndicou).slice(0, 80) } : {}), ...(o.origem === 'outro' && limpa(o.outroQual) ? { outroQual: limpa(o.outroQual).slice(0, 80) } : {}) };
         }
         const m = await montar(tx, dados, q);
-        if (cli.tipo !== m.pedido.segmento) throw new ErroNegocio('DADOS_INVALIDOS', `Seu cadastro é de ${cli.tipo === 'empresa' ? 'empresa' : 'pessoa física'}. Escolha o tipo de atendimento do seu cadastro ou fale com a Prime.`);
+        // definitivo 2.4: PF pode contratar atendimento empresarial; os dados da empresa ficam no imóvel (sem segundo cadastro)
+        if (cli.tipo === 'empresa' && m.pedido.segmento !== 'empresa') throw new ErroNegocio('DADOS_INVALIDOS', 'Seu cadastro é de empresa. Escolha o tipo de atendimento do seu cadastro ou fale com a Prime.');
+        if (cli.tipo !== 'empresa' && m.pedido.segmento === 'empresa' && m.pedido.atendimentos.some((a, i) => a.servico === 'empresarial' && !m.refs[i]?.endereco?.empresaCnpj)) {
+          throw new ErroNegocio('DADOS_INVALIDOS', 'Informe a razão social e o CNPJ da empresa do imóvel.', { 'endereco.empresaCnpj': 'Informe a razão social e o CNPJ da empresa do imóvel.' });
+        }
         const ctx = await contexto(tx, q, m.pedido.cupom);
         const cot = cotarV3(m.pedido, ctxPublico(ctx), cfg);
         if (typeof dados.valorEsperadoCentavos !== 'number') throw new ErroNegocio('DADOS_INVALIDOS', 'Confira o valor na revisão antes de enviar.', { valor: 'Confira o valor na revisão' });
@@ -260,6 +266,52 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
         return f;
       });
     },
+    /** Definitivo 23.3: a cliente pede alteração; o original fica guardado; a Prime responde (mesma regra de public.pedir_alteracao). */
+    async pedirAlteracao(pedidoId, dados = {}, { sessao, chave } = {}) {
+      const cid = exigirCliente(sessao);
+      return repo.transacao(TODOS, (tx) => idem(tx, 'pedirAlteracao', sessao, chave, { pedidoId, dados }, async () => {
+        const p = await tx.get('pedidos', pedidoId);
+        if (!p || p.clienteId !== cid) throw new ErroNegocio('NAO_ENCONTRADO', 'Solicitação não encontrada');
+        if (['cancelado', 'concluido', 'recusado'].includes(p.status)) throw new ErroNegocio('TRANSICAO_PROIBIDA', 'Esta solicitação não pode mais ser alterada');
+        const CAMPOS = ['endereco', 'data', 'horario', 'servico', 'duracao', 'quantidade'];
+        const campos = [...new Set(Array.isArray(dados.campos) ? dados.campos : [])].sort();
+        if (!campos.length || !campos.every((c) => CAMPOS.includes(c))) throw new ErroNegocio('DADOS_INVALIDOS', 'Escolha o que deseja alterar', { campos: 'Escolha o que deseja alterar' });
+        const descricao = limpa(dados.descricao);
+        if (descricao.length < 3 || descricao.length > 500) throw new ErroNegocio('DADOS_INVALIDOS', 'Descreva a alteração (até 500 caracteres)', { descricao: 'Descreva a alteração (até 500 caracteres)' });
+        const ats = await tx.por('atendimentos', 'pedidoId', p.id);
+        const original = { status: p.status, pacote: p.pacote, endereco: p.endereco, atendimentos: ats.sort((a, b) => a.sequencia - b.sequencia).map((a) => ({ sequencia: a.sequencia, data: a.data, status: a.status })) };
+        const a = { id: gerarId(), pedidoId: p.id, clienteId: cid, campos, descricao, original, situacao: 'pendente', resposta: null, criadoEm: agoraISO(), respondidoEm: null };
+        await tx.put('alteracoesPedido', a);
+        return a;
+      }));
+    },
+    async listarAlteracoes(pedidoId, { sessao } = {}) {
+      return repo.leitura(TODOS, async (tx) => {
+        const p = await tx.get('pedidos', pedidoId);
+        if (!p || !(sessao?.ator === 'prime' || (sessao?.ator === 'cliente' && p.clienteId === sessao.id))) throw new ErroNegocio('NAO_ENCONTRADO', 'Solicitação não encontrada');
+        return (await tx.por('alteracoesPedido', 'pedidoId', pedidoId)).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+      });
+    },
+    async alteracoesPendentes({ sessao } = {}) {
+      exigirPrimeV3(sessao);
+      return repo.leitura(TODOS, async (tx) => {
+        const lista = (await tx.todos('alteracoesPedido')).filter((a) => a.situacao === 'pendente').sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+        return Promise.all(lista.map(async (a) => { const p = await tx.get('pedidos', a.pedidoId); const c = p ? await tx.get('clientes', p.clienteId) : null; return { ...a, numero: p?.numeroSolicitacao ?? null, cliente: c?.nome || '' }; }));
+      });
+    },
+    async responderAlteracao(id, dados = {}, { sessao, chave } = {}) {
+      exigirPrimeV3(sessao);
+      return repo.transacao(TODOS, (tx) => idem(tx, 'responderAlteracao', sessao, chave, { id, dados }, async () => {
+        if (!['atendida', 'recusada'].includes(dados.situacao)) throw new ErroNegocio('DADOS_INVALIDOS', 'Escolha atendida ou recusada');
+        if (String(dados.resposta || '').length > 500) throw new ErroNegocio('DADOS_INVALIDOS', 'Resposta: até 500 caracteres');
+        const a = await tx.get('alteracoesPedido', id);
+        if (!a) throw new ErroNegocio('NAO_ENCONTRADO', 'Alteração não encontrada');
+        if (a.situacao !== 'pendente') throw new ErroNegocio('TRANSICAO_PROIBIDA', 'Esta alteração já foi respondida');
+        const novo = { ...a, situacao: dados.situacao, resposta: limpa(dados.resposta) || null, respondidoEm: agoraISO(), respondidoPor: sessao.id || null };
+        await tx.put('alteracoesPedido', novo);
+        return novo;
+      }));
+    },
     async inativarEndereco(id, { sessao } = {}) {
       exigirPrimeV3(sessao);
       return repo.transacao(TODOS, async (tx) => {
@@ -279,6 +331,18 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
       if (v.erro) throw new ErroNegocio('DADOS_INVALIDOS', v.erro);
       Object.assign(cfg.PRECOS.v3.passadoria, v);
       return { passadoria: structuredClone(cfg.PRECOS.v3.passadoria) };
+    },
+    /** Resposta 4 da Isa: pesos dos ambientes do empresarial e do condominial (só a administração; vale pros pedidos novos). */
+    async editarPesosAmbientes(dados, { sessao } = {}) {
+      exigirPrimeV3(sessao);
+      if (sessao.papel !== 'prime_admin') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a administração da Prime muda os pesos dos ambientes');
+      const x = cfg.PRECOS.v3.ambientesPorServico?.[dados?.servico];
+      if (!x) throw new ErroNegocio('DADOS_INVALIDOS', 'Serviço sem ambientes próprios');
+      const ps = dados.pesos || {};
+      const ok = Object.keys(ps).length === x.tipos.length && x.tipos.every((k) => typeof ps[k] === 'number' && ps[k] >= 0.5 && ps[k] <= 5 && Number.isInteger(ps[k] * 2));
+      if (!ok) throw new ErroNegocio('DADOS_INVALIDOS', 'Peso: de 0,5 a 5, de meio em meio, em cada ambiente');
+      x.pesos = Object.fromEntries(x.tipos.map((k) => [k, ps[k]]));
+      return { servico: dados.servico, pesos: structuredClone(x.pesos) };
     },
     async listarCupons({ sessao } = {}) {
       exigirPrimeV3(sessao);

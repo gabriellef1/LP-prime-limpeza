@@ -179,6 +179,8 @@ export async function limparFicticios({ soEstaExecucao = false } = {}) {
       await q('delete from public.cupons_uso where pedido_id = any($1::uuid[])', [ped]);
       if ((await q("select to_regclass('public.tickets_fluxo') is not null as ok"))[0].ok) await q('delete from public.tickets_fluxo where cliente_id = any($1::uuid[]) or usado_pedido = any($2::uuid[])', [cli, ped]);
     }
+    // definitivo 23.3: pedidos de alteração das solicitações fictícias
+    if ((await q("select to_regclass('public.pedidos_alteracoes') is not null as ok"))[0].ok) await q('delete from public.pedidos_alteracoes where pedido_id = any($1::uuid[])', [ped]);
     await q('delete from public.pagamentos where pedido_id = any($1::uuid[])', [ped]);
     await q('delete from public.atendimentos where pedido_id = any($1::uuid[])', [ped]);
     await q('delete from public.pedidos where id = any($1::uuid[])', [ped]);

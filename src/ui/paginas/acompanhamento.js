@@ -99,8 +99,48 @@ async function telaPedido(id) {
       ...TEXTOS_CLIENTE.imprevisto.map((x) => el('p', { class: 'u-mt-3', text: x })),
     ]),
     el('div', { class: 'acoes' }, [botaoWhatsAppManual({ texto: `Oi! Tenho uma dúvida sobre minha solicitação na Prime (${pedido.id.slice(0, 8)}).`, pedidoId: pedido.id, contexto: 'acompanhamento', ...sessaoCliente(cliente.id) })]),
+    p.versao === 3 ? blocoAlteracao(pedido, cliente) : null,
     cancelar,
   );
+}
+
+const CAMPOS_ALT = [['endereco', 'Endereço'], ['data', 'Data'], ['horario', 'Horário'], ['servico', 'Serviço'], ['duracao', 'Duração'], ['quantidade', 'Quantidade de profissionais ou diárias']];
+/**
+ * Definitivo 23.3: depois do envio, mudança de endereço, data, horário, serviço, duração ou quantidade vai pra revisão da
+ * Prime. O que foi enviado continua registrado; nada muda sozinho.
+ */
+function blocoAlteracao(pedido, cliente) {
+  const caixa = el('details', { class: 'cartao u-mt-5', dataset: { bloco: 'alteracao' } });
+  const lista = el('div', { class: 'alteracoes-cliente' });
+  const desenharLista = async () => {
+    let itens = [];
+    try { itens = await api.listarAlteracoes(pedido.id, sessaoCliente(cliente.id)); } catch { /* sem a lista */ }
+    trocar(lista, ...(itens.length ? [el('ul', { class: 'lista' }, itens.map((a) => el('li', { dataset: { alteracao: a.id, situacao: a.situacao } }, [
+      el('p', { text: `${a.campos.map((k) => (CAMPOS_ALT.find(([c]) => c === k) || [k, k])[1]).join(', ')}: ${a.descricao}` }),
+      el('p', { class: 'mudo', text: a.situacao === 'pendente' ? 'Em revisão pela Prime' : `${a.situacao === 'atendida' ? 'Atendida' : 'Não foi possível atender'}${a.resposta ? `: ${a.resposta}` : ''}` }),
+    ])))] : []));
+  };
+  if (['cancelado', 'concluido', 'recusado'].includes(pedido.status)) { anexar(caixa, el('summary', { text: 'Alterações pedidas', class: 'u-clicavel u-forte' }), lista); desenharLista(); return caixa; }
+  const checks = CAMPOS_ALT.map(([k, rot]) => el('label', { class: 'opcao-check' }, [el('input', { type: 'checkbox', name: 'campo-alteracao', value: k }), el('span', { text: rot })]));
+  const desc = el('textarea', { id: 'descricao-alteracao', rows: 3, maxlength: 500, 'aria-describedby': 'erro-alteracao' });
+  const erro = el('p', { class: 'erro-campo', id: 'erro-alteracao', 'aria-live': 'polite' });
+  const enviar = el('button', { type: 'button', class: 'btn btn-primario', text: 'Enviar pedido de alteração' });
+  enviar.addEventListener('click', () => {
+    const campos = checks.map((c) => c.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
+    if (!campos.length) { erro.textContent = 'Escolha o que deseja alterar'; return; }
+    if (desc.value.trim().length < 3) { erro.textContent = 'Descreva a alteração'; desc.focus(); return; }
+    erro.textContent = '';
+    executarAcao(enviar, (k) => api.pedirAlteracao(pedido.id, { campos, descricao: desc.value }, { chave: k, ...sessaoCliente(cliente.id) }), {
+      aoSucesso: () => { desc.value = ''; checks.forEach((c) => { c.querySelector('input').checked = false; }); desenharLista(); },
+      aoErro: (e) => { erro.textContent = e.message || 'Não foi possível enviar agora.'; },
+    });
+  });
+  anexar(caixa, el('summary', { text: 'Precisa alterar algo?', class: 'u-clicavel u-forte' }),
+    el('p', { class: 'u-mt-3', text: 'Alterações depois do envio passam pela revisão da Prime. O que você enviou continua registrado.' }),
+    el('fieldset', { class: 'grupo' }, [el('legend', { text: 'O que deseja alterar?' }), ...checks]),
+    el('div', { class: 'campo' }, [el('label', { for: 'descricao-alteracao', text: 'Descreva a alteração' }), desc]), erro, enviar, lista);
+  desenharLista();
+  return caixa;
 }
 
 function blocoCancelar(pedido, cliente) {

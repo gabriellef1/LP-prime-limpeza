@@ -13,7 +13,7 @@ import { campo } from '../form.js';
 import { selo } from '../comum.js';
 import { formatarBRL } from '../../domain/dinheiro.js';
 import { formatarData, formatarDataCurta, formatarInstante } from '../../domain/calendario.js';
-import { calcularParcelas, totalAmbientes } from '../../domain/agendamento-v3.js';
+import { calcularParcelas, totalAmbientes, cfgAmbientes } from '../../domain/agendamento-v3.js';
 import { CONFIG_PRECOS as CFG } from '../../config/precos.js';
 import { SERVICOS_AGENDAMENTO as SERVICOS } from '../../config/agendamento.js';
 import { T3 } from '../../config/agendamento-v3.js';
@@ -41,7 +41,8 @@ export function detalhesSolicitacaoV3(p, c, atendimentos) {
   if (p.dadosInformados) flags.push(el('p', { class: 'alerta alerta-aviso', text: 'Enviada sem login por quem informou um CPF/CNPJ já cadastrado: conferir os dados informados antes de confirmar.' }));
   const linhasAt = atendimentos.map((a) => {
     const car = a.caracteristicas || {};
-    const medida = a.servico === 'passadoria' ? `${car.pecas || '?'} peças` : [car.metragem ? `${car.metragem} m²` : '', a.servico === 'pre_pos_evento' ? (car.ambientesTotal ? qtdAmb(car.ambientesTotal) : '') : (car.ambientes ? qtdAmb(totalAmbientes(car.ambientes, CFG)) : '')].filter(Boolean).join(' · ');
+    const pecas = car.pecasPorTipo ? Object.values(car.pecasPorTipo).reduce((t, v) => t + (Number(v) || 0), 0) : car.pecas; // passadoria nova (por categoria) ou antiga
+    const medida = a.servico === 'passadoria' ? `${pecas || '?'} peças` : [car.metragem ? `${car.metragem} m²` : '', a.servico === 'pre_pos_evento' ? (car.ambientesTotal ? qtdAmb(car.ambientesTotal) : '') : (car.ambientes ? qtdAmb(totalAmbientes(car.ambientes, cfgAmbientes(a.servico, CFG))) : '')].filter(Boolean).join(' · ');
     const dur = a.duracaoMinutos / 60;
     const rec = a.duracaoRecomendadaHoras;
     return el('li', { dataset: { atendimentoV3: a.id } }, [
@@ -73,7 +74,36 @@ export function detalhesSolicitacaoV3(p, c, atendimentos) {
     el('ul', { class: 'lista-v3' }, linhasAt),
     valores.length ? el('dl', { class: 'linhas-valor' }, valores.flatMap(([x, y]) => [el('dt', { text: x }), el('dd', { text: y })])) : null,
     el('p', { class: 'valor-total' }, [el('span', { text: 'Total: ' }), el('strong', { text: brl(cot.totalCentavos) })]),
+    blocoAlteracoes(p.id),
   ]);
+}
+
+const CAMPOS_ALTERACAO = { endereco: 'Endereço', data: 'Data', horario: 'Horário', servico: 'Serviço', duracao: 'Duração', quantidade: 'Quantidade de profissionais ou diárias' };
+export { CAMPOS_ALTERACAO };
+/**
+ * Definitivo 23.3: alterações pedidas depois do envio. A solicitação original não muda sozinha: a equipe ajusta pelo painel
+ * (remarcar, endereço etc., com o histórico de sempre) e marca a alteração como atendida ou recusada, com resposta.
+ */
+function blocoAlteracoes(pedidoId) {
+  const caixa = el('div', { class: 'alteracoes-pedido', dataset: { alteracoes: pedidoId } });
+  const desenhar = async () => {
+    let lista = [];
+    try { lista = await api.listarAlteracoes(pedidoId); } catch { trocar(caixa); return; }
+    if (!lista.length) { trocar(caixa); return; }
+    trocar(caixa, el('h4', { text: 'Alterações pedidas pela cliente' }), el('ul', { class: 'lista-v3' }, lista.map((a) => {
+      const resposta = campo({ id: `resp-${a.id}`, rotulo: 'Resposta para a cliente (opcional)', tipo: 'textarea', attrs: { maxlength: 500, rows: 2 } });
+      return el('li', { dataset: { alteracao: a.id, situacao: a.situacao } }, [
+        el('p', {}, [el('strong', { text: a.campos.map((k) => CAMPOS_ALTERACAO[k] || k).join(', ') }), ` · ${formatarInstante(a.criadoEm)}`]),
+        el('p', { text: a.descricao }),
+        a.situacao === 'pendente' ? el('div', {}, [resposta.raiz,
+          acao('Marcar como atendida', () => api.responderAlteracao(a.id, { situacao: 'atendida', resposta: resposta.input.value }), desenhar, 'btn-primario'),
+          acao('Recusar', () => api.responderAlteracao(a.id, { situacao: 'recusada', resposta: resposta.input.value }), desenhar)])
+          : el('p', { class: 'mudo', text: `${a.situacao === 'atendida' ? 'Atendida' : 'Recusada'}${a.resposta ? `: ${a.resposta}` : ''}` }),
+      ]);
+    })));
+  };
+  desenhar();
+  return caixa;
 }
 
 /** Parcelas do pedido v3: as geradas (status próprio) e a 2ª do pacote prevista pela agenda vigente. */
@@ -248,6 +278,22 @@ export async function blocosConfigV3(admin, recarregar) {
         if (res?.passadoria) Object.assign(CFG.PRECOS.v3.passadoria, res.passadoria);
         return res;
       }, recarregar, 'btn-primario')]));
+  }
+  // resposta 4 da Isa: pesos SUGERIDOS dos ambientes do empresarial e do condominial, editáveis
+  for (const srv of ['empresarial', 'condominial']) {
+    const AP = CFG.PRECOS.v3.ambientesPorServico?.[srv];
+    if (!AP) continue;
+    anexar(bloco, el('h3', { text: `Pesos dos ambientes: ${SERVICOS[srv].nome}` }), el('p', { class: 'mudo', text: 'Quanto cada ambiente conta na estimativa da duração (1 = um ambiente comum). Vale pros pedidos novos.' }),
+      el('dl', { class: 'dados-travados', dataset: { config: `pesos-${srv}` } }, AP.tipos.flatMap((k) => [el('dt', { text: T3.ambientesServico[srv][k] }), el('dd', { text: String(AP.pesos[k] ?? 1).replace('.', ',') })])));
+    if (admin) {
+      const cp = Object.fromEntries(AP.tipos.map((k) => [k, campo({ id: `peso-${srv}-${k}`, rotulo: T3.ambientesServico[srv][k], tipo: 'number', valor: AP.pesos[k] ?? 1, attrs: { min: 0.5, max: 5, step: 0.5 } })]));
+      anexar(bloco, el('details', {}, [el('summary', { text: 'Alterar pesos', class: 'u-clicavel' }), ...Object.values(cp).map((c) => c.raiz),
+        acao('Salvar pesos', async () => {
+          const res = await api.editarPesosAmbientes({ servico: srv, pesos: Object.fromEntries(Object.entries(cp).map(([k, c]) => [k, Number(c.input.value)])) });
+          if (res?.pesos) AP.pesos = res.pesos;
+          return res;
+        }, recarregar, 'btn-primario')]));
+    }
   }
   // conteúdo do agendamento
   const area = el('textarea', { id: 'conteudo-agendamento', rows: 14, class: 'texto-json', 'aria-label': 'Tipos de imóvel e "Ver mais" de cada serviço', readonly: !admin }, []);

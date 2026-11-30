@@ -40,14 +40,19 @@ export const ETAPA = Object.fromEntries(PASSOS);
 const SEGMENTO_DO_SERVICO = { residencial: 'residencial', passadoria: 'residencial', empresarial: 'empresa', condominial: 'empresa', pre_pos_mudanca: 'residencial', pre_pos_evento: 'residencial' };
 
 const raiz = el('div', { class: 'fluxo-agendamento fluxo-v3' });
-montarPagina(raiz, { ctaDiscreto: true });
+montarPagina(raiz, { ctaDiscreto: true, cabecalhoEscuro: true });
 document.body.classList.add('pagina-agendamento', 'agendamento-v3');
+// a abertura entra já na carga (antes das chamadas à API): sem ela o conteúdo desce depois (CLS) e o LCP atrasa
+definirAbertura({ rotulo: 'Agendamento', titulo: T3.titulo, lead: T3.lead });
 
 const ctx = {
   hoje: '', conteudo: CONTEUDO_AGENDAMENTO_PADRAO, enderecos: null, errosPendentes: null, cadastroConteudo: '', url,
   avancar, voltar, render, irPara,
   // depois de entrar, identificação e cadastro saem da lista de telas: segue direto pro endereço
-  entrou() { ctx.enderecos = null; const r = estado(); r.identificacao = 'cliente'; r.ticket = ''; salvar(); irPara('endereco'); },
+  entrou() {
+    ctx.enderecos = null; const r = estado(); r.identificacao = 'cliente'; r.ticket = ''; salvar(); irPara('endereco');
+    api.obterMeuCadastro().then((c) => { ctx.tipoCliente = c?.tipo || ''; if (estado().passo === 'endereco' && estado().segmento === 'empresa') render(); }).catch(() => {}); // definitivo 2.4
+  },
   servicoMudou() { const r = estado(); Object.assign(r, { caracteristicas: {}, duracaoHoras: 0, duracaoManual: false, cienteMenor: false, cienteFinal: false, justificativa: '' }); },
   segmentoMudou(v) {
     const r = estado();
@@ -170,7 +175,7 @@ window.addEventListener('popstate', (ev) => {
 const TELAS = { servico: passoServico, identificacao: passoIdentificacao, cadastro: passoCadastro, endereco: passoEndereco, local: passoLocal, modalidade: passoModalidade, datas: passoDatas, configuracao: passoConfiguracao, revisao: passoRevisao };
 export function registrarTelas(t, faltaExtra) { Object.assign(TELAS, t); const ant = ctx.faltaExtra; ctx.faltaExtra = (p) => faltaExtra?.(p) ?? ant?.(p) ?? null; }
 
-let leadAtual = '';
+let leadAtual = T3.lead;
 function render() {
   const r = estado();
   if (!ETAPA[r.passo] || indice(r.passo) < 0) r.passo = primeiroIncompleto();
@@ -208,7 +213,10 @@ export async function iniciar() {
   ctx.quando = () => { const i = new Date(base + Date.now() - t0).toISOString(); ctx.hoje = dataNoFuso(i, CFG.regrasNotificacao.fuso); return { hoje: ctx.hoje, agora: horaNoFuso(i, CFG.regrasNotificacao.fuso) }; };
   ctx.quando();
   try { const c = await api.conteudoAgendamento(); if (c?.tiposImovel && c?.verMais) ctx.conteudo = c; } catch { /* fica o padrão do arquivo */ }
-  if (logada()) { try { ctx.enderecos = await api.meusEnderecos(); } catch { ctx.enderecos = null; } }
+  if (logada()) {
+    try { ctx.enderecos = await api.meusEnderecos(); } catch { ctx.enderecos = null; }
+    try { ctx.tipoCliente = (await api.obterMeuCadastro())?.tipo || ''; } catch { ctx.tipoCliente = ''; } // definitivo 2.4
+  }
   let r = estado();
   const q = new URLSearchParams(location.search);
   const servico = q.get('servico');

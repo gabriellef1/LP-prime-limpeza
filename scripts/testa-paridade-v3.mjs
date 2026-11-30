@@ -62,7 +62,9 @@ t.teste('recomendação: todos os serviços nos limites de metragem, ambientes, 
   }
   // definitivo D1 e 11: os serviços do segmento empresa (2h existe) e a mudança com a base em cada faixa
   for (const metragem of [10, 30, 40, 41, 60, 90, 130, 131]) for (const n of [0, 2, 4, 5, 9, 12]) {
-    casos.push(['empresarial', { metragem, ambientes: { salas: n }, animais: SEM }, 'empresa'], ['condominial', { metragem, ambientes: { salas: n }, animais: SEM }, 'empresa']);
+    // definitivo 9 e 10: ambientes próprios (pesos sugeridos, meio ambiente nas circulações) e sem animais
+    casos.push(['empresarial', { metragem, ambientes: { salasEscritorios: n, circulacao: n } }, 'empresa'], ['condominial', { metragem, ambientes: { corredores: n, salaoFestas: Math.ceil(n / 3) } }, 'empresa']);
+    casos.push(['empresarial', { metragem, ambientes: { salas: n }, animais: SEM }, 'empresa'], ['condominial', { metragem, ambientes: { elevadores: n }, animais: { tem: true, caes: 0, gatos: 0, outros: 0 } }, 'empresa']);
     for (const c of ['leve', 'moderada', 'intensa']) casos.push(['pre_pos_mudanca', { metragem, ambientes: { salas: n }, mobiliado: 'vazio', condicao: c, animais: SEM }, um(['residencial', 'empresa'])]);
   }
   // passadoria nova: cada categoria nos limites das faixas com a margem de 10% e combinações
@@ -137,6 +139,8 @@ function caracteristicas(servico) {
     const momento = ou(['antes', 'depois'], ['x']);
     return { metragem, ambientesTotal: ou([int(1, 12)], [0]), momento, condicao: ou(['leve', 'moderado', 'intenso'], [undefined]), animais };
   }
+  if (servico === 'empresarial') return { metragem, ambientes: ou([{ salasEscritorios: int(1, 6), banheiros: int(0, 3), copasCozinhas: int(0, 2), recepcao: int(0, 1), circulacao: int(0, 4), outros: int(0, 2) }], [{ quartos: 2 }, { salasEscritorios: 0 }]), ...(rnd() < 0.3 ? { animais } : {}) };
+  if (servico === 'condominial') return { metragem, ambientes: ou([{ hallRecepcao: int(0, 2), corredores: int(1, 8), escadarias: int(0, 4), elevadores: int(0, 3), banheirosComuns: int(0, 2), salaoFestas: int(0, 1), outras: int(0, 2) }], [{ salas: 1 }, {}]), ...(rnd() < 0.3 ? { animais } : {}) };
   const c = { metragem, ambientes: { quartos: int(1, 5), banheiros: int(0, 3), salas: int(0, 2), cozinhas: int(0, 2), areaExterna: int(0, 1) }, animais };
   if (R && rnd() < 0.2) c.ambientes = { quartos: 0 };
   if (servico === 'pre_pos_mudanca') Object.assign(c, { mobiliado: ou(['vazio', 'parcial', 'mobiliado'], ['x']), condicao: ou(['leve', 'moderada', 'intensa'], [undefined]) });
@@ -268,6 +272,11 @@ t.teste('V2: validação do endereço novo (campos do item 7, ponto de referênc
     ...TIPOS_COM_UNIDADE.map((tipoImovel) => [{ ...e, tipoImovel, complemento: 'Sala 4' }, TIPOS_IMOVEL.residencial.includes(tipoImovel) ? 'residencial' : 'empresa']),
     [{ ...e, tipoImovel: 'Casa', complemento: '' }, 'residencial'], [{ ...e, tipoImovel: 'Loja', complemento: undefined }, 'empresa'], [{ ...e, tipoImovel: 'Condomínio residencial', complemento: '' }, 'residencial'],
     [{ ...e, tipoImovel: 'Apartamento', complemento: 'x'.repeat(61) }, 'residencial'], [{ ...e, tipoImovel: 'Apartamento', complemento: '', numero: '' }, 'residencial'],
+    // definitivo 2.4: razão social e CNPJ da empresa do imóvel (opcionais; quando vêm, validados)
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: ' Empresa  Exemplo Ltda ', empresaCnpj: '11.222.333/0001-81' }, 'empresa'],
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: 'Empresa Exemplo', empresaCnpj: '11222333000182' }, 'empresa'],
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: '', empresaCnpj: '11222333000181' }, 'empresa'],
+    [{ ...e, tipoImovel: 'Escritório', empresaRazaoSocial: 'X', empresaCnpj: '' }, 'empresa'],
   ];
   for (const [end, seg] of casos) {
     const n = normalizarEnderecoV3(end);

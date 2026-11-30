@@ -16,6 +16,9 @@ const BH = { cep: '30140071', cidade: 'Belo Horizonte', uf: 'MG' };
 const AMB = (n) => ({ quartos: n, banheiros: 0, salas: 0, cozinhas: 0, areaExterna: 0 });
 const SEM_ANIMAIS = { tem: false };
 const RES = (metragem, ambientes = AMB(1), extra = {}) => ({ metragem, ambientes, animais: SEM_ANIMAIS, ...extra });
+// definitivo 9 e 10: empresarial e condominial com os ambientes próprios e sem animais
+const EMP = (metragem, salas = 1, extra = {}) => ({ metragem, ambientes: { salasEscritorios: salas }, ...extra });
+const COND = (metragem, ambientes = { corredores: 2 }) => ({ metragem, ambientes });
 const PECAS = (pecasPorTipo) => ({ pecasPorTipo, animais: SEM_ANIMAIS });
 const rec = (servico, car, seg = 'residencial') => recomendarDuracao(servico, car, seg, CFG).horas;
 // terça 13/10 (sem taxa), sábado 17/10, feriado 12/10 (segunda), sábado feriado 15/11/2026 é domingo: usar 02/11 (segunda feriado)
@@ -38,8 +41,8 @@ t.teste('D1: recomendação que daria 2h vira 4h no residencial, na mudança e n
   assert.equal(rec('residencial', RES(10)), 4);
   assert.equal(rec('pre_pos_evento', { metragem: 25, ambientesTotal: 2, momento: 'antes', animais: SEM_ANIMAIS }), 4);
   assert.equal(rec('pre_pos_mudanca', RES(25, AMB(1), { mobiliado: 'vazio', condicao: 'leve' })), 4);
-  assert.equal(rec('empresarial', RES(40, AMB(2)), 'empresa'), 2);
-  assert.equal(rec('condominial', RES(40, AMB(2)), 'empresa'), 2);
+  assert.equal(rec('empresarial', EMP(40, 2), 'empresa'), 2);
+  assert.equal(rec('condominial', COND(40), 'empresa'), 2);
 });
 
 t.teste('D1: o servidor recusa 2h onde não existe (residencial, mudança, eventos) e aceita onde existe', async () => {
@@ -48,7 +51,7 @@ t.teste('D1: o servidor recusa 2h onde não existe (residencial, mudança, event
     const e = await lancaCodigo(() => cotar(PED([AT({ servico, caracteristicas: car, duracaoHoras: 2 })])), 'DADOS_INVALIDOS');
     assert.match(e.message, /a diária de 2 horas não está disponível para este serviço/);
   }
-  assert.equal(cotar(PED([AT({ servico: 'empresarial', caracteristicas: RES(30), duracaoHoras: 2 })], { segmento: 'empresa' })).totalCentavos, 13800 + 1000);
+  assert.equal(cotar(PED([AT({ servico: 'empresarial', caracteristicas: EMP(30), duracaoHoras: 2 })], { segmento: 'empresa' })).totalCentavos, 13800 + 1000);
   assert.equal(cotar(PED([AT({ servico: 'passadoria', caracteristicas: PECAS({ diaADia: 5 }), duracaoHoras: 2 })])).totalCentavos, 13800);
 });
 
@@ -57,8 +60,8 @@ t.teste('metragem nos limites (tabela 2, com o piso de 4h): 30->4h, 31->4h, 50->
 });
 
 t.teste('ambientes nos limites: 4 em 30 m² sobe uma faixa (4h), 10 em 30 m² sobe só uma (4h); no empresarial 4 ambientes em 40 m² ficam em 2h', () => {
-  assert.equal(rec('empresarial', RES(40, AMB(4)), 'empresa'), 2);
-  assert.equal(rec('empresarial', RES(40, AMB(5)), 'empresa'), 4);
+  assert.equal(rec('empresarial', EMP(40, 4), 'empresa'), 2);
+  assert.equal(rec('empresarial', EMP(40, 5), 'empresa'), 4);
   assert.equal(rec('residencial', RES(30, AMB(4))), 4);
   assert.equal(rec('residencial', RES(30, AMB(10))), 4);
   assert.equal(rec('residencial', RES(50, AMB(5))), 4);
@@ -343,7 +346,7 @@ t.teste('parcelas do pacote: 50% (arredonda pra cima no centavo) + o resto; venc
 });
 
 t.teste('faturamento empresarial: uma parcela "faturamento" com vencimento pelo prazo acordado', () => {
-  const r = cotar(PED([AT({ servico: 'empresarial' })], { segmento: 'empresa' }), { faturamento: { prazoDias: 15 } });
+  const r = cotar(PED([AT({ servico: 'empresarial', caracteristicas: EMP(45, 2) })], { segmento: 'empresa' }), { faturamento: { prazoDias: 15 } });
   assert.deepEqual(r.parcelas, [{ parcela: 'faturamento', marco: 'confirmacao', valorCentavos: D4 + 1000, venceEm: '2026-10-28', venceAs: null }]);
 });
 
@@ -455,7 +458,7 @@ t.teste('8.5: depois de configurar a modalidade, mais profissionais ou mais diá
   assert.deepEqual(multi([4, 4]), { estimadaHoras: 8, excedente: false, contratadaHoras: 8, insuficiente: false, ciente: false });
   assert.equal(multi([4, 6]).insuficiente, false);
   // empresarial de 30 m² com 5 ambientes: estimativa 4h; uma diária de 2h não cobre, duas profissionais de 2h cobrem
-  const emp = (durs) => cotar(PED(durs.map((d) => AT({ servico: 'empresarial', caracteristicas: RES(30, AMB(5)), duracaoHoras: d })), { segmento: 'empresa', modalidade: durs.length > 1 ? 'multi_profissional' : 'avulsa' })).duracao;
+  const emp = (durs) => cotar(PED(durs.map((d) => AT({ servico: 'empresarial', caracteristicas: EMP(30, 5), duracaoHoras: d })), { segmento: 'empresa', modalidade: durs.length > 1 ? 'multi_profissional' : 'avulsa' })).duracao;
   assert.deepEqual([emp([2]).estimadaHoras, emp([2]).contratadaHoras, emp([2]).insuficiente], [4, 2, true]);
   assert.equal(emp([2, 2]).insuficiente, false);
   const pac = PED(datasTer.slice(0, 2).map((data) => AT({ data, caracteristicas: car, duracaoHoras: 4 })), { modalidade: 'pacote', frequencia: 'semanal', pagamentoPacote: 'integral' });
@@ -533,9 +536,26 @@ t.teste('16.1: o servidor reconfere com o relógio dele: hoje com horário futur
 
 t.teste('horário fora do permitido recusado (8h às 10:45); 2h só até 30 m² onde a 2h existe', async () => {
   await lancaCodigo(() => cotar(PED([AT({ duracaoHoras: 8, horaInicio: '10:45' })])), 'DATA_INVALIDA');
-  const emp = (metragem) => PED([AT({ servico: 'empresarial', caracteristicas: RES(metragem), duracaoHoras: 2 })], { segmento: 'empresa' });
+  const emp = (metragem) => PED([AT({ servico: 'empresarial', caracteristicas: EMP(metragem), duracaoHoras: 2 })], { segmento: 'empresa' });
   await lancaCodigo(() => cotar(emp(45)), 'DADOS_INVALIDOS');
   assert.equal(cotar(emp(30)).totalCentavos, 13800 + 1000);
+});
+
+t.teste('9 e 10: empresarial e condominial com ambientes próprios, pesos sugeridos (circulação e elevador 0,5, salão 2), sem animais; ambiente residencial recusado', async () => {
+  const { validarCaracteristicas } = await import('../src/domain/agendamento-v3.js');
+  assert.deepEqual(validarCaracteristicas('empresarial', EMP(60, 2), CFG), [], 'sem animais vale');
+  assert.deepEqual(validarCaracteristicas('condominial', COND(60), CFG), []);
+  assert.deepEqual(validarCaracteristicas('empresarial', { metragem: 60, ambientes: { quartos: 2 } }, CFG), ['Quantidade de ambientes inválida']);
+  assert.deepEqual(validarCaracteristicas('residencial', { metragem: 60, ambientes: { quartos: 2 } }, CFG), ['Responda se há animais no local'], 'residencial continua perguntando');
+  // 40 m²: faixa de 2h; 4 ambientes ponderados ficam em 2h, 5 sobem uma faixa. 8 circulações = 4 ponderados
+  assert.equal(rec('empresarial', { metragem: 40, ambientes: { circulacao: 8 } }, 'empresa'), 2);
+  assert.equal(rec('empresarial', { metragem: 40, ambientes: { circulacao: 10 } }, 'empresa'), 4);
+  assert.equal(rec('condominial', { metragem: 40, ambientes: { salaoFestas: 2 } }, 'empresa'), 2);
+  assert.equal(rec('condominial', { metragem: 40, ambientes: { salaoFestas: 3 } }, 'empresa'), 4);
+  // pesos editáveis: mudar o peso muda a recomendação
+  const c2 = structuredClone(CFG); c2.PRECOS.v3.ambientesPorServico.empresarial.pesos.circulacao = 1;
+  assert.equal(recomendarDuracao('empresarial', { metragem: 40, ambientes: { circulacao: 5 } }, 'empresa', c2).horas, 4);
+  assert.equal(cotar(PED([AT({ servico: 'condominial', caracteristicas: COND(30), duracaoHoras: 2 })], { segmento: 'empresa' })).atendimentos.length, 1);
 });
 
 await t.fim();
