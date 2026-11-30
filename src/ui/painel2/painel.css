@@ -449,3 +449,13 @@ details.p-tabela-alt summary{cursor:pointer;color:var(--cor-texto-2)}
 .pc-pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:var(--fs-14)}
 .pc-parcela{display:flex;align-items:center;justify-content:space-between;gap:var(--e-2)}
 .pf-hist-cli summary{cursor:pointer;font-weight:var(--peso-forte);color:var(--cor-titulo);display:flex;align-items:center;gap:var(--e-1)}
+
+/* ---------- financeiro da cliente (fase G, 04/12/2026): só acréscimos ---------- */
+.fn-inds{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.fn-inds{grid-template-columns:minmax(0,1fr)}}
+.fn-desc{display:inline-flex;align-items:flex-start;gap:var(--e-2)}
+.fn-desc > span{display:flex;flex-direction:column}
+.fn-envio{display:flex;flex-direction:column}
+.fn-trat .p-texto-item{display:flex;flex-direction:column;gap:var(--e-1)}
+.pf-corpo table.cl-tabela{width:100%}
+.pf-corpo .fn-desc b{white-space:nowrap}

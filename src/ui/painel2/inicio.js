@@ -384,6 +384,7 @@ export function linhaDiaria(d) {
 
 /** Ícone e tom de cada pendência (imagem 05: ícone num quadrado tingido à esquerda). */
 const ICONE_PENDENCIA = {
+  pacote_nf: ['documento', 'ouro'], pacote_renovacao: ['recarregar', 'ouro'], condicao_terminando: ['dolar', 'ouro'], tratativa_retorno: ['telefone', 'ouro'],
   sem_profissional: ['alerta', 'ouro'], substituicao: ['troca', 'ouro'], recusa_profissional: ['calendario_x', 'ouro'], sem_resposta: ['relogio', 'ouro'],
   falha_envio_escala: ['alerta', 'ouro'], conflito_fixa: ['alerta', 'ouro'], standby_decisao: ['relogio', 'ouro'], pagamento_verificacao: ['dolar', 'ouro'],
   pagamento_informado: ['dolar', 'ouro'], pagamento_vencido: ['dolar', 'ouro'], adiantamento: ['dinheiro_mao', 'ouro'], reembolso_transporte: ['taxi', 'ouro'],
@@ -441,6 +442,13 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
     case 'alteracao_pedido':
       acoes = [ok(x.titulo, (k) => api.responderAlteracao(x.ref.alteracaoId, { situacao: 'atendida' }, { chave: k }), 'Alteração marcada como atendida.'),
         nao(x.titulo, (m, k) => api.responderAlteracao(x.ref.alteracaoId, { situacao: 'recusada', resposta: m.texto }, { chave: k }), { titulo: 'Não atender a alteração', consequencia: 'A resposta fica registrada e aparece pra cliente no acompanhamento.' })]; break;
+    // pacotes (fase F) e financeiro (fase G): levam direto ao registro
+    case 'pacote_nf': case 'pacote_renovacao':
+      acoes = [ir('Ver', url('painel/', { tela: 'pacotes', pacote: x.ref.pedidoId }))]; break;
+    case 'condicao_terminando':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId }))]; break;
+    case 'tratativa_retorno':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId, sec: 'financeiro' }))]; break;
     case 'falha_automacao':
       acoes = [botao('Reprocessar', { acao: (k) => api.acaoExecucao(x.ref.execucaoId, 'reenviar', { chave: k }), sucesso: 'Mensagem enviada de novo pra fila.', aoSucesso: () => recarregar('pendencias') })]; break;
     default: acoes = [];

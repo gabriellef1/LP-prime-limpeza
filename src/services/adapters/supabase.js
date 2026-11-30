@@ -288,6 +288,15 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     salvarConfigClientes: (chave, v, o) => rpc('salvar_config_clientes', { p_chave: chave, p_valor: v }, o),
     lgpdLista: (p, o) => rpc('lgpd_lista', { p: p || {} }, o),
     lgpdAcao: (id, d, o) => rpc('lgpd_acao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    // fase G: financeiro da cliente
+    perfilFinanceiro: (id, p, o) => rpc('perfil_financeiro', { p_cliente: uuid(id), p: p || {} }, o, LER),
+    registrarPagamentoManual: (id, d, o) => rpc('registrar_pagamento_manual', { p_pagamento: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    registrarEnvioCobranca: (id, d, o) => rpc('registrar_envio_cobranca', { p_pagamento: uuid(id), p_dados: d || {}, p_chave: o?.chave ?? null }, o),
+    criarLancamentoFinanceiro: (id, d, o) => rpc('criar_lancamento_financeiro', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    acaoLancamentoFinanceiro: (id, d, o) => rpc('acao_lancamento_financeiro', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    tratativasFinanceiras: (id, o) => rpc('tratativas_financeiras', { p_cliente: uuid(id) }, o, LER),
+    salvarTratativaFinanceira: (id, d, o) => rpc('salvar_tratativa_financeira', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    acaoTratativaFinanceira: (id, d, o) => rpc('acao_tratativa_financeira', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
     // fase F: módulo Pacotes
     pacotesLista: (p, o) => rpc('pacotes_lista', { p: p || {} }, o, LER),
     pacoteDetalhe: (id, o) => rpc('pacote_detalhe', { p_id: uuid(id) }, o, LER),
