@@ -35,7 +35,7 @@ export function criarCasosAnexos({ repo, agoraISO, gerarId }) {
         const id = gerarId();
         await tx.put('arquivos', { id: `anexo:${id}`, blob: new Blob([bytes], { type: mime }) });
         const a = { id, contexto, refId, clienteId: d, mime, tamanho: bytes.length, nome: String(arquivo.name || '').replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 80) || null,
-          enviadoPorTipo: tipo, enviadoPorNome: tipo === 'prime' ? sessao.nome || 'Equipe' : null, visivelCliente: tipo === 'cliente' || ['contrato', 'nf'].includes(contexto), situacao: 'ativo', em: agoraISO() };
+          enviadoPorTipo: tipo, enviadoPorNome: tipo === 'prime' ? sessao.nome || 'Equipe' : null, visivelCliente: tipo === 'cliente', situacao: 'ativo', em: agoraISO() };
         await tx.put('anexos', a);
         return { id, contexto, refId, mime };
       });
@@ -45,14 +45,14 @@ export function criarCasosAnexos({ repo, agoraISO, gerarId }) {
         const d = await dono(tx, contexto, refId);
         if (sessao?.ator === 'cliente' && sessao.id !== d) return [];
         if (!['cliente', 'prime'].includes(sessao?.ator)) throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Sem permissão');
-        return (await tx.todos('anexos')).filter((a) => a.contexto === contexto && a.refId === refId && a.situacao === 'ativo' && (sessao.ator === 'prime' || a.visivelCliente))
+        return (await tx.todos('anexos')).filter((a) => a.contexto === contexto && a.refId === refId && a.situacao === 'ativo' && (sessao.ator === 'prime' || (a.visivelCliente && a.enviadoPorTipo === 'cliente')))
           .sort((a, b) => a.em.localeCompare(b.em)).map((a) => ({ id: a.id, mime: a.mime, tamanho: a.tamanho, nome: a.nome, enviadoPor: a.enviadoPorTipo, enviadoPorNome: sessao.ator === 'prime' ? a.enviadoPorNome : null, em: a.em, visivelCliente: a.visivelCliente }));
       });
     },
     async abrirAnexo(id, { sessao } = {}) {
       return repo.leitura(TODOS, async (tx) => {
         const a = await tx.get('anexos', id);
-        const pode = a && a.situacao === 'ativo' && (sessao?.ator === 'prime' || (sessao?.ator === 'cliente' && sessao.id === a.clienteId && a.visivelCliente));
+        const pode = a && a.situacao === 'ativo' && (sessao?.ator === 'prime' || (sessao?.ator === 'cliente' && sessao.id === a.clienteId && a.visivelCliente && a.enviadoPorTipo === 'cliente'));
         if (!pode) throw new ErroNegocio('NAO_ENCONTRADO', 'Arquivo não encontrado');
         const arq = await tx.get('arquivos', `anexo:${id}`);
         return { url: URL.createObjectURL(arq.blob), validadeSegundos: 120 };

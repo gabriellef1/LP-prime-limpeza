@@ -1,7 +1,7 @@
 // Fechamento item 1, contra a HOMOLOGAÇÃO (só fictícios): anexos (fotos da reclamação, PDF do contrato, arquivo da NF,
 // comprovante) pela function documentos. Segurança: anônimo e outra cliente não enviam nem baixam; arquivo com extensão
 // ou tipo trocado é recusado pelos BYTES; PDF na reclamação e foto no contrato recusados; acima de 5 MB recusado; cota de
-// 5 fotos; evidência interna e comprovante não aparecem pra cliente; caminho no bucket nunca usa o nome original; bucket
+// 5 fotos; a cliente só vê o que ela mesma enviou; caminho no bucket nunca usa o nome original; bucket
 // privado (sem URL assinada, nada). Uso: bash scripts/cli.sh node22 scripts/testa-anexos-homolog.mjs
 import { randomUUID } from 'node:crypto';
 import { criarSuite, assert } from './lib-teste.mjs';
@@ -82,7 +82,7 @@ t.teste('baixar: a dona abre a foto dela por URL assinada curta; outra cliente e
   assert.notEqual(comAnon.status, 200, 'nem a dona lê direto do bucket (só pela URL assinada)');
 });
 
-t.teste('evidência interna da equipe e comprovante não aparecem pra cliente; contrato e NF aparecem; contrato só administração envia', async () => {
+t.teste('cliente só vê o que ela mesma enviou: evidência da equipe, comprovante, NF e contrato não aparecem nem abrem; contrato só administração envia', async () => {
   const ev = await enviar(ATD, 'reclamacao', S.oc, JPG(), 'image/jpeg'); assert.equal(ev.status, 200, JSON.stringify(ev.corpo));
   const comp = await enviar(ATD, 'comprovante', S.pag, PDF(), 'application/pdf'); assert.equal(comp.status, 200);
   const nf = await enviar(ATD, 'nf', S.ped, PDF(), 'application/pdf'); assert.equal(nf.status, 200);
@@ -92,10 +92,12 @@ t.teste('evidência interna da equipe e comprovante não aparecem pra cliente; c
   const doA = async (contexto, ref) => (await A.rpc('anexos_de', { p_contexto: contexto, p_ref: ref })).data.map((x) => x.id);
   assert.deepEqual(await doA('reclamacao', S.oc), [S.fotoA], 'só a foto que ela mandou');
   assert.deepEqual(await doA('comprovante', S.pag), []);
-  assert.deepEqual(await doA('nf', S.ped), [nf.corpo.id]); assert.deepEqual(await doA('contrato', S.ct), [ct.corpo.id]);
+  assert.deepEqual(await doA('nf', S.ped), []); assert.deepEqual(await doA('contrato', S.ct), []);
   assert.equal((await abrir(A, ev.corpo.id)).status, 404, 'evidência interna');
   assert.equal((await abrir(A, comp.corpo.id)).status, 404, 'comprovante');
-  assert.equal((await abrir(A, ct.corpo.id)).status, 200, 'contrato dela');
+  assert.equal((await abrir(A, ct.corpo.id)).status, 404, 'contrato: só a equipe abre');
+  assert.equal((await abrir(A, nf.corpo.id)).status, 404, 'NF: só a equipe abre');
+  assert.equal((await abrir(B, ct.corpo.id)).status, 404, 'outra cliente');
   assert.deepEqual((await B.rpc('anexos_de', { p_contexto: 'nf', p_ref: S.ped })).data, [], 'outra cliente não lista');
   assert.equal((await ATD.rpc('anexos_de', { p_contexto: 'reclamacao', p_ref: S.oc })).data.length, 2, 'equipe vê as duas');
 });

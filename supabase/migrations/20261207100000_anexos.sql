@@ -73,8 +73,8 @@ begin
   values (p_contexto, p_ref, v_dono, p_mime, p_tamanho, nullif(left(regexp_replace(coalesce(p_nome, ''), '[^[:alnum:] ._()-]', '', 'g'), 80), ''),
           case when v_tipo = 'prime' then nullif(s ->> 'id', '')::uuid else (select usuario_id from public.clientes where id = v_dono) end, v_tipo,
           case when v_tipo = 'prime' then privado.nome_ator(s) end,
-          -- a cliente vê o que ela mandou, o contrato e a NF dela; evidência interna da equipe na reclamação e comprovante não
-          v_tipo = 'cliente' or p_contexto in ('contrato', 'nf'))
+          -- a cliente só vê o que ela mesma enviou (decisão da Gabs, 30/11): evidência da equipe, contrato, NF e comprovante não
+          v_tipo = 'cliente')
   returning * into a;
   update public.anexos set storage_path = p_contexto || '/' || v_dono || '/' || a.id || '.' || v_ext where id = a.id returning * into a;
   return jsonb_build_object('id', a.id, 'path', a.storage_path);
@@ -107,7 +107,7 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- quem pode abrir: a equipe abre tudo; a cliente só o que é dela e está marcado visível. Devolve o caminho pra URL assinada.
+-- quem pode abrir: a equipe abre tudo; a cliente só o que ela mesma enviou. Devolve o caminho pra URL assinada.
 create or replace function public.abrir_anexo(p_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare s jsonb := privado.ator(); a public.anexos;
@@ -115,7 +115,7 @@ begin
   select * into a from public.anexos where id = p_id and situacao = 'ativo';
   if not found then perform privado.erro('NAO_ENCONTRADO', 'Arquivo não encontrado'); end if;
   if s ->> 'ator' = 'prime' then null;
-  elsif s ->> 'ator' = 'cliente' and (s ->> 'id')::uuid = a.cliente_id and a.visivel_cliente then null;
+  elsif s ->> 'ator' = 'cliente' and (s ->> 'id')::uuid = a.cliente_id and a.visivel_cliente and a.enviado_por_tipo = 'cliente' then null;
   else perform privado.erro('NAO_ENCONTRADO', 'Arquivo não encontrado'); end if;
   return jsonb_build_object('path', a.storage_path, 'mime', a.mime);
 end $$;
@@ -129,7 +129,7 @@ begin
   elsif s ->> 'ator' <> 'prime' then perform privado.erro('ATOR_SEM_PERMISSAO', 'Sem permissão'); end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'mime', a.mime, 'tamanho', a.tamanho, 'nome', a.nome_exibicao, 'enviadoPor', a.enviado_por_tipo,
       'enviadoPorNome', case when s ->> 'ator' = 'prime' then a.enviado_por_nome end, 'em', a.criado_em, 'visivelCliente', a.visivel_cliente) order by a.criado_em)
-    from public.anexos a where a.contexto = p_contexto and a.ref_id = p_ref and a.situacao = 'ativo' and (s ->> 'ator' = 'prime' or a.visivel_cliente)), '[]');
+    from public.anexos a where a.contexto = p_contexto and a.ref_id = p_ref and a.situacao = 'ativo' and (s ->> 'ator' = 'prime' or (a.visivel_cliente and a.enviado_por_tipo = 'cliente'))), '[]');
 end $$;
 
 -- a administração tira um anexo: devolve o caminho; a function apaga o arquivo e conclui (concluir_remocao_anexo)
