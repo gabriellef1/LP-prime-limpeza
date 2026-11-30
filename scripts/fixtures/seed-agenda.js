@@ -227,6 +227,23 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
   gest(pacs[3], { renovacaoSituacao: 'aguardando', conferencia: { versao: '00000000', enviadaEm: agoraISO(-2880), canal: 'whatsapp', por: 'Isa' } });
   ev(pacs[3], 'conferencia_enviada', { canal: 'whatsapp' }, 2880); ev(pacs[3], 'renovacao', { situacao: 'aguardando', canal: 'whatsapp' }, 2000);
   gest(pacs[4], { renovacaoSituacao: 'atendimento_solicitado', renovacaoObs: 'Cliente pediu para trocar o horário para a tarde.' });
+  // ---------- reclamações (fase H): cada marca de ocorrência do seed vira uma reclamação registrada
+  r.ocorrencias = [];
+  for (const a of r.atendimentos.filter((x) => x.ocorrencia)) {
+    const pp = r.pedidos.find((x) => x.id === a.pedidoId);
+    const fim = new Date(Date.parse(`${a.data}T${a.horaInicio || '08:00'}:00-03:00`) + (a.duracaoMinutos || 240) * 60000 + 2 * 3600000).toISOString();
+    r.ocorrencias.push({ id: id('o'), atendimentoId: a.id, clienteId: pp.clienteId, motivo: 'qualidade', descricao: 'Banheiro ficou com marcas no box e o chão da cozinha sem passar pano.', estado: a.ocorrencia.estado || 'aberto',
+      origem: 'portal', recebidoEm: fim, criadoEm: fim, profissionais: a.diaristaId ? [a.diaristaId] : [], fotos: 1, historico: [{ para: 'aberto', em: fim }], notasInternas: [] });
+  }
+  {
+    const camR = porNome('Camila Duarte');
+    const atsCam = camR ? r.atendimentos.filter((x) => x.data < hoje && r.pedidos.find((pp) => pp.id === x.pedidoId)?.clienteId === camR.id).sort((x, y) => y.data.localeCompare(x.data)) : [];
+    const rec = (a, extra) => r.ocorrencias.push({ id: id('o'), atendimentoId: a.id, clienteId: camR.id, origem: 'interno', canal: 'whatsapp', profissionais: a.diaristaId ? [a.diaristaId] : [], fotos: 0,
+      registradoPorNome: 'Isa', historico: [], notasInternas: [], ...extra });
+    if (atsCam[0]) rec(atsCam[0], { motivo: 'orientacao', descricao: 'Não seguiu a orientação de não usar produto abrasivo na bancada.', estado: 'em_analise', recebidoEm: iso(atsCam[0].data, '19:30'), criadoEm: iso(atsCam[0].data, '20:10') });
+    if (atsCam[3]) rec(atsCam[3], { motivo: 'atraso', descricao: 'A profissional chegou 40 minutos depois do horário combinado.', estado: 'resolvido', resultado: 'procedente', resolucao: 'resolvida',
+      recebidoEm: iso(atsCam[3].data, '09:00'), criadoEm: iso(atsCam[3].data, '09:20'), encerradoEm: iso(atsCam[3].data, '17:00'), respostaOficial: 'Pedimos desculpas e ajustamos a rota da profissional.' });
+  }
   // ---------- financeiro da cliente (fase G): multa em aberto, crédito e retorno financeiro pendente
   r.lancamentosFinanceiros = []; r.tratativasFinanceiras = [];
   const cam = porNome('Camila Duarte');

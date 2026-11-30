@@ -181,6 +181,8 @@ export async function limparFicticios({ soEstaExecucao = false } = {}) {
     }
     // definitivo 23.3: pedidos de alteração das solicitações fictícias
     if ((await q("select to_regclass('public.pedidos_alteracoes') is not null as ok"))[0].ok) await q('delete from public.pedidos_alteracoes where pedido_id = any($1::uuid[])', [ped]);
+    // contratos (fase H): contratos personalizados das clientes fictícias
+    if ((await q("select to_regclass('public.contratos_personalizados') is not null as ok"))[0].ok) await q('delete from public.contratos_personalizados where cliente_id = any($1::uuid[])', [cli]);
     // financeiro (fase G): lançamentos, tratativas, registros e envios das clientes fictícias (antes dos pedidos)
     if ((await q("select to_regclass('public.lancamentos_financeiros') is not null as ok"))[0].ok) {
       await q('delete from public.tratativas_financeiras where cliente_id = any($1::uuid[])', [cli]);

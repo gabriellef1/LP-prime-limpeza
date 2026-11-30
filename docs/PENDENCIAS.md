@@ -85,6 +85,11 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Contratos e Reclamações (fase H, 05/12/2026)
+- **Fotos da reclamação (até cinco) e PDF do contrato personalizado:** precisam do mesmo armazenamento com validação no servidor dos documentos das profissionais. Hoje: a foto única que a cliente já envia pelo portal continua; a equipe não anexa arquivo.
+- **Termo de contratação dos pedidos antigos (antes do agendamento v3):** não entram na lista de Contratos (não tinham aceite registrado). Hoje: fora.
+- **Análise de desempenho das profissionais por resultado da reclamação:** os dados já ficam separados (procedente, parcial, improcedente, pendente); o relatório fica na Gestão depois. Hoje: só na aba.
+
 ### Financeiro da cliente (fase G, 04/12/2026)
 - **Baixa parcial e estorno parcial:** a cobrança hoje é paga inteira; valor diferente vira ajuste ou tratativa. Querem baixa parcial com saldo restante na mesma cobrança? Hoje: só inteira.
 - **Comprovante e arquivo da NF:** dá pra marcar "comprovante recebido"; guardar o arquivo precisa de armazenamento com validação no servidor (como os documentos das profissionais). Hoje: sem arquivo.

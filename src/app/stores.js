@@ -53,5 +53,8 @@ export const STORES = {
   pagamentosRegistros: { chave: 'pagamentoId', indices: [] },
   cobrancasEnvios: { chave: 'id', indices: ['pagamentoId'] },
   tratativasFinanceiras: { chave: 'id', indices: ['clienteId'] },
+  // fase H: contratos personalizados e reclamações (no mock, antes só havia a marca dentro da diária)
+  contratosPersonalizados: { chave: 'id', indices: ['clienteId'] },
+  ocorrencias: { chave: 'id', indices: ['clienteId'] },
 };
 export const NOMES_STORES = Object.keys(STORES);

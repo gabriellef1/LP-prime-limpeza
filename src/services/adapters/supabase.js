@@ -288,6 +288,14 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     salvarConfigClientes: (chave, v, o) => rpc('salvar_config_clientes', { p_chave: chave, p_valor: v }, o),
     lgpdLista: (p, o) => rpc('lgpd_lista', { p: p || {} }, o),
     lgpdAcao: (id, d, o) => rpc('lgpd_acao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    // fase H: contratos e reclamações
+    contratosLista: (id, p, o) => rpc('contratos_lista', { p_cliente: uuid(id), p: p || {} }, o, LER),
+    evidenciasAceite: (id, o) => rpc('evidencias_aceite', { p_id: uuid(id) }, o, LER),
+    salvarContratoPersonalizado: (id, d, o) => rpc('salvar_contrato_personalizado', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    acaoContratoPersonalizado: (id, d, o) => rpc('acao_contrato_personalizado', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    reclamacoesLista: async (id, p, o) => comFotos(await rpc('reclamacoes_lista', { p_cliente: uuid(id), p: p || {} }, o, LER), o),
+    registrarReclamacao: (id, d, o) => rpc('registrar_reclamacao', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
+    acaoReclamacao: (id, d, o) => rpc('acao_reclamacao', { p_id: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
     // fase G: financeiro da cliente
     perfilFinanceiro: (id, p, o) => rpc('perfil_financeiro', { p_cliente: uuid(id), p: p || {} }, o, LER),
     registrarPagamentoManual: (id, d, o) => rpc('registrar_pagamento_manual', { p_pagamento: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),

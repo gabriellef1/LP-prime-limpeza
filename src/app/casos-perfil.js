@@ -56,7 +56,8 @@ export function criarCasosPerfil({ repo, idem, agoraISO, hojeSP }) {
         const pacotes = peds.filter((p) => ehPacote(p) && !['cancelado', 'recusado', 'concluido'].includes(p.status) && ats.some((a) => a.pedidoId === p.id && FUTURA.includes(a.status))).length;
         const fixas = vincs.filter((v) => P[v.pedidoId] && !v.encerradoEm).map((v) => D[v.diaristaId]?.nome).filter(Boolean);
         const tipo = c.parceria ? 'parceira' : pacotes > 0 || fixas.length ? 'recorrente' : 'avulsa';
-        const recl = ats.filter((a) => a.ocorrencia);
+        const ocs = (await tx.todos('ocorrencias')).filter((o) => o.clienteId === c.id);
+        const recl = ocs.length ? ocs.map((o) => ({ ocorrencia: { estado: o.estado } })) : ats.filter((a) => a.ocorrencia);
         const prox = ats.filter((a) => FUTURA.includes(a.status) && a.data >= hoje).sort((a, b) => (a.data + (a.horaInicio || '')).localeCompare(b.data + (b.horaInicio || '')))[0];
         const meusEnds = ends.filter((e) => e.clienteId === c.id && e.ativo).sort((a, b) => Number(!!b.principal) - Number(!!a.principal));
         const princ = meusEnds[0] || (c.endereco ? { ...c.endereco, id: null, principal: true } : null);

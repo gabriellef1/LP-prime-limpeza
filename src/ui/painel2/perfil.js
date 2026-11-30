@@ -1,5 +1,5 @@
 // Perfil individual da cliente (spec-modulo-clientes.md, seções 06 a 09): cabeçalho padronizado em todas as abas e as abas
-// Resumo, Atendimentos, Endereços e Imóveis e Pacotes (fase F) e Financeiro (fase G). Contratos e Reclamações chegam na fase H.
+// Resumo, Atendimentos, Endereços e Imóveis e Pacotes (fase F), Financeiro (fase G), Contratos e Reclamações (fase H).
 // Reaproveita a pele do painel e os componentes do módulo Clientes. Conteúdo de pessoas sempre como texto. Na URL só o id.
 import { el, trocar } from '../dom.js';
 import { url } from '../../config/app.js';
@@ -15,6 +15,7 @@ import { abrirFichaCliente } from '../paginas/painel-v3.js';
 import { pacotesDaCliente } from './pacotes.js';
 import { linhaDoTempoCliente } from './telas.js';
 import { financeiroDaCliente } from './perfil-financeiro.js';
+import { contratosDaCliente, reclamacoesDaCliente } from './perfil-contratos.js';
 
 export const ABAS_PERFIL = [['resumo', 'Resumo', 'inicio'], ['atendimentos', 'Atendimentos', 'agenda'], ['imoveis', 'Endereços e Imóveis', 'local'],
   ['pacotes', 'Pacotes', 'pacote'], ['financeiro', 'Financeiro', 'carteira'], ['contratos', 'Contratos', 'documento'], ['reclamacoes', 'Reclamações', 'aviso']];
@@ -84,6 +85,8 @@ export async function perfilCliente(alvo, clienteId, ctx) {
   else if (aba === 'imoveis') await imoveis(corpo, clienteId, { ...ctx, recarregar });
   else if (aba === 'pacotes') await pacotesDaCliente(corpo, clienteId);
   else if (aba === 'financeiro') await financeiroDaCliente(corpo, clienteId, ctx);
+  else if (aba === 'contratos') await contratosDaCliente(corpo, clienteId, ctx);
+  else if (aba === 'reclamacoes') await reclamacoesDaCliente(corpo, clienteId, ctx);
   else trocar(corpo, el('section', { class: 'p-bloco p-bloco-solto' }, [el('h2', { text: ABAS_PERFIL.find(([k]) => k === aba)[1] }),
     vazio('Esta aba entra na próxima etapa do módulo. Os dados continuam nas telas de Solicitações e Financeiro.')]));
 }
