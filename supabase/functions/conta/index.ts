@@ -190,6 +190,12 @@ async function autenticar(req: Request, identificador: unknown, senha: string, a
   if (error || !data.session) {
     const msg = error?.message || '';
     const codigoAuth = (error as { code?: string } | null)?.code || '';
+    // limite de entradas do Auth (muitos logins do mesmo IP em pouco tempo): NÃO é senha errada; não conta pro bloqueio
+    // progressivo nem diz à cliente que os dados estão errados (causa raiz das falhas em rodadas seguidas do testa-auth)
+    if ((error as { status?: number } | null)?.status === 429 || codigoAuth === 'over_request_rate_limit') {
+      await rpc('login_finalizar', { p_tentativa: ini.tentativa, p_sucesso: false, p_motivo: 'limite do serviço de login' });
+      throw new ErroConta(429, 'TENTE_DE_NOVO', 'Muitas entradas agora. Tente de novo em alguns instantes.', { segundos: 60 });
+    }
     const motivo = /bloqueado/i.test(msg) ? 'bloqueado pela Prime' : codigoAuth === 'email_not_confirmed' ? 'e-mail não confirmado' : 'senha incorreta';
     if (motivo === 'senha incorreta') return recusar(motivo);
     // senha certa, conta com restrição: dá pra dizer (quem chegou aqui acertou a senha)
@@ -216,6 +222,10 @@ async function tentarSenha(req: Request, email: string, senha: string) {
   if (error || !data.session) {
     const msg = error?.message || '';
     const codigoAuth = (error as { code?: string } | null)?.code || '';
+    if ((error as { status?: number } | null)?.status === 429 || codigoAuth === 'over_request_rate_limit') {
+      await rpc('login_finalizar', { p_tentativa: ini.tentativa, p_sucesso: false, p_motivo: 'limite do serviço de login' });
+      throw new ErroConta(429, 'TENTE_DE_NOVO', 'Muitas entradas agora. Tente de novo em alguns instantes.', { segundos: 60 });
+    }
     const motivo = /bloqueado/i.test(msg) ? 'bloqueado pela Prime' : codigoAuth === 'email_not_confirmed' ? 'e-mail não confirmado' : 'senha incorreta ou conta inexistente';
     await rpc('login_finalizar', { p_tentativa: ini.tentativa, p_sucesso: false, p_motivo: motivo });
     if (motivo === 'bloqueado pela Prime') throw new ErroConta(403, 'ACESSO_BLOQUEADO', 'Seu acesso está bloqueado. Fale com a Prime.');

@@ -941,3 +941,7 @@ Migration `20261206100000_agendamento_interno_i.sql` (aditiva: `aceites_link`, f
 - **"Precisa de você" (15.4 e pacotes 11.1):** entram Termo pendente (urgente com diária em até 2 dias), falha no envio de cobrança, 2ª parcela perto da 3ª diária, retorno negativo (nota até 3 nos últimos 7 dias, sem reclamação: sinal, não reclamação) e um item só com as oportunidades de recuperação disponíveis. As que já existiam (solicitações, pagamento vencido, reclamação, LGPD, retornos de recuperação e financeiros, NF, renovação) seguem. Cada uma some sozinha quando a condição se resolve.
 
 - **Revisão do Codex (fase I):** corrigidos: link invalidado entre a leitura e o bloqueio podia ser aceito (revalida sob bloqueio); ordem de bloqueio pedido, depois link, igual nas duas funções; telefone inválido contava nas oportunidades de recuperação.
+
+## Fechamento do turno (30/11/2026)
+- **testa-auth "confirmação de e-mail" (falhava desde 18/11), causa raiz:** o Supabase Auth do homolog passou a apagar a senha de uma conta não confirmada quando ela confirma por link mágico ou OTP (proteção contra sequestro de conta pré-criada). O teste confirmava assim e depois tentava a senha antiga. O sistema não depende disso: as quatro criações de conta da função `conta` já nascem com `email_confirm: true`. O teste passou a confirmar pelo admin, como o sistema. Se algum dia houver confirmação de e-mail por link para a cliente, usar o link de confirmação de cadastro (signup), não o link mágico, ou pedir senha nova depois.
+

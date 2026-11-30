@@ -118,12 +118,18 @@ const PROTEGIDAS = ['entrar', 'cadastrar_diarista', 'solicitar', 'cadastrar_v3']
 export async function conta(acao, dados = {}, token) {
   if (PROTEGIDAS.includes(acao) && !('turnstile' in dados)) dados = { ...dados, turnstile: TOKEN_TESTE_TURNSTILE };
   if (dados.turnstile === null) { dados = { ...dados }; delete dados.turnstile; }
-  const r = await fetch(`${ENV.SUPABASE_URL}/functions/v1/conta`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: ENV.SUPABASE_PUBLISHABLE_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ acao, ...dados }),
-  });
-  return { status: r.status, corpo: await r.json().catch(() => null) };
+  // limite de entradas do Supabase Auth (por IP, janela de 5 min): a function responde TENTE_DE_NOVO; o teste espera e
+  // repete (até ~6 min) em vez de falhar por um limite do serviço externo
+  for (let espera = 0; ; espera++) {
+    const r = await fetch(`${ENV.SUPABASE_URL}/functions/v1/conta`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: ENV.SUPABASE_PUBLISHABLE_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ acao, ...dados }),
+    });
+    const corpo = await r.json().catch(() => null);
+    if (r.status === 429 && corpo?.erro?.codigo === 'TENTE_DE_NOVO' && espera < 12) { await new Promise((ok) => { setTimeout(ok, 30000); }); continue; }
+    return { status: r.status, corpo };
+  }
 }
 
 /** Cliente supabase-js logado PELA FUNCTION (o hook recusa login direto por senha). */
@@ -145,6 +151,7 @@ export function definirEntrar(fn) { entrar = fn; }
 export async function limparFicticios({ soEstaExecucao = false } = {}) {
   const filtroEmail = soEstaExecucao ? `teste-${EXECUCAO}-%@${DOMINIO_TESTE}` : `teste-%@${DOMINIO_TESTE}`;
   const us = (await sql(`select id from auth.users where email like $1 and raw_user_meta_data ->> 'ficticio' = 'true'`, [filtroEmail])).map((x) => x.id);
+  const anexosApagar = [];
   await transacao(async (q) => {
     // + fictícias já anonimizadas por um teste de exclusão (L1): ficaram sem usuário, então não saem pelo e-mail
     // só na limpeza completa: anonimizada não tem como ser ligada a uma execução (revisão do GPT: escopo)
@@ -181,6 +188,11 @@ export async function limparFicticios({ soEstaExecucao = false } = {}) {
     }
     // definitivo 23.3: pedidos de alteração das solicitações fictícias
     if ((await q("select to_regclass('public.pedidos_alteracoes') is not null as ok"))[0].ok) await q('delete from public.pedidos_alteracoes where pedido_id = any($1::uuid[])', [ped]);
+    // anexos (fechamento): registros e arquivos das clientes fictícias (o arquivo sai do bucket depois da transação)
+    if ((await q("select to_regclass('public.anexos') is not null as ok"))[0].ok) {
+      anexosApagar.push(...(await q('select storage_path from public.anexos where cliente_id = any($1::uuid[]) and storage_path is not null', [cli])).map((x) => x.storage_path));
+      await q('delete from public.anexos where cliente_id = any($1::uuid[])', [cli]);
+    }
     // aceite por link (fase I): links dos pedidos das clientes fictícias
     if ((await q("select to_regclass('public.aceites_link') is not null as ok"))[0].ok) await q('delete from public.aceites_link where pedido_id in (select id from public.pedidos where cliente_id = any($1::uuid[]))', [cli]);
     // contratos (fase H): contratos personalizados das clientes fictícias
@@ -240,6 +252,7 @@ export async function limparFicticios({ soEstaExecucao = false } = {}) {
     const ids = [...cli, ...dia, ...ped, ...us].map(String);
     if (ids.length) await q(`delete from public.idempotencia where exists (select 1 from unnest($1::text[]) i where chave like '%' || i || '%' or resultado::text like '%' || i || '%')`, [ids]);
   }, { ator: 'limpeza_teste' });
+  if (anexosApagar.length) await admin.storage.from('anexos').remove(anexosApagar).catch(() => {});
   for (const id of us) {
     const { error } = await admin.auth.admin.deleteUser(id);
     if (error) throw new Error(`deleteUser: ${error.message}`);
