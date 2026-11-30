@@ -932,3 +932,4 @@ Migration `20261205100000_contratos_reclamacoes_h.sql` (aditiva: tabela `contrat
 - **Prazo da reclamação** (13.3) calculado na tela pelo horário previsto, liberação da profissional e recebimento: durante, depois do término (em horas), após a liberação, no dia seguinte, dias depois ou "A verificar". Não rejeita nada.
 - **Nada financeiro automático:** a reclamação leva ao Financeiro da cliente para um lançamento autorizado.
 
+- **Revisão do Codex (fase H):** sem achados nos focos (vazamento pro histórico da cliente, permissões, situação dos contratos).
