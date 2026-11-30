@@ -81,13 +81,15 @@ begin
 end $$;
 
 -- a function chama depois de gravar o arquivo no bucket (com a chave de serviço): reservado -> ativo
--- idempotente: confirmar de novo (resposta perdida) devolve o mesmo resultado
+-- idempotente: confirmar de novo (resposta perdida) devolve o mesmo resultado. Reserva vencida (mais de 10 min, que já
+-- não conta na cota) NÃO confirma: a vaga pode ter ido pra outra foto e ficariam 6 (revisão do Codex, 30/11).
 create or replace function public.confirmar_anexo(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare a public.anexos;
 begin
-  update public.anexos set situacao = 'ativo' where id = p_id and situacao in ('reservado', 'ativo') returning * into a;
-  if not found then perform privado.erro('NAO_ENCONTRADO', 'Anexo não encontrado'); end if;
+  update public.anexos set situacao = 'ativo' where id = p_id
+     and (situacao = 'ativo' or (situacao = 'reservado' and criado_em > now() - interval '10 minutes')) returning * into a;
+  if not found then perform privado.erro('CONDICAO_NAO_ATENDIDA', 'O envio demorou demais. Tente de novo.'); end if;
   return jsonb_build_object('id', a.id, 'contexto', a.contexto, 'refId', a.ref_id, 'mime', a.mime);
 end $$;
 -- a function desfaz uma reserva quando o envio falha (só se ainda estiver reservada; ativo nunca é desfeito por aqui)
@@ -95,13 +97,18 @@ create or replace function public.cancelar_reserva_anexo(p_id uuid) returns text
 language sql security definer set search_path = '' as $$
   update public.anexos set situacao = 'removido', removido_em = now() where id = p_id and situacao = 'reservado' returning 'cancelado'
 $$;
+-- arquivo que subiu mas não confirmou e não pôde ser apagado na hora: a retenção (pg_cron) apaga e cancela depois de 1 hora
+create or replace function public.anexos_reservas_vencidas(p_limite int) returns table (id uuid, storage_path text)
+language sql stable security definer set search_path = '' as $$
+  select a.id, a.storage_path from public.anexos a where a.situacao = 'reservado' and a.criado_em < now() - interval '1 hour' order by a.criado_em limit greatest(1, least(p_limite, 100))
+$$;
 create or replace function public.situacao_anexo(p_id uuid) returns text
 language sql stable security definer set search_path = '' as $$ select situacao from public.anexos where id = p_id $$;
 -- remoção em dois passos: a function apaga o arquivo e só então marca removido (erro no storage = nada muda, dá pra repetir)
 create or replace function public.concluir_remocao_anexo(p_id uuid) returns void
 language sql security definer set search_path = '' as $$ update public.anexos set situacao = 'removido', removido_em = now() where id = p_id and situacao = 'ativo' $$;
 do $$ declare f text; begin
-  foreach f in array array['confirmar_anexo(uuid)', 'cancelar_reserva_anexo(uuid)', 'situacao_anexo(uuid)', 'concluir_remocao_anexo(uuid)'] loop
+  foreach f in array array['confirmar_anexo(uuid)', 'cancelar_reserva_anexo(uuid)', 'situacao_anexo(uuid)', 'concluir_remocao_anexo(uuid)', 'anexos_reservas_vencidas(integer)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;

@@ -112,6 +112,22 @@ t.teste('revisão do Codex: duas reservas ao mesmo tempo não passam da cota; re
   assert.equal((await enviar(A, 'reclamacao', oc2, JPG(), 'image/jpeg')).status, 200, 'reserva parada há 11 min não conta');
 });
 
+t.teste('revisão do Codex: reserva vencida não confirma depois que a vaga foi ocupada; remover só a administração', async () => {
+  const [v] = await sql(`insert into public.anexos (contexto, ref_id, cliente_id, mime, tamanho, enviado_por_tipo, visivel_cliente, situacao, criado_em)
+    values ('reclamacao', $1, $2, 'image/jpeg', 10, 'cliente', true, 'reservado', now() - interval '11 minutes') returning id`, [S.oc, S.a]);
+  await assert.rejects(sql('select public.confirmar_anexo($1)', [v.id]), /CONDICAO_NAO_ATENDIDA/);
+  assert.equal((await sql('select situacao from public.anexos where id = $1', [v.id]))[0].situacao, 'reservado');
+  const vencida = (await sql("select id from public.anexos_reservas_vencidas(100) where id = $1", [v.id])).length;
+  assert.equal(vencida, 0, 'com 11 min ainda não é limpa (só depois de 1 hora)');
+  await sql("update public.anexos set criado_em = now() - interval '2 hours' where id = $1", [v.id]);
+  assert.equal((await sql('select id from public.anexos_reservas_vencidas(100) where id = $1', [v.id])).length, 1, 'com 2 horas entra na limpeza da retenção');
+  await sql('select public.cancelar_reserva_anexo($1)', [v.id]);
+  const remover = async (quem) => (await fetch(`${ENV.SUPABASE_URL}/functions/v1/documentos`, { method: 'POST', body: JSON.stringify({ acao: 'remover_anexo', anexoId: S.fotoA }),
+    headers: { 'Content-Type': 'application/json', apikey: ENV.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${quem.token}` } })).status;
+  assert.notEqual(await remover(A), 200, 'a cliente não remove'); assert.notEqual(await remover(ATD), 200, 'o atendimento não remove');
+  assert.equal((await sql('select situacao from public.anexos where id = $1', [S.fotoA]))[0].situacao, 'ativo');
+});
+
 t.teste('cota: até 5 fotos da cliente por reclamação; a 6ª é recusada', async () => {
   for (let i = 0; i < 4; i++) assert.equal((await enviar(A, 'reclamacao', S.oc, JPG(), 'image/jpeg')).status, 200);
   const sexta = await enviar(A, 'reclamacao', S.oc, JPG(), 'image/jpeg');

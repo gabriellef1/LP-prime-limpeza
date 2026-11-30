@@ -8,7 +8,8 @@
 //   estrutura só (bucket privado "anexos"). O banco (reservar_anexo, com o token de quem envia) decide permissão, cota e
 //   tipo permitido no contexto; aqui conferimos os BYTES (assinatura real), o tamanho e gravamos no caminho que o banco deu.
 //   abrir_anexo (JSON): o banco diz se quem pede pode ver; URL assinada de 120 s.
-// - retencao (JSON, x-worker-segredo, chamada pelo pg_cron): apaga do bucket os arquivos vencidos pela regra.
+// - retencao (JSON, x-worker-segredo, chamada pelo pg_cron): apaga do bucket os arquivos vencidos pela regra e os anexos
+//   que subiram mas não confirmaram há mais de 1 hora.
 // Erro sempre em { erro: { codigo, mensagem, detalhes? } }. verify_jwt = false: o token é conferido no código.
 import { createClient } from 'npm:@supabase/supabase-js@2.117.1';
 import { validarArquivo, LIMITE_ARQUIVO_BYTES } from '../../../src/domain/validacao.js';
@@ -173,7 +174,11 @@ async function enviarAnexo(req: Request) {
     // resposta perdida não apaga arquivo válido: só desfaz se o banco disser que ainda está reservado
     const { data: situacao } = await admin.rpc('situacao_anexo', { p_id: reserva.id });
     if (situacao === 'ativo') return { id: reserva.id, contexto, refId, mime: arquivo.type };
-    if (situacao === 'reservado') { await admin.rpc('cancelar_reserva_anexo', { p_id: reserva.id }); await admin.storage.from(BUCKET_ANEXOS).remove([reserva.path]); }
+    if (situacao === 'reservado') {
+      // apaga o arquivo ANTES de cancelar: se o storage falhar, a reserva fica e a retenção limpa depois (nada órfão sem registro)
+      const { error: er } = await admin.storage.from(BUCKET_ANEXOS).remove([reserva.path]);
+      if (!er) await admin.rpc('cancelar_reserva_anexo', { p_id: reserva.id });
+    }
     throw e;
   }
 }
@@ -261,7 +266,14 @@ async function retencao(req: Request) {
     if (error) { console.error('retencao', error.message); throw new ErroDoc(500, 'ERRO_INTERNO', 'Falha ao apagar arquivos'); }
     apagados += await rpc(admin, 'marcar_arquivos_apagados', { p_ids: lote.map((x) => x.id) }) as number;
   }
-  return { apagados };
+  // anexos: arquivo que subiu e não confirmou (falha no meio do envio) há mais de 1 hora: apaga do bucket e cancela a reserva
+  const vencidas = await rpc(admin, 'anexos_reservas_vencidas', { p_limite: 100 }) as { id: string; storage_path: string }[];
+  if (vencidas.length) {
+    const { error } = await admin.storage.from(BUCKET_ANEXOS).remove(vencidas.map((x) => x.storage_path));
+    if (error) { console.error('retencao anexos', error.message); throw new ErroDoc(500, 'ERRO_INTERNO', 'Falha ao apagar arquivos'); }
+    for (const x of vencidas) await rpc(admin, 'cancelar_reserva_anexo', { p_id: x.id });
+  }
+  return { apagados, reservasLimpas: vencidas.length };
 }
 
 Deno.serve(async (req) => {
