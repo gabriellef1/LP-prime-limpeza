@@ -922,3 +922,4 @@ Migration `20261204100000_financeiro_g.sql` (aditiva: `lancamentos_financeiros`,
 - **Tratativas financeiras** em janela (pendentes e histórico); retorno com data entra no "Precisa de você" (vencido = urgente; reagendado pra depois sai); acordo não muda valor nem vencimento por aqui.
 - **Exportar** gera CSV no navegador, com confirmação (dado financeiro, uso interno).
 
+- **Revisão do Codex (fase G):** corrigidos: crédito aplicado contava como dinheiro recebido; chave interna da baixa podia passar de 100 caracteres (agora hash); ordem de bloqueio da baixa (pedido, depois cobrança) igual à do confirmar_pagamento, sem deadlock.

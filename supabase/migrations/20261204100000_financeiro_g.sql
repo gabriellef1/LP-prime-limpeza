@@ -119,7 +119,7 @@ begin
     lan as (
       select l.id, 'lancamento' origem, l.criado_em lancado_em, l.vence_em, l.valor_centavos valor, l.situacao status, l.tipo parcela, null metodo, null forma_faturamento, l.pago_em confirmado_em, null brcode,
              l.atendimento_id, l.pedido_id,
-             case when l.situacao = 'pago' then 'pago' when l.situacao = 'cancelado' then 'cancelado' when l.situacao = 'aplicado' then 'pago'
+             case when l.situacao = 'pago' then 'pago' when l.situacao = 'cancelado' then 'cancelado' when l.situacao = 'aplicado' then 'aplicado'
                   when l.sentido = 'a_favor_cliente' then 'credito' when l.vence_em < hoje then 'atraso' else 'aberto' end situacao,
              jsonb_build_object('situacao', null) envio, null modalidade, (select x.numero_solicitacao from public.pedidos x where x.id = l.pedido_id) numero_solicitacao, false pacote,
              null::date data_diaria, l.forma forma_efetiva, l.pago_em::date pago_em, null::jsonb estorno, l.tipo tipo
@@ -175,8 +175,11 @@ declare s jsonb := privado.ator(); r jsonb; g public.pagamentos; v_valor bigint;
 begin
   perform privado.exigir_prime(s);
   r := privado.idem_ler('registrar_pagamento_manual', s, p_chave, jsonb_build_object('g', p_pagamento, 'd', p_dados)); if r is not null then return r; end if;
-  select * into g from public.pagamentos where id = p_pagamento for update;
+  -- mesma ordem de bloqueio do confirmar_pagamento (pedido, depois cobrança): sem deadlock com uma confirmação simultânea
+  select * into g from public.pagamentos where id = p_pagamento;
   if not found then perform privado.erro('NAO_ENCONTRADO', 'Cobrança não encontrada'); end if;
+  perform 1 from public.pedidos where id = g.pedido_id for update;
+  select * into g from public.pagamentos where id = p_pagamento for update;
   if g.status = 'confirmado' then perform privado.erro('CONFLITO', 'Esta cobrança já está paga.'); end if;
   v_valor := nullif(p_dados ->> 'valorCentavos', '')::bigint; v_data := coalesce(nullif(p_dados ->> 'pagoEm', '')::date, (now() at time zone 'America/Sao_Paulo')::date);
   v_forma := coalesce(nullif(p_dados ->> 'forma', ''), 'pix');
@@ -184,7 +187,7 @@ begin
   if v_data > (now() at time zone 'America/Sao_Paulo')::date then perform privado.erro('DADOS_INVALIDOS', 'A data do pagamento não pode ser futura', '{"pagoEm": "Data futura"}'); end if;
   -- baixa parcial ainda não existe na estrutura de cobranças: valor diferente é barrado (sem criar saldo paralelo)
   if v_valor is distinct from g.valor_centavos then perform privado.erro('CONDICAO_NAO_ATENDIDA', 'O valor recebido precisa ser o valor da cobrança. Diferenças entram como ajuste ou tratativa.', '{"valorCentavos": "Valor diferente da cobrança"}'); end if;
-  perform public.confirmar_pagamento(g.id, coalesce(p_chave, gen_random_uuid()::text) || ':c');
+  perform public.confirmar_pagamento(g.id, 'rpm:' || encode(extensions.digest(coalesce(p_chave, gen_random_uuid()::text), 'sha256'), 'hex'));
   insert into public.pagamentos_registros (pagamento_id, valor_centavos, pago_em, forma, observacao, comprovante_informado, por, por_nome)
   values (g.id, v_valor, v_data, v_forma, nullif(left(trim(coalesce(p_dados ->> 'observacao', '')), 500), ''), coalesce((p_dados ->> 'comprovante')::boolean, false), nullif(s ->> 'id', '')::uuid, privado.nome_ator(s))
   on conflict (pagamento_id) do nothing;

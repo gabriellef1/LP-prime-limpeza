@@ -93,6 +93,12 @@ t.teste('11.12: lançamentos da administração (multa a receber, crédito a fav
   assert.equal((await ATD.rpc('acao_lancamento_financeiro', { p_id: c.id, p_dados: { acao: 'registrar_pagamento' }, p_chave: randomUUID() })).error?.message, 'CONDICAO_NAO_ATENDIDA');
   await rpc(ATD, 'acao_lancamento_financeiro', { p_id: m.id, p_dados: { acao: 'registrar_pagamento', forma: 'pix' }, p_chave: `al-${randomUUID()}` });
   assert.equal((await ATD.rpc('acao_lancamento_financeiro', { p_id: c.id, p_dados: { acao: 'cancelar', motivo: 'x' }, p_chave: randomUUID() })).error?.message, 'ATOR_SEM_PERMISSAO');
+  const c2 = await rpc(ADM, 'criar_lancamento_financeiro', { p_cliente: S.cli, p_dados: { tipo: 'credito', valorCentavos: 1000, motivo: 'Bônus' }, p_chave: `lf-${randomUUID()}` });
+  const antes = (await fin()).indicadores.pagoCentavos;
+  await rpc(ATD, 'acao_lancamento_financeiro', { p_id: c2.id, p_dados: { acao: 'aplicar' }, p_chave: `al-${randomUUID()}` });
+  const depois = await fin();
+  assert.equal(depois.indicadores.pagoCentavos, antes, 'crédito aplicado não é dinheiro recebido (revisão do Codex)');
+  assert.equal(depois.itens.find((x) => x.id === c2.id).situacao, 'aplicado');
   await rpc(ADM, 'acao_lancamento_financeiro', { p_id: c.id, p_dados: { acao: 'cancelar', motivo: 'Lançado em duplicidade' }, p_chave: `al-${randomUUID()}` });
   r = await fin();
   assert.equal(r.itens.find((x) => x.id === m.id).situacao, 'pago'); assert.equal(r.itens.find((x) => x.id === c.id).situacao, 'cancelado');

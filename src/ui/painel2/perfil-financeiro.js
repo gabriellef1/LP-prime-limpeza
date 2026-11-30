@@ -12,7 +12,7 @@ import { botao, esqueleto, modal, erroBloco, guardado, confirmar } from './compo
 import { indicador, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 
 const SIT = { pago: ['Pago', 'selo-sucesso', 'ok'], aberto: ['Em aberto', 'selo-atencao', 'relogio'], atraso: ['Em atraso', 'selo-erro', 'alerta'], futura: ['Cobrança futura', 'selo-info', 'calendario'],
-  estornado: ['Estornado', '', 'troca'], cancelado: ['Cancelado', '', 'fechar'], a_faturar: ['A faturar', 'selo-info', 'documento'], credito: ['Crédito da cliente', 'selo-sucesso', 'dolar'] };
+  estornado: ['Estornado', '', 'troca'], cancelado: ['Cancelado', '', 'fechar'], a_faturar: ['A faturar', 'selo-info', 'documento'], credito: ['Crédito da cliente', 'selo-sucesso', 'dolar'], aplicado: ['Crédito aplicado', '', 'ok'] };
 const ENVIO = { nao_enviada: 'Não enviada', programada: 'Programada', automatica: 'Automático', manual: 'Manual', falha: 'Falha no envio' };
 const TIPO = { diaria: 'Diária avulsa', pacote: 'Pacote', parcela: 'Pacote', faturamento: 'Faturamento', hora_extra: 'Hora extra', multa: 'Multa', adicional: 'Adicional', diferenca_carga: 'Diferença de carga',
   desconto_posterior: 'Desconto posterior', credito: 'Crédito', compensacao: 'Compensação', ajuste: 'Ajuste' };

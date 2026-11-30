@@ -60,7 +60,7 @@ export function criarCasosFinanceiro({ repo, idem, agoraISO, hojeSP, gerarId, ca
               estorno: g.estorno || null, tipo: g.parcela === 'hora_extra' ? 'hora_extra' : g.parcela === 'faturamento' || pe.faturamento ? 'faturamento' : pac ? (['metade_1', 'metade_2', 'entrada'].includes(g.parcela) ? 'parcela' : 'pacote') : 'diaria' };
           }),
           ...lans.filter((l) => l.clienteId === clienteId).map((l) => ({ id: l.id, origem: 'lancamento', lancadoEm: l.criadoEm, venceEm: l.venceEm || null, valor: l.valorCentavos, parcela: l.tipo, tipo: l.tipo,
-            situacao: ['pago', 'aplicado'].includes(l.situacao) ? 'pago' : l.situacao === 'cancelado' ? 'cancelado' : l.sentido === 'a_favor_cliente' ? 'credito' : l.venceEm && l.venceEm < hoje ? 'atraso' : 'aberto',
+            situacao: l.situacao === 'pago' ? 'pago' : l.situacao === 'aplicado' ? 'aplicado' : l.situacao === 'cancelado' ? 'cancelado' : l.sentido === 'a_favor_cliente' ? 'credito' : l.venceEm && l.venceEm < hoje ? 'atraso' : 'aberto',
             envio: { situacao: null }, pacote: false, numero: P[l.pedidoId]?.numeroSolicitacao ?? null, pedidoId: l.pedidoId || null, atendimentoId: null, dataDiaria: null, formaPrevista: null,
             formaEfetiva: l.forma || null, pagoEm: l.pagoEm ? String(l.pagoEm).slice(0, 10) : null, brcode: null, estorno: null, descricao: l.descricao })),
         ];
