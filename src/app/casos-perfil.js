@@ -16,12 +16,13 @@ const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
 const NUMEROS = ['metragem', 'quartos', 'banheiros', 'salas', 'cozinhas', 'areaServico', 'areaExterna', 'andar', 'escadas'];
 
 /** Valor proporcional de cada diária não cancelada do pedido (líquido do pedido rateado pelos brutos). */
-export function valoresPedido(pedido, atsDoPedido) {
+export function valoresPedido(pedido, atsDoPedido, cupomCentavos = 0) {
   const vivas = atsDoPedido.filter((a) => a.status !== 'cancelado').sort((a, b) => (a.sequencia || 0) - (b.sequencia || 0));
-  const brutos = vivas.map((a) => (a.valorDiaCentavos || 0) + (a.taxaDiaCentavos || 0));
+  const brutos = vivas.map((a) => a.valorDiaCentavos || 0); // já inclui a taxa de sábado/feriado
   const soma = brutos.reduce((s, x) => s + x, 0);
   const total = pedido?.totalCentavos ?? pedido?.pacote?.totalCentavos ?? soma;
-  const liq = distribuirProporcional(brutos, Math.max(soma - total, 0));
+  const desc = Math.max(soma - total, 0); const cupom = Math.min(cupomCentavos, desc);
+  const liq = distribuirProporcional(brutos, desc - cupom, { cupomPrimeira: cupom });
   return Object.fromEntries(vivas.map((a, i) => [a.id, liq[i]]));
 }
 
@@ -36,7 +37,7 @@ export function criarCasosPerfil({ repo, idem, agoraISO, hojeSP }) {
   }
   function financeiro(pags, P, hoje) {
     const abertos = pags.filter((g) => P[g.pedidoId] && ['pendente', 'informado_pelo_cliente'].includes(g.status) && !['cancelado', 'recusado'].includes(P[g.pedidoId].status));
-    const v = (g) => (g.valorCentavos || 0) - (g.descontoCentavos || 0);
+    const v = (g) => g.valorCentavos || 0; // já líquido
     const venc = abertos.filter((g) => g.venceEm && g.venceEm < hoje);
     return { situacao: venc.length ? 'atraso' : abertos.length ? 'pendente' : 'em_dia', vencidoCentavos: venc.reduce((s, g) => s + v(g), 0),
       pendenteCentavos: abertos.filter((g) => !g.venceEm || g.venceEm >= hoje).reduce((s, g) => s + v(g), 0) };
@@ -119,7 +120,8 @@ export function criarCasosPerfil({ repo, idem, agoraISO, hojeSP }) {
         const [pags, avs, dias] = await Promise.all(['pagamentos', 'avaliacoes', 'diaristas'].map((n) => tx.todos(n)));
         const D = Object.fromEntries(dias.map((d) => [d.id, d]));
         const valores = {};
-        for (const pid of Object.keys(P)) Object.assign(valores, valoresPedido(P[pid], ats.filter((a) => a.pedidoId === pid)));
+        const usos = await tx.todos('cuponsUso');
+        for (const pid of Object.keys(P)) Object.assign(valores, valoresPedido(P[pid], ats.filter((a) => a.pedidoId === pid), usos.find((u) => u.pedidoId === pid)?.descontoCentavos || 0));
         const abertos = (g) => ['pendente', 'informado_pelo_cliente'].includes(g.status);
         const base = ats.filter((a) => (!p.de || a.data >= p.de) && (!p.ate || a.data <= p.ate)).map((a) => {
           const ped = P[a.pedidoId];

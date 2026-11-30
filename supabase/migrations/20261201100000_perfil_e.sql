@@ -59,21 +59,27 @@ grant execute on function public.paridade_rateio(bigint[], bigint) to service_ro
 -- valor proporcional de cada diária do pedido: líquido do pacote rateado pelos brutos das diárias não canceladas
 create or replace function privado.valores_pedido(p_pedido uuid) returns table (atendimento_id uuid, valor bigint)
 language plpgsql stable set search_path = '' as $$
-declare ids uuid[]; brutos bigint[]; tot bigint; soma bigint := 0; liq bigint[]; i int;
+declare ids uuid[]; brutos bigint[]; tot bigint; soma bigint := 0; liq bigint[]; i int; cupom bigint;
 begin
-  select array_agg(a.id order by a.sequencia), array_agg(coalesce(a.valor_dia_centavos, 0) + coalesce(a.taxa_dia_centavos, 0) order by a.sequencia)
+  -- valor_dia_centavos já inclui a taxa de sábado/feriado (revisão do Codex): o bruto é ele
+  select array_agg(a.id order by a.sequencia), array_agg(coalesce(a.valor_dia_centavos, 0) order by a.sequencia)
     into ids, brutos from public.atendimentos a where a.pedido_id = p_pedido and a.status <> 'cancelado';
   if ids is null then return; end if;
   select coalesce(p.total_centavos, 0) into tot from public.pedidos p where p.id = p_pedido;
+  -- cupom de primeira contratação: fica só na primeira diária, fora do rateio (pacotes 6.4)
+  select coalesce(sum(u.desconto_centavos), 0) into cupom from public.cupons_uso u where u.pedido_id = p_pedido;
   for i in 1..array_length(brutos, 1) loop soma := soma + brutos[i]; end loop;
-  liq := privado.rateio(brutos, greatest(soma - tot, 0));
+  cupom := least(cupom, greatest(soma - tot, 0));
+  liq := privado.rateio(brutos, greatest(soma - tot - cupom, 0));
+  liq[1] := greatest(liq[1] - cupom, 0);
   for i in 1..array_length(ids, 1) loop atendimento_id := ids[i]; valor := liq[i]; return next; end loop;
 end $$;
 
 -- ---------------------------------------------------------------- situação financeira da cliente (6.1)
 create or replace function privado.financeiro_cliente(p_cliente uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  with g as (select x.valor_centavos - coalesce(x.desconto_centavos, 0) v, x.vence_em from public.pagamentos x join public.pedidos p on p.id = x.pedido_id
+  -- valor_centavos já é líquido (desconto_centavos é só informativo)
+  with g as (select x.valor_centavos v, x.vence_em from public.pagamentos x join public.pedidos p on p.id = x.pedido_id
               where p.cliente_id = p_cliente and x.status in ('pendente', 'informado_pelo_cliente') and p.status not in ('cancelado', 'recusado'))
   select jsonb_build_object(
     'situacao', case when exists (select 1 from g where g.vence_em < (now() at time zone 'America/Sao_Paulo')::date) then 'atraso'

@@ -63,6 +63,20 @@ t.teste('8.2: valor proporcional R$ 195,00 por diária, pagamento via pacote, se
   assert.equal(n, 0, 'ler o perfil não cria cobrança');
 });
 
+t.teste('revisão do Codex: taxa de sábado já está no valor da diária (não soma de novo); cobrança vencida conta pelo valor líquido', async () => {
+  await sql("update public.atendimentos set valor_dia_centavos = 22300, taxa_dia_centavos = 2000 where pedido_id = $1 and sequencia = 1", [S.p]);
+  await sql('update public.pedidos set total_centavos = 99500 where id = $1', [S.p]);
+  const r = await rpc(ATD, 'perfil_atendimentos', { p_cliente: S.c, p: {} });
+  const v = r.itens.sort((a, b) => a.sequencia - b.sequencia).map((x) => x.valorCentavos);
+  assert.deepEqual(v, distribuirProporcional([22300, 20300, 20300, 20300, 20300], 4000));
+  const [g] = await sql(`insert into public.pagamentos (pedido_id, parcela, valor_centavos, desconto_centavos, metodo, status, vence_em) values ($1, 'entrada', 18000, 2000, 'pix', 'pendente', current_date - 2) returning id`, [S.p]);
+  const f = (await rpc(ATD, 'perfil_cliente', { p_cliente: S.c })).cabecalho.financeiro;
+  assert.deepEqual([f.situacao, f.vencidoCentavos], ['atraso', 18000]);
+  await sql('delete from public.pagamentos where id = $1', [g.id]);
+  await sql("update public.atendimentos set valor_dia_centavos = 20300, taxa_dia_centavos = 0 where pedido_id = $1 and sequencia = 1", [S.p]);
+  await sql('update public.pedidos set total_centavos = 97500 where id = $1', [S.p]);
+});
+
 t.teste('paridade JS x SQL do rateio (300 combinações)', async () => {
   let semente = 11; const rnd = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; };
   for (let i = 0; i < 300; i++) {

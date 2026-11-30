@@ -27,6 +27,7 @@ t.teste('cargas diferentes respeitam a composição; desconto maior que o total 
 t.teste('valor proporcional do pedido ignora diária cancelada e usa o total líquido do pacote', () => {
   const ats = [1, 2, 3].map((s) => ({ id: `a${s}`, sequencia: s, valorDiaCentavos: 20300, status: s === 3 ? 'cancelado' : 'confirmado' }));
   assert.deepEqual(valoresPedido({ pacote: { totalCentavos: 39000 } }, ats), { a1: 19500, a2: 19500 });
+  assert.deepEqual(valoresPedido({ pacote: { totalCentavos: 38000 } }, ats.slice(0, 2).map((a) => ({ ...a, valorDiaCentavos: 20000 })), 2000), { a1: 18000, a2: 20000 }, 'cupom só na primeira');
   assert.throws(() => d([1.5], 0), TypeError);
 });
 await t.fim();

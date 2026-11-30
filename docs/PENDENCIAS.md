@@ -85,6 +85,10 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha das clientes novas:** mínimo de 8 caracteres ou os 6 primeiros números do CPF, como as antigas? Hoje: 8 caracteres.
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
+### Perfil da cliente (fase E, 01/12/2026)
+- **Duplicidade sob edição simultânea (técnico):** duas pessoas editando clientes diferentes ao mesmo tempo podem gravar o mesmo telefone. Índice único não dá pra criar sem limpar os duplicados que vieram do sistema antigo. Hoje: a checagem barra o caso normal.
+- **Foto da profissional na lista de atendimentos:** o cadastro não tem foto pública; mostramos as iniciais. Hoje: iniciais.
+
 ### Módulo Clientes (fase D, 30/11/2026)
 - **Prazo dos pedidos de dados (LGPD):** usamos 15 dias corridos do recebimento para responder, com aviso 3 dias antes. Está certo? Hoje: assim (dá pra mudar sem programação).
 - **Outros pedidos de dados:** hoje o sistema recebe pedidos de acesso e de exclusão. Pedidos de correção e outros direitos entram como? Hoje: a equipe registra como providência no pedido de acesso.
