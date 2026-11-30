@@ -219,6 +219,47 @@ t.teste('V2 endereço: CEP fora da área (texto do item 6 + "Falar com a Prime",
   assert.deepEqual(p.erros, []);
 });
 
+t.teste('C 3.2: CEP fora da cobertura: "Entrei em contato com a Prime", código individual do CEP (errado e certo), adicional regional na revisão, uso único', async () => {
+  const p = await novaPagina(375);
+  await ateIdentificacao(p); await cadastroNovo(p);
+  await p.fill('#cep', '35400000'); await p.waitForSelector('[data-regiao=nao-atendida]');
+  await p.getByRole('button', { name: 'Entrei em contato com a Prime' }).click();
+  await p.waitForSelector('input[id^=codigo-cep-]');
+  // a equipe vê no "Precisa de você" (cliente, CEP, situação) e gera o código com o adicional, sem digitar endereço
+  const api = (fn, ...args) => p.evaluate(async ({ fn, args }) => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href);
+    return api[fn](...args);
+  }, { fn, args });
+  const pend = await api('painelPendencias', { sessao: { ator: 'prime' } });
+  const item = pend.itens.find((x) => x.tipo === 'autorizacao_cep');
+  assert.ok(item && /35400-000/.test(item.sub), 'pendência com o CEP');
+  const g = await api('gerarCodigoCep', item.ref.autorizacaoId, { taxaCentavos: 3500 }, { sessao: { ator: 'prime' }, chave: 'gera-cep-0001' });
+  assert.match(g.codigo, /^[A-Z2-9]{8}$/);
+  await p.fill('input[id^=codigo-cep-]', 'ERRADO12'); await p.getByRole('button', { name: 'Usar código' }).click();
+  await p.waitForFunction(() => /Código inválido ou vencido/.test(document.querySelector('.codigo-cep')?.innerText || ''));
+  await p.fill('input[id^=codigo-cep-]', g.codigo.toLowerCase()); await p.getByRole('button', { name: 'Usar código' }).click();
+  await p.waitForSelector('[data-regiao=autorizada]');
+  assert.equal(await p.locator('[data-regiao=autorizada]').innerText(), T3.cepAutorizado);
+  await p.fill('#numero', '7'); await p.selectOption('#tipoImovel', 'Casa'); await marcar(p, 'usoEndereco', 'salvar');
+  await continuar(p); await p.waitForSelector('[data-passo=local]');
+  await p.fill('#metragem', '45'); await p.getByRole('button', { name: 'Aumentar quartos' }).click();
+  await marcar(p, 'animais', 'nao'); await marcar(p, 'localRefeicao', 'sim'); await continuar(p); await p.waitForSelector('[data-passo=modalidade]');
+  await marcar(p, 'modalidade', 'avulsa'); await continuar(p); await p.waitForSelector('[data-passo=datas]');
+  await escolherData(p, diaUtil(4)); await horario(p, 'horario', '09', '00');
+  await continuar(p); await p.waitForSelector('[data-valor=total]');
+  assert.match(await p.locator('[data-bloco=valores]').innerText(), /Adicional de deslocamento, Adicional regional autorizado[\s\S]*\+ R\$35,00/);
+  assert.equal(await p.locator('[data-valor=total]').textContent(), 'R$210,00');
+  await aceitarEEnviar(p);
+  // uso único: o mesmo código não vale de novo
+  const de2 = await p.evaluate(async () => {
+    const { api } = await import(new URL('src/services/api.js', document.baseURI.replace(/autoagendamento\/.*$/, '')).href);
+    const l = await api.autorizacoesCepPendentes({ sessao: { ator: 'prime' } });
+    return l.length;
+  });
+  assert.equal(de2, 0, 'saiu do "Precisa de você" depois de usada');
+  assert.deepEqual(p.erros, []);
+});
+
 t.teste('V2 empresarial: tipos de imóvel empresariais; responsável com nome completo e CNPJ', async () => {
   const p = await novaPagina(1440);
   await ateIdentificacao(p, { segmento: 'empresa', servico: 'empresarial' });

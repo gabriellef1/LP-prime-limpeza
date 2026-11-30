@@ -290,6 +290,52 @@ t.teste('B 23.3: a cliente dona pede alteração (original guardado); outra clie
   const [{ n }] = await sql('select count(*)::int n from public.pedidos_alteracoes where pedido_id = $1', [pid]); assert.equal(n, 1);
 });
 
+t.teste('C 3.2: autorização de CEP: pedido sem endereço completo, código só em hash, resposta igual pra errado e de outra cliente, 5 tentativas, adicional na cotação, uso único', async () => {
+  const { ticket } = await cadastroComTicket();
+  const fora = { cep: '35400000', logradouro: 'Rua Direita', numero: String(10 + Math.floor(Math.random() * 80)), bairro: 'Centro', cidade: 'Ouro Preto', uf: 'MG', tipoImovel: 'Casa', uso: 'salvar' };
+  const ped = PED();
+  const antes = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': fora } } });
+  assert.ok(['REGIAO_NAO_ATENDIDA', 'REGIAO_SOB_CONSULTA'].includes(antes.erro), JSON.stringify(antes));
+  const sol = await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket, cep: '35400-000', cidade: 'Ouro Preto', uf: 'MG' } });
+  assert.ok(sol.ok, JSON.stringify(sol));
+  const de2 = await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket, cep: '35400000' } });
+  assert.equal(de2.ok.id, sol.ok.id, 'pedir de novo devolve o mesmo');
+  assert.ok((await rpcAnon('autorizacoes_cep_pendentes', {})).erro, 'anônimo não lista');
+  const g = await PRIME_ATD.rpc('gerar_codigo_cep', { p_id: sol.ok.id, p_dados: { taxaCentavos: 3500 } }); assert.ifError(g.error);
+  const [row] = await sql('select codigo_hash, situacao, taxa_centavos::int t, expira_em > now() + interval \'23 hours\' vale24 from public.autorizacoes_cep where id = $1', [sol.ok.id]);
+  assert.notEqual(row.codigo_hash, g.data.codigo); assert.match(row.codigo_hash, /^[0-9a-f]{64}$/); assert.equal(row.t, 3500); assert.equal(row.vale24, true);
+  // outra cliente com o código certo: mesma resposta do código errado
+  const outro = await cadastroComTicket();
+  const alheio = await rpcAnon('validar_codigo_cep', { p_dados: { ticket: outro.ticket, cep: '35400000', codigo: g.data.codigo } });
+  const errado = await rpcAnon('validar_codigo_cep', { p_dados: { ticket, cep: '35400000', codigo: 'ZZZZZZZZ' } });
+  assert.deepEqual(alheio.ok, errado.ok); assert.deepEqual(errado.ok, { ok: false, erro: 'CODIGO_INVALIDO' });
+  const certo = await rpcAnon('validar_codigo_cep', { p_dados: { ticket, cep: '35400000', codigo: g.data.codigo.toLowerCase() } });
+  assert.deepEqual(certo.ok, { ok: true, taxaCentavos: 3500 });
+  const cot = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': fora } } });
+  assert.ok(cot.ok, JSON.stringify(cot)); assert.equal(cot.ok.totalCentavos, 17500 + 3500);
+  // outro CEP fora continua bloqueado (não libera a região nem outros endereços)
+  const outroCep = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': { ...fora, cep: '35400100' } } } });
+  assert.ok(outroCep.erro);
+  const env = await rpcAnon('solicitar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': fora }, aceite: ACEITE, valorEsperadoCentavos: cot.ok.totalCentavos }, p_chave: `cep-${randomUUID()}` });
+  assert.ok(env.ok, JSON.stringify(env));
+  const [usada] = await sql('select situacao, usado_pedido from public.autorizacoes_cep where id = $1', [sol.ok.id]);
+  assert.deepEqual(usada, { situacao: 'usada', usado_pedido: env.ok.pedido.id });
+  // 5 tentativas: na 6ª nem o código certo vale
+  const s2 = await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket: outro.ticket, cep: '35400000' } });
+  const g2 = await PRIME_ATD.rpc('gerar_codigo_cep', { p_id: s2.ok.id, p_dados: { taxaCentavos: 0 } }); assert.ifError(g2.error);
+  for (let k = 0; k < 5; k++) await rpcAnon('validar_codigo_cep', { p_dados: { ticket: outro.ticket, cep: '35400000', codigo: 'AAAAAAAA' } });
+  const bloq = await rpcAnon('validar_codigo_cep', { p_dados: { ticket: outro.ticket, cep: '35400000', codigo: g2.data.codigo } });
+  assert.deepEqual(bloq.ok, { ok: false, erro: 'CODIGO_INVALIDO' });
+  // vencido: mesma resposta
+  const s3 = await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket: outro.ticket, cep: '35400200' } });
+  const g3 = await PRIME_ATD.rpc('gerar_codigo_cep', { p_id: s3.ok.id, p_dados: { taxaCentavos: 0 } });
+  await sql("update public.autorizacoes_cep set expira_em = now() - interval '1 minute' where id = $1", [s3.ok.id]);
+  assert.deepEqual((await rpcAnon('validar_codigo_cep', { p_dados: { ticket: outro.ticket, cep: '35400200', codigo: g3.data.codigo } })).ok, { ok: false, erro: 'CODIGO_INVALIDO' });
+  const pend = await PRIME_ATD.rpc('painel_pendencias'); assert.ifError(pend.error);
+  assert.ok(pend.data.itens.some((x) => x.tipo === 'autorizacao_cep' && x.ref.autorizacaoId === s2.ok.id), 'no "Precisa de você"');
+  assert.ok(!JSON.stringify(pend.data.itens.filter((x) => x.tipo === 'autorizacao_cep')).includes(g2.data.codigo), 'o código não volta na lista');
+});
+
 t.teste('V6 avulsa: confirmação gera uma cobrança integral; C01 leva o número da solicitação; pagar confirma a diária', async () => {
   const r = await enviarPeloTicket(PED());
   const c01 = await mensagemDa('C01', r.pedidoId);
