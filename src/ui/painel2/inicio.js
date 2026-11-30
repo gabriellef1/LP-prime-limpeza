@@ -459,7 +459,7 @@ function gerarCodigoCep(x, depois) {
       sucesso: 'Código gerado.',
       aoSucesso: (r) => {
         const texto = `Olá! Seu código para continuar o agendamento na Prime é ${r.codigo}. Vale por 24 horas, uma vez, para o CEP ${x.ref.cep.slice(0, 5)}-${x.ref.cep.slice(5)}.`;
-        const tel = String(x.ref.telefone || '').replace(/\D/g, '').replace(/^55/, '');
+        const d = String(x.ref.telefone || '').replace(/\D/g, ''); const tel = d.length >= 12 ? d.replace(/^55/, '') : d; // só tira o 55 do país (DDD 55 fica)
         const link = tel.length >= 10 ? hrefSeguro(`https://wa.me/55${tel}?text=${encodeURIComponent(texto)}`) : null; // abrir o WhatsApp não é envio
         trocar(saida, el('p', {}, [el('strong', { dataset: { codigoCep: r.codigo }, text: r.codigo }), ' (anote ou envie agora: ele não aparece de novo)']),
           link ? el('a', { class: 'btn btn-p btn-secundario', href: link, target: '_blank', rel: 'noopener', text: 'Abrir WhatsApp com o código' }) : null);

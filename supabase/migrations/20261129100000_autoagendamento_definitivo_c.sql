@@ -19,12 +19,14 @@ create table if not exists public.autorizacoes_cep (
   gerado_por uuid,
   gerado_em timestamptz,
   validado_em timestamptz,
+  validado_ticket text, -- hash do ticket que conferiu o código (null = cliente logada): sem login, só esse ticket usa
   usado_em timestamptz,
   usado_pedido uuid references public.pedidos (id),
   criado_em timestamptz not null default now(),
   ficticio boolean not null default false,
   check (situacao = 'solicitada' or situacao = 'cancelada' or (codigo_hash is not null and taxa_centavos is not null and expira_em is not null))
 );
+alter table public.autorizacoes_cep add column if not exists validado_ticket text;
 create index if not exists autorizacoes_cep_cliente on public.autorizacoes_cep (cliente_id, cep);
 -- uma em andamento por cliente e CEP (pedir de novo devolve a mesma)
 create unique index if not exists autorizacoes_cep_aberta on public.autorizacoes_cep (cliente_id, cep) where situacao in ('solicitada', 'codigo_gerado', 'validada');
@@ -41,6 +43,12 @@ begin
   return privado.v3_quem(p_dados ->> 'ticket');
 end $$;
 
+/** A autorização conferida é de quem conferiu: a cliente logada, ou o mesmo ticket que apresentou o código. */
+create or replace function privado.autorizacao_minha(a public.autorizacoes_cep, q jsonb) returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(q ->> 'modo' = 'logada' or (a.validado_ticket is not null and a.validado_ticket = q ->> 'ticketHash'), false)
+$$;
+
 /** "Entrei em contato com a Prime": registra (ou devolve) o pedido de autorização desse CEP. Nada de endereço completo. */
 create or replace function public.solicitar_autorizacao_cep(p_dados jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -48,6 +56,8 @@ declare q jsonb := privado.cep_quem(p_dados); v_cep text := privado.so_digitos(p
 begin
   if q is null then perform privado.erro('ATOR_SEM_PERMISSAO', 'Identifique-se para continuar'); end if;
   if v_cep !~ '^[0-9]{8}$' then perform privado.erro('DADOS_INVALIDOS', 'Informe o CEP com 8 números'); end if;
+  -- código vencido (gerado ou já conferido e não usado) sai do caminho: a cliente pede de novo
+  update public.autorizacoes_cep set situacao = 'expirada' where cliente_id = (q ->> 'clienteId')::uuid and cep = v_cep and situacao in ('codigo_gerado', 'validada') and expira_em <= now();
   select * into a from public.autorizacoes_cep where cliente_id = (q ->> 'clienteId')::uuid and cep = v_cep and situacao in ('solicitada', 'codigo_gerado', 'validada');
   if not found then
     insert into public.autorizacoes_cep (cliente_id, cep, cidade, uf, bairro, ficticio)
@@ -56,8 +66,9 @@ begin
     on conflict do nothing returning * into a;
     if a.id is null then select * into a from public.autorizacoes_cep where cliente_id = (q ->> 'clienteId')::uuid and cep = v_cep and situacao in ('solicitada', 'codigo_gerado', 'validada'); end if;
   end if;
-  return jsonb_build_object('id', a.id, 'situacao', case when a.situacao = 'validada' then 'validada' else 'solicitada' end,
-    'taxaCentavos', case when a.situacao = 'validada' then a.taxa_centavos end);
+  -- 'validada' só pra quem conferiu o código (a sessão da cliente ou o mesmo ticket); pra outro, segue pedindo o código
+  return jsonb_build_object('id', a.id, 'situacao', case when a.situacao = 'validada' and privado.autorizacao_minha(a, q) then 'validada' else 'solicitada' end,
+    'taxaCentavos', case when a.situacao = 'validada' and privado.autorizacao_minha(a, q) then a.taxa_centavos end);
 end $$;
 revoke execute on function public.solicitar_autorizacao_cep(jsonb) from public;
 grant execute on function public.solicitar_autorizacao_cep(jsonb) to anon, authenticated, service_role;
@@ -73,13 +84,14 @@ declare q jsonb := privado.cep_quem(p_dados); v_cep text := privado.so_digitos(p
 begin
   if q is null then perform privado.erro('ATOR_SEM_PERMISSAO', 'Identifique-se para continuar'); end if;
   select * into a from public.autorizacoes_cep where cliente_id = (q ->> 'clienteId')::uuid and cep = v_cep and situacao in ('codigo_gerado', 'validada') for update;
-  if found and a.situacao = 'validada' and a.expira_em > now() then return jsonb_build_object('ok', true, 'taxaCentavos', a.taxa_centavos); end if;
+  if found and a.situacao = 'validada' and a.expira_em > now() and privado.autorizacao_minha(a, q) then return jsonb_build_object('ok', true, 'taxaCentavos', a.taxa_centavos); end if;
+  if found and a.situacao = 'validada' then return jsonb_build_object('ok', false, 'erro', 'CODIGO_INVALIDO'); end if;
   if not found or a.expira_em <= now() or a.tentativas >= 5 or a.codigo_hash is distinct from encode(extensions.digest(v_cod || ':' || a.id::text, 'sha256'), 'hex') then
     if found then update public.autorizacoes_cep set tentativas = tentativas + 1 where id = a.id; end if;
     -- a tentativa conta mesmo com o erro: a transação não pode ser desfeita (sem raise), a resposta é um objeto com erro
     return jsonb_build_object('ok', false, 'erro', 'CODIGO_INVALIDO');
   end if;
-  update public.autorizacoes_cep set situacao = 'validada', validado_em = now(), tentativas = tentativas + 1 where id = a.id returning * into a;
+  update public.autorizacoes_cep set situacao = 'validada', validado_em = now(), tentativas = tentativas + 1, validado_ticket = q ->> 'ticketHash' where id = a.id returning * into a;
   return jsonb_build_object('ok', true, 'taxaCentavos', a.taxa_centavos);
 end $$;
 revoke execute on function public.validar_codigo_cep(jsonb) from public;
@@ -245,7 +257,7 @@ begin
   -- definitivo 3.2: autorizações excepcionais de CEP já conferidas (código válido), ainda não usadas e no prazo
   if v_cli is not null then
     v_ctx := v_ctx || jsonb_build_object('autorizacoesCep', (select coalesce(jsonb_object_agg(a.cep, a.taxa_centavos), '{}') from public.autorizacoes_cep a
-      where a.cliente_id = v_cli and a.situacao = 'validada' and a.expira_em > now()));
+      where a.cliente_id = v_cli and a.situacao = 'validada' and a.expira_em > now() and privado.autorizacao_minha(a, q)));
   end if;
   return v_ctx;
 end $$;
@@ -491,11 +503,14 @@ begin
   end if;
   if q ? 'ticketHash' then update public.tickets_fluxo set usado_em = now(), usado_pedido = v_p.id where hash = q ->> 'ticketHash'; end if;
   -- definitivo 22.3/22.4: o envio conclui o rascunho (deixa de ser rascunho abandonado)
-  update public.rascunhos_agendamento set situacao = 'concluido', concluido_em = now(), pedido_id = v_p.id, atualizado_em = now()
-   where cliente_id = v_cli.id and situacao = 'ativo';
+  -- só quem tem identidade verificada (sessão ou ticket do cadastro novo): o ticket de um CPF já cadastrado não mexe no rascunho da dona
+  if q ->> 'modo' in ('logada', 'novo') then
+    update public.rascunhos_agendamento set situacao = 'concluido', concluido_em = now(), pedido_id = v_p.id, atualizado_em = now()
+     where cliente_id = v_cli.id and situacao = 'ativo';
+  end if;
   -- definitivo 3.2: a autorização de CEP é de uso único (vale pra esta solicitação; outra precisa de código novo)
   update public.autorizacoes_cep set situacao = 'usada', usado_em = now(), usado_pedido = v_p.id
-   where cliente_id = v_cli.id and situacao = 'validada' and expira_em > now()
+   where cliente_id = v_cli.id and situacao = 'validada' and expira_em > now() and privado.autorizacao_minha(autorizacoes_cep, q)
      and cep in (select privado.so_digitos(x #>> '{endereco,cep}') from jsonb_array_elements(v_ped -> 'atendimentos') x);
   update public.clientes set status_prospeccao = 'convertido' where id = v_cli.id and status_prospeccao <> 'convertido';
   perform privado.evento('pedido_criado', jsonb_build_object('pedidoId', v_p.id, 'clienteId', v_cli.id));

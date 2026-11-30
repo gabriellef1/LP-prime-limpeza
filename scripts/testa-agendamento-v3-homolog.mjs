@@ -298,7 +298,7 @@ t.teste('B 23.3: a cliente dona pede alteração (original guardado); outra clie
 });
 
 t.teste('C 3.2: autorização de CEP: pedido sem endereço completo, código só em hash, resposta igual pra errado e de outra cliente, 5 tentativas, adicional na cotação, uso único', async () => {
-  const { ticket } = await cadastroComTicket();
+  const { c, ticket } = await cadastroComTicket();
   const fora = { cep: '35400000', logradouro: 'Rua Direita', numero: String(10 + Math.floor(Math.random() * 80)), bairro: 'Centro', cidade: 'Ouro Preto', uf: 'MG', tipoImovel: 'Casa', uso: 'salvar' };
   const ped = PED();
   const antes = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': fora } } });
@@ -320,6 +320,11 @@ t.teste('C 3.2: autorização de CEP: pedido sem endereço completo, código só
   assert.deepEqual(certo.ok, { ok: true, taxaCentavos: 3500 });
   const cot = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': fora } } });
   assert.ok(cot.ok, JSON.stringify(cot)); assert.equal(cot.ok.totalCentavos, 17500 + 3500);
+  // revisão do Codex: quem digita o mesmo CPF (ticket vinculado, sem login e sem o código) não herda a autorização conferida
+  const intr = await cadastrar({ ...(await PF()), cpf: c.cpf });
+  assert.ok((await rpcAnon('cotar_v3', { p_dados: { ticket: intr.corpo.ticket, pedido: ped, enderecosNovos: { 'novo:0': fora } } })).erro, 'intruso não usa a autorização');
+  assert.equal((await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket: intr.corpo.ticket, cep: '35400000' } })).ok.situacao, 'solicitada');
+  assert.deepEqual((await rpcAnon('validar_codigo_cep', { p_dados: { ticket: intr.corpo.ticket, cep: '35400000', codigo: 'XXXXXXXX' } })).ok, { ok: false, erro: 'CODIGO_INVALIDO' });
   // outro CEP fora continua bloqueado (não libera a região nem outros endereços)
   const outroCep = await rpcAnon('cotar_v3', { p_dados: { ticket, pedido: ped, enderecosNovos: { 'novo:0': { ...fora, cep: '35400100' } } } });
   assert.ok(outroCep.erro);
@@ -338,6 +343,14 @@ t.teste('C 3.2: autorização de CEP: pedido sem endereço completo, código só
   const g3 = await PRIME_ATD.rpc('gerar_codigo_cep', { p_id: s3.ok.id, p_dados: { taxaCentavos: 0 } });
   await sql("update public.autorizacoes_cep set expira_em = now() - interval '1 minute' where id = $1", [s3.ok.id]);
   assert.deepEqual((await rpcAnon('validar_codigo_cep', { p_dados: { ticket: outro.ticket, cep: '35400200', codigo: g3.data.codigo } })).ok, { ok: false, erro: 'CODIGO_INVALIDO' });
+  // conferida e vencida sem enviar: pedir de novo abre outra (a antiga vira expirada)
+  const s4 = await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket: outro.ticket, cep: '35400300' } });
+  const g4 = await PRIME_ATD.rpc('gerar_codigo_cep', { p_id: s4.ok.id, p_dados: { taxaCentavos: 100 } });
+  assert.equal((await rpcAnon('validar_codigo_cep', { p_dados: { ticket: outro.ticket, cep: '35400300', codigo: g4.data.codigo } })).ok.ok, true);
+  await sql("update public.autorizacoes_cep set expira_em = now() - interval '1 minute' where id = $1", [s4.ok.id]);
+  const s5 = await rpcAnon('solicitar_autorizacao_cep', { p_dados: { ticket: outro.ticket, cep: '35400300' } });
+  assert.notEqual(s5.ok.id, s4.ok.id); assert.equal(s5.ok.situacao, 'solicitada');
+  assert.equal((await sql('select situacao from public.autorizacoes_cep where id = $1', [s4.ok.id]))[0].situacao, 'expirada');
   const pend = await PRIME_ATD.rpc('painel_pendencias'); assert.ifError(pend.error);
   assert.ok(pend.data.itens.some((x) => x.tipo === 'autorizacao_cep' && x.ref.autorizacaoId === s2.ok.id), 'no "Precisa de você"');
   assert.ok(!JSON.stringify(pend.data.itens.filter((x) => x.tipo === 'autorizacao_cep')).includes(g2.data.codigo), 'o código não volta na lista');
@@ -356,6 +369,9 @@ t.teste('C 22: rascunho no servidor: ticket novo grava e lê (sem CPF), ticket d
   assert.equal((await rpcAnon('meu_rascunho', { p_dados: { ticket: intruso.corpo.ticket } })).ok, null);
   assert.equal((await rpcAnon('salvar_rascunho', { p_dados: { ticket: intruso.corpo.ticket, etapa: 'servico', rascunho: { chave: 'x' } } })).erro, 'ATOR_SEM_PERMISSAO');
   assert.equal((await rpcAnon('meu_rascunho', { p_dados: {} })).ok, null, 'sem identidade, nada');
+  // revisão do Codex: o envio de quem digitou o CPF (ticket vinculado) não conclui o rascunho da dona
+  await enviarPeloTicketDe(intruso.corpo.ticket);
+  assert.equal((await sql('select situacao from public.rascunhos_agendamento where id = $1', [g.ok.id]))[0].situacao, 'ativo');
   // a cliente logada lê o mesmo rascunho
   const eu = await entrar({ email: c.email, senha: c.cpf.slice(0, 6) });
   const meu = await eu.rpc('meu_rascunho', { p_dados: {} }); assert.ifError(meu.error); assert.equal(meu.data.id, g.ok.id);
