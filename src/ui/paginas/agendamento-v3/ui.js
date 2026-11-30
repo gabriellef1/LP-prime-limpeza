@@ -132,22 +132,23 @@ export function confirmar({ titulo, texto, cancelar = 'Cancelar', confirmar: ok 
  * Barra de progresso das 6 etapas. Com `irEtapa`, as etapas já feitas viram botões (voltar por elas sem perder nada);
  * com `recomecar`, aparece "Começar de novo" (a partir da etapa 2: o rascunho nunca prende a pessoa numa etapa).
  */
-export function progresso(n, etapas, { irEtapa, podeIr = () => true, recomecar } = {}) {
+export function progresso(n, etapas, { irEtapa, podeIr = () => true, recomecar, circulos = false } = {}) {
   const itens = etapas.map((nome, i) => {
     const k = i + 1;
     if (k < n && irEtapa && podeIr(k)) return el('li', {}, [el('button', { type: 'button', class: 'progresso-etapa feita', on: { click: () => irEtapa(k) } }, [el('span', { class: 'sr-only', text: `Voltar para a etapa ${k}: ` }), el('span', { class: 'progresso-nome', text: nome })])]);
     return el('li', {}, [el('span', { class: `progresso-etapa${k === n ? ' atual' : ''}`, 'aria-current': k === n ? 'step' : null }, [el('span', { class: 'progresso-nome', text: nome })])]);
   });
-  return el('div', { class: 'progresso-fluxo' }, [
+  return el('div', { class: `progresso-fluxo${circulos ? ' progresso-circulos' : ''}` }, [
     el('div', { class: 'progresso-topo' }, [
       el('p', { class: 'progresso-rotulo', text: `Etapa ${n} de ${etapas.length} · ${etapas[n - 1]}` }),
+      circulos ? el('span', { class: 'progresso-conta', 'aria-hidden': 'true', text: `${String(n).padStart(2, '0')} / ${String(etapas.length).padStart(2, '0')}` }) : null,
       n > 1 && recomecar ? el('button', { type: 'button', class: 'btn btn-terciario btn-p progresso-recomecar', text: 'Começar de novo', on: { click: recomecar } }) : null,
     ]),
     el('div', {
       class: 'progresso-linha', role: 'progressbar', 'aria-label': 'Progresso da solicitação', 'aria-valuemin': 1, 'aria-valuemax': etapas.length,
       'aria-valuenow': n, 'aria-valuetext': `Etapa ${n} de ${etapas.length}: ${etapas[n - 1]}`,
     }, [el('span', { style: `width:${Math.round((n / etapas.length) * 100)}%` })]),
-    irEtapa ? el('nav', { 'aria-label': 'Etapas da solicitação' }, [el('ol', { class: 'progresso-etapas' }, itens)]) : null,
+    irEtapa || circulos ? el('nav', { 'aria-label': 'Etapas da solicitação' }, [el('ol', { class: 'progresso-etapas' }, itens)]) : null,
   ]);
 }
 

@@ -85,6 +85,8 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
       if (Array.isArray(x)) { for (const y of x) ver(y, chave); return; }
       const id = x.diaristaId || (chave === 'profissional' || (itensSaoProfissionais && chave === 'itens') ? x.id : null);
       if (id && typeof x.nome === 'string' && !x.foto && mapa.has(id)) x.foto = mapa.get(id);
+      // perfil da cliente (atendimentos): { profissionalId, profissional: 'Nome' }
+      if (x.profissionalId && typeof x.profissional === 'string' && !x.foto && mapa.has(x.profissionalId)) x.foto = mapa.get(x.profissionalId);
       for (const [k, v] of Object.entries(x)) ver(v, k);
     };
     ver(resposta, '');
@@ -290,7 +292,7 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     perfilCliente: (id, o) => rpc('perfil_cliente', { p_cliente: uuid(id) }, o, LER),
     salvarPerfilCliente: (id, d, o) => rpc('salvar_perfil_cliente', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
     editarDadosCliente: (id, d, o) => rpc('editar_dados_cliente', { p_cliente: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
-    perfilAtendimentos: (id, p, o) => rpc('perfil_atendimentos', { p_cliente: uuid(id), p: p || {} }, o, LER),
+    perfilAtendimentos: async (id, p, o) => comFotos(await rpc('perfil_atendimentos', { p_cliente: uuid(id), p: p || {} }, o, LER), o),
     perfilImoveis: (id, o) => rpc('perfil_imoveis', { p_cliente: uuid(id) }, o, LER),
     salvarImovelDetalhe: (id, d, o) => rpc('salvar_imovel_detalhe', { p_endereco: uuid(id), p_dados: d, p_chave: o?.chave ?? null }, o),
     definirImovelPrincipal: (id, o) => rpc('definir_imovel_principal', { p_endereco: uuid(id) }, o),
