@@ -86,8 +86,8 @@ Resumo, em linguagem simples, do que está em aberto nas seções abaixo e depen
 - **Senha esquecida:** a Prime redefine pelo painel. Está bom? Hoje: assim.
 
 ### Fechamento do turno (30/11/2026)
-- **Técnico, testa-auditoria-preview instável:** a parte de segurança (nenhum script roda, nenhum HTML injetado) passou em todas as rodadas; a conferência de cobertura ("a marca aparece como texto em 5 telas") passou 1 de 2 vezes no preview final e 2 de 2 no da fase C. As telas antigas carregam em menos de 1 s (medido). Investigar com calma; não bloqueia.
-- **Técnico, testa-auth "confirmação de e-mail":** falha antiga (desde 18/11), sem relação com este turno.
+- **Resolvido:** testa-auth (5 de 5 verdes seguidas) e testa-auditoria-preview (5 de 5). Causas em DECISOES, "Fechamento do turno".
+- **Técnico, limite de logins do Supabase Auth:** 30 por 5 minutos por IP (padrão do serviço). A function agora responde "tente de novo em instantes" em vez de "senha errada". Se a Prime tiver pico de logins do mesmo lugar (ex.: escritório), dá pra subir o limite no painel do Supabase. Hoje: padrão.
 
 ### Contratos e Reclamações (fase H, 05/12/2026)
 - **Fotos da reclamação (até cinco) e PDF do contrato personalizado:** precisam do mesmo armazenamento com validação no servidor dos documentos das profissionais. Hoje: a foto única que a cliente já envia pelo portal continua; a equipe não anexa arquivo.
