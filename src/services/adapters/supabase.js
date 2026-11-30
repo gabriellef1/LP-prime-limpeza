@@ -278,6 +278,7 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     definirAlertaCliente: (cid, d, o) => rpc('definir_alerta_cliente', { p_cliente: uuid(cid), p_dados: d, p_chave: o?.chave ?? null }, o),
     retirarAlertaCliente: (id, d, o) => rpc('retirar_alerta_cliente', { p_id: uuid(id), p_dados: d || {}, p_chave: o?.chave ?? null }, o),
     alertasDoCliente: (cid, o) => rpc('alertas_do_cliente', { p_cliente: uuid(cid) }, o),
+    alertasClientes: (ids, o) => rpc('alertas_clientes', { p_ids: (ids || []).map(uuid) }, o),
     clientesLista: (p, o) => rpc('clientes_lista', { p: p || {} }, o),
     criarClienteInterno: (d, o) => rpc('criar_cliente_interno', { p_dados: d, p_chave: o?.chave ?? null }, o),
     recuperacaoLista: (p, o) => rpc('recuperacao_lista', { p: p || {} }, o),

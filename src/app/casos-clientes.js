@@ -53,6 +53,13 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
         return { id, ativo: false };
       }));
     },
+    async alertasClientes(ids = [], { sessao } = {}) {
+      exigirPrime(sessao);
+      const l = await repo.leitura(TODOS, (tx) => tx.todos('alertasCliente'));
+      const m = {};
+      for (const id of new Set(ids)) { const a = alertasAtivos(l, id); if (a.length) m[id] = a; }
+      return m;
+    },
     async alertasDoCliente(clienteId, { sessao } = {}) {
       exigirPrime(sessao);
       const l = await repo.leitura(TODOS, (tx) => tx.todos('alertasCliente'));

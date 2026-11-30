@@ -670,3 +670,16 @@ begin
   perform privado.idem_gravar('solicitarV3', s, p_chave, v_conteudo, r);
   return r;
 end $$;
+
+/** 14.1: alertas ativos de várias clientes de uma vez (Solicitações e Agenda e Escala mostram o ícone com o motivo). */
+create or replace function public.alertas_clientes(p_ids uuid[]) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s jsonb := privado.ator();
+begin
+  perform privado.exigir_prime(s);
+  if cardinality(p_ids) > 500 then perform privado.erro('DADOS_INVALIDOS', 'Até 500 clientes por vez'); end if;
+  return (select coalesce(jsonb_object_agg(x.cid, privado.alertas_ativos(x.cid)), '{}')
+            from (select distinct a.cliente_id cid from public.alertas_cliente a where a.ativo and a.cliente_id = any(p_ids)) x);
+end $$;
+revoke execute on function public.alertas_clientes(uuid[]) from public, anon;
+grant execute on function public.alertas_clientes(uuid[]) to authenticated, service_role;

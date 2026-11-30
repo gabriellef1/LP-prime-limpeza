@@ -16,6 +16,7 @@ import {
 import { renderizar } from '../../automacoes/v2/variaveis.js';
 import { TEMPLATES } from '../../automacoes/catalogo.js';
 import { icone, ICONE_SERVICO } from './icones.js';
+import { marcadorAlerta } from './clientes.js';
 import { botao, selo, confirmar, pedirMotivo, modal, esqueleto, erroBloco, vazio, ROTULO_HABILIDADE, fotoUrl } from './componentes.js';
 
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -447,7 +448,7 @@ export async function telaAgendaEscala({ sessao, hoje, casca }) {
     const balao = el('button', { type: 'button', class: 'ae-balao', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': `Mensagens e contato de ${d.cliente.nome}` }, [icone('conversa', { pequeno: true }), el('span', { text: 'Mensagens e contato' })]);
     balao.addEventListener('click', (ev) => { ev.stopPropagation(); menuCliente(balao, d); });
     const cliente = el('span', { class: 'ae-cliente' }, [
-      el('span', { class: 'ae-nome-linha' }, [el('b', { class: 'ae-nome', text: d.cliente.nome, title: d.cliente.nome }),
+      el('span', { class: 'ae-nome-linha' }, [el('b', { class: 'ae-nome', text: d.cliente.nome, title: d.cliente.nome }), marcadorAlerta(d.cliente.id), // clientes 14.1
         d.cliente.parceria ? el('span', { class: 'ae-coroa', role: 'img', 'aria-label': 'Cliente parceira', title: 'Cliente parceira' }, [icone('coroa', { pequeno: true })]) : null,
         d.pacote ? el('span', { class: 'ae-pacote', role: 'img', 'aria-label': 'Diária de pacote', title: 'Diária de pacote contratado' }, [icone('pacote', { pequeno: true }), el('b', { 'aria-hidden': 'true', text: 'P' })]) : null]),
       balao,

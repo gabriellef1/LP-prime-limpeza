@@ -183,6 +183,39 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
     const data = somarDias(hoje, -40 - i);
     pedido(clientes[i % CLI.length], 'residencial', [{ data: diaDaSemana(data) === 0 ? somarDias(data, -1) : data, hora: '08:00', horas: 4, prof: i, pago: true }]);
   });
+  // ---------- módulo Clientes (fase D): reativação, alertas e recuperação, relativos a hoje (qualquer dia)
+  r.rascunhos = []; r.alertasCliente = [];
+  const antigos = [['Helena Prado', 40, 'Lourdes'], ['Otávio Rezende', 75, 'Cidade Nova'], ['Sônia Batista', 110, 'Padre Eustáquio'], ['Vera Lúcia Campos', 200, 'Sion']];
+  antigos.forEach(([nome, dias, bairro], i) => {
+    const c = { id: id('c'), tipo: 'residencial', nome, parceria: false, telefone: `3199${String(5300000 + i * 2903).slice(0, 7)}`, email: `agenda.antiga${i}@exemplo.com`,
+      endereco: { cep: '30130010', logradouro: 'Rua Grão Mogol', numero: String(50 + i * 11), complemento: '', bairro, cidade: 'Belo Horizonte', uf: 'MG' }, origem: 'site', criadoEm: agoraISO(-(dias + 30) * 1440),
+      imovelDemo: { metragem: 70 + i * 10, comodos: 5, caes: 0, gatos: 0 } };
+    r.clientes.push(c);
+    const dataAnt = somarDias(hoje, -dias + 8); // o pedido nasce 8 dias antes da diária: a última solicitação fica há `dias`
+    pedido(c, 'residencial', [{ data: diaDaSemana(dataAnt) === 0 ? somarDias(dataAnt, 1) : dataAnt, hora: '08:00', horas: 6, prof: i, pago: true }]);
+  });
+  const porNome = (n) => r.clientes.find((c) => c.nome === n);
+  const alerta = (n, tipo, motivo, min) => { const c = porNome(n); if (c) r.alertasCliente.push({ id: id('a'), clienteId: c.id, tipo, motivo, ativo: true, criadoPorNome: 'Isa', criadoEm: agoraISO(-min) }); };
+  alerta('Camila Duarte', 'atencao', 'Prefere que a profissional ligue antes de chegar.', 9000);
+  alerta('Larissa Nogueira', 'ocorrencia_grave', 'Reclamação grave em análise (dano relatado).', 4000);
+  alerta('Larissa Nogueira', 'nao_prospectar', 'Pediu para não receber ofertas.', 3900);
+  alerta('Vera Lúcia Campos', 'nao_prospectar', 'Mudou de cidade.', 20000);
+  const rasc = (n, etapa, minAtras, extra = {}) => {
+    const c = typeof n === 'string' ? porNome(n) : n; if (!c) return;
+    r.rascunhos.push({ id: id('r'), clienteId: c.id, etapa, etapaIndice: 1, situacao: 'ativo', dados: { chave: `demo-${c.id}`, servico: 'residencial', modalidade: etapa === 'configuracao' ? 'pacote' : 'avulsa', duracaoHoras: 4, endereco: { novo: { bairro: c.endereco?.bairro, cidade: c.endereco?.cidade } } },
+      iniciadoEm: agoraISO(-minAtras - 25), atualizadoEm: agoraISO(-minAtras), contatos: 0, historico: [], ...extra });
+  };
+  const novos = r.clientes.filter((c) => NOVOS_CADASTROS.some(([n]) => n === c.nome));
+  rasc(novos[0], 'endereco', 20); // em preenchimento
+  rasc(novos[1], 'local', 300); // disponível para contato
+  rasc(novos[2], 'datas', 3 * 1440, { acao: 'contatado', acaoEm: agoraISO(-2 * 1440), contatos: 1, ultimoContatoEm: agoraISO(-2 * 1440) });
+  rasc(novos[3], 'modalidade', 5 * 1440, { acao: 'retorno_programado', acaoEm: agoraISO(-4 * 1440), retornoEm: agoraISO(-60), retornoObs: 'Ligar depois das 17h.' });
+  rasc('Helena Prado', 'configuracao', 2 * 1440); // cliente já atendida, solicitação incompleta
+  rasc('Otávio Rezende', 'revisao', 9 * 1440, { acao: 'sem_interesse', acaoEm: agoraISO(-8 * 1440) });
+  rasc('Sônia Batista', 'servico', 40 * 1440); // arquivada pelo prazo
+  rasc('Larissa Nogueira', 'endereco', 600); // com restrição: não entra em "Disponíveis para contato"
+  rasc('Paulo Henrique', 'datas', 3 * 1440, { situacao: 'concluido', concluidoEm: agoraISO(-120), recuperadoTipo: 'pos_contato', contatos: 1, acao: 'contatado', acaoEm: agoraISO(-2 * 1440) });
+  rasc('Ricardo Almeida', 'revisao', 2 * 1440, { situacao: 'concluido', concluidoEm: agoraISO(-300), recuperadoTipo: 'espontanea', interrompido: true });
   // ---------- stand-by: Roberta reservada pra hoje, 10:00, 6 horas (decisão 1 h antes)
   r.standbyDecisoes.push({ chave: `${dias[3].id}:${diaD}`, diaristaId: dias[3].id, data: diaD, estado: 'confirmada', horaInicio: '10:00', duracaoMinutos: 360, regiao: 'Contagem/BH',
     decidirAte: iso(diaD, '09:00'), atendimentoId: null, motivo: null, decididoPor: 'seed', em: agoraISO(-600), historico: [{ estado: 'reservada', em: agoraISO(-700), por: 'Isa' }, { estado: 'confirmada', em: agoraISO(-600), por: 'Isa' }] });

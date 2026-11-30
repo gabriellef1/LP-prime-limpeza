@@ -7,6 +7,7 @@ import { url, ADAPTER } from '../../config/app.js';
 import { api } from '../../services/api.js';
 import { executarAcao } from '../acoes.js';
 import { hrefSeguro } from '../dom.js';
+import { marcadorAlerta } from './clientes.js';
 import { formatarBRL } from '../../domain/dinheiro.js';
 import { somarDias, diaDaSemana, NOMES_DIA } from '../../domain/calendario.js';
 import { horariosPermitidos } from '../../domain/agendamento-v3.js';
@@ -227,7 +228,7 @@ function textoImovel(im = {}) {
 }
 export function linhaSolicitacao(s, motivosRecusa, depois) {
   const quando = el('span', { class: 'p-num' }, [ddmm(s.primeiraData), el('span', { class: 'p-linha2', text: s.horaInicio || '' })]);
-  const cliente = el('span', { class: 'u-lin-2' }, [el('span', { class: 'p-forte', text: s.cliente.nome }), zap(s.cliente.telefone, s.cliente.nome)]);
+  const cliente = el('span', { class: 'u-lin-2' }, [el('span', { class: 'p-forte', text: s.cliente.nome }), marcadorAlerta(s.cliente.id), zap(s.cliente.telefone, s.cliente.nome)]); // clientes 14.1
   const [imovel1, imovel2] = textoImovel(s.imovel);
   const imovel = el('span', {}, [el('span', { class: 'u-nowrap', text: imovel1 }), el('span', { class: 'p-linha2', text: imovel2 })]);
   const servico = el('span', {}, [nomeServico(s.servico),
@@ -431,6 +432,12 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
       // definitivo 3.2: a equipe define o adicional e gera o código (sem digitar endereço); o código aparece uma vez pra enviar pelo WhatsApp
       acoes = [botao('Gerar código', { aoClicar: () => gerarCodigoCep(x, () => recarregar('pendencias')) }),
         nao(x.titulo, (m, k) => api.cancelarAutorizacaoCep(x.ref.autorizacaoId, { chave: k }), { titulo: 'Não liberar este CEP', consequencia: 'O pedido de liberação sai da lista. A cliente continua sem agendamento automático para esse CEP.' })]; break;
+    case 'retorno_recuperacao':
+      // clientes 3.6: o retorno some sozinho quando a equipe registra o contato (ou muda a situação)
+      acoes = [botao('Registrar contato', { acao: (k) => api.acaoRecuperacao(x.ref.rascunhoId, { acao: 'contatado' }, { chave: k }), sucesso: 'Contato registrado.', aoSucesso: () => recarregar('pendencias') }),
+        ir('Ver', url('painel/', { tela: 'clientes', aba: 'recuperacao' }))]; break;
+    case 'pedido_lgpd':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', aba: 'privacidade' }))]; break;
     case 'alteracao_pedido':
       acoes = [ok(x.titulo, (k) => api.responderAlteracao(x.ref.alteracaoId, { situacao: 'atendida' }, { chave: k }), 'Alteração marcada como atendida.'),
         nao(x.titulo, (m, k) => api.responderAlteracao(x.ref.alteracaoId, { situacao: 'recusada', resposta: m.texto }, { chave: k }), { titulo: 'Não atender a alteração', consequencia: 'A resposta fica registrada e aparece pra cliente no acompanhamento.' })]; break;
