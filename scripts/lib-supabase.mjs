@@ -213,6 +213,8 @@ export async function limparFicticios({ soEstaExecucao = false } = {}) {
     if ((await q("select to_regclass('public.rascunhos_agendamento') is not null as ok"))[0].ok) await q('delete from public.rascunhos_agendamento where cliente_id = any($1::uuid[]) or pedido_id = any($2::uuid[])', [cli, ped]);
     // definitivo 3.2: autorizações de CEP das clientes fictícias (antes dos pedidos: usado_pedido aponta pra eles)
     if ((await q("select to_regclass('public.autorizacoes_cep') is not null as ok"))[0].ok) await q('delete from public.autorizacoes_cep where cliente_id = any($1::uuid[]) or usado_pedido = any($2::uuid[])', [cli, ped]);
+    // rodada 30/11 (item 10): adicionais de alimentação das diárias e profissionais fictícias (antes das diárias e das profissionais)
+    if ((await q("select to_regclass('public.adicionais_alimentacao') is not null as ok"))[0].ok) await q('delete from public.adicionais_alimentacao where atendimento_id in (select id from public.atendimentos where pedido_id = any($1::uuid[])) or diarista_id = any($2::uuid[])', [ped, dia]);
     // rodada 30/11 (item 6): recebimentos parciais das cobranças fictícias (antes das cobranças)
     if ((await q("select to_regclass('public.recebimentos_parciais') is not null as ok"))[0].ok) await q('delete from public.recebimentos_parciais where pagamento_id in (select id from public.pagamentos where pedido_id = any($1::uuid[]))', [ped]);
     await q('delete from public.pagamentos where pedido_id = any($1::uuid[])', [ped]);

@@ -21,6 +21,7 @@ export const ARIDADE = {
   inativarEndereco: 1, listarCupons: 0, editarPassadoria: 1, editarPesosAmbientes: 1, pedirAlteracao: 2, listarAlteracoes: 1, alteracoesPendentes: 0, responderAlteracao: 2, solicitarAutorizacaoCep: 1, validarCodigoCep: 1, autorizacoesCepPendentes: 0, gerarCodigoCep: 2, cancelarAutorizacaoCep: 1, salvarRascunho: 1, meuRascunho: 1, descartarRascunho: 1,
   enviarAnexo: 3, abrirAnexo: 1, removerAnexo: 1, anexosDe: 2,
   prazosValores: 0, salvarPrazoValor: 2, registrarRecebimentoParcial: 2, recebimentosDaCobranca: 1,
+  confirmarAdicionalAlimentacao: 1, adicionaisAlimentacaoLista: 1, marcarAdicionalAlimentacao: 3, salvarChavePixProfissional: 2, gerarAdicionaisAlimentacao: 1,
   cotarInterno: 2, solicitarInterno: 2, gerarLinkAceite: 1, verAceite: 1, aceitarLink: 2,
   contratosLista: 2, evidenciasAceite: 1, salvarContratoPersonalizado: 2, acaoContratoPersonalizado: 2, reclamacoesLista: 2, registrarReclamacao: 2, acaoReclamacao: 2,
   perfilFinanceiro: 2, registrarPagamentoManual: 2, registrarEnvioCobranca: 2, criarLancamentoFinanceiro: 2, acaoLancamentoFinanceiro: 2, tratativasFinanceiras: 1, salvarTratativaFinanceira: 2, acaoTratativaFinanceira: 2,

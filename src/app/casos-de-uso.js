@@ -20,6 +20,7 @@ import { criarCasosContratos } from './casos-contratos.js';
 import { criarCasosInterno } from './casos-interno.js';
 import { criarCasosAnexos } from './casos-anexos.js';
 import { criarCasosPrazos } from './casos-prazos.js';
+import { criarCasosAlimentacao } from './casos-alimentacao.js';
 import { criarCasosEscala, comGatilhoEscala } from './casos-escala.js';
 import { calcularParcelas, horariosPermitidos, marcoSegundaMetade } from '../domain/agendamento-v3.js';
 import { validarCliente, validarEndereco, validarDiarista, validarArquivo, documentosFaltando, soDigitos, normalizarCNPJ, validarNascimentoCliente, detectarIdentificador, senhaPadraoCliente } from '../domain/validacao.js';
@@ -1204,6 +1205,7 @@ export function criarCasosDeUso({ repo: repoBase, relogio, gerarId, bytesAleator
   Object.assign(casos, criarCasosInterno({ repo, agoraISO, gerarId, casos }));
   Object.assign(casos, criarCasosAnexos({ repo, agoraISO, gerarId }));
   Object.assign(casos, criarCasosPrazos({ repo, agoraISO, gerarId }));
+  Object.assign(casos, criarCasosAlimentacao({ repo, agoraISO, gerarId }));
   Object.assign(casos, criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, cfg, registrarEvento: evento, pagamentoDaDiariaConfirmado, motivosBase: casos.motivosBaseV3 }));
   return casos;
 }

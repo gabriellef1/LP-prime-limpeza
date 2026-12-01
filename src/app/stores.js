@@ -67,5 +67,7 @@ export const STORES = {
   pedidosTitular: { chave: 'id', indices: [] },
   // rodada 30/11 (item 6): recebimentos parciais (valor menor que a cobrança), idempotentes pela chave
   recebimentosParciais: { chave: 'id', indices: ['pagamentoId'] },
+  // rodada 30/11 (item 10): adicionais de alimentação (um por profissional por diária)
+  adicionaisAlimentacao: { chave: 'id', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);

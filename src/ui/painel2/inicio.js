@@ -393,7 +393,7 @@ const ICONE_PENDENCIA = {
   falha_envio_escala: ['alerta', 'ouro'], conflito_fixa: ['alerta', 'ouro'], standby_decisao: ['relogio', 'ouro'], pagamento_verificacao: ['dolar', 'ouro'],
   pagamento_informado: ['dolar', 'ouro'], pagamento_vencido: ['dolar', 'ouro'], adiantamento: ['dinheiro_mao', 'ouro'], reembolso_transporte: ['taxi', 'ouro'],
   hora_extra: ['relogio', 'ouro'], pacote_endereco_novo: ['documento', 'info'], cadastro_profissional: ['usuario', 'info'], documento_vencido: ['documento', 'ouro'],
-  ocorrencia: ['alerta', 'ouro'], falha_automacao: ['robo', 'ouro'], lgpd_prazo: ['cadeado', 'ouro'],
+  ocorrencia: ['alerta', 'ouro'], falha_automacao: ['robo', 'ouro'], lgpd_prazo: ['cadeado', 'ouro'], adicional_alimentacao: ['dolar', 'ouro'],
 };
 function itemPendencia(x, { hoje, recarregar, motivos }) {
   const r = ['pendencias', 'diariasHoje', 'diariasAmanha', 'standby', 'solicitacoes'];
@@ -457,6 +457,9 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
       acoes = [ir('Ver', url('painel/', { tela: 'pacotes', pacote: x.ref.pedidoId }))]; break;
     case 'avaliacao_negativa':
       acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId, sec: 'reclamacoes' }))]; break;
+    case 'adicional_alimentacao':
+      // complemento 3 da Isa: OK confirma o pagamento (sem comprovante); repasse integral no próprio dia, antes do almoço
+      acoes = [botao('OK', { tom: 'primario', rotulo: `${x.titulo}: confirmar o pagamento`, acao: (k) => api.confirmarAdicionalAlimentacao(x.ref.adicionalId, { chave: k }), sucesso: 'Pagamento do adicional confirmado.', aoSucesso: () => recarregar(...r) })]; break;
     case 'lgpd_prazo':
       acoes = [ir('Ver', url('painel/', { tela: 'clientes', aba: 'privacidade' }))]; break;
     case 'recuperacao_disponivel':

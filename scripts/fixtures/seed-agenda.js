@@ -273,6 +273,19 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
     const alvo = pend[2] || r.pagamentos.find((g) => g.status === 'pendente' && g.venceEm >= hoje);
     r.recebimentosParciais = alvo ? [{ id: id('k'), pagamentoId: alvo.id, valorCentavos: Math.round(alvo.valorCentavos * 0.4), recebidoEm: hoje, observacao: 'Pagou parte no Pix (demonstração).',
       por: 'Isa', chave: 'demo-parcial', criadoEm: agoraISO(-120) }] : []; }
+  // rodada 30/11 (item 10): adicional de alimentação: chave Pix fictícia nas profissionais, um adicional pendente hoje e um pago ontem
+  dias.forEach((d, i) => { d.chavePix = `pix.profissional${i + 1}@exemplo.com`; });
+  r.adicionaisAlimentacao = [];
+  const ultimoDiaPassado = r.atendimentos.filter((x) => x.data < hoje && x.diaristaId && x.status !== 'cancelado').map((x) => x.data).sort().at(-1);
+  for (const [quando, sit] of [[hoje, 'pendente'], [ultimoDiaPassado, 'pago']].filter(([q]) => q)) {
+    const a = r.atendimentos.find((x) => x.data === quando && x.diaristaId && [360, 480].includes(x.duracaoMinutos) && x.status !== 'cancelado')
+      || r.atendimentos.find((x) => x.data === quando && x.diaristaId && x.status !== 'cancelado');
+    if (!a) continue;
+    if (![360, 480].includes(a.duracaoMinutos)) a.duracaoMinutos = 360;
+    a.adicionalAlimentacao = true;
+    r.adicionaisAlimentacao.push({ id: id('m'), atendimentoId: a.id, diaristaId: a.diaristaId, data: quando, valorCentavos: 2500, situacao: sit, geradoEm: agoraISO(-60 * 8),
+      ...(sit === 'pago' ? { pagoEm: agoraISO(-60 * 24 + 30), pagoPorNome: 'Isa' } : {}) });
+  }
   // rodada 30/11 (item 7, resposta 6): na demonstração a renovação automática fica ligada (só dados fictícios) pra Isa testar
   r.configPacotes = [{ chave: 'pacotes', valor: { renovacao: { automaticaLigada: true, somenteFicticio: true, antecedenciaDias: 5 }, cobrancaJanelaDias: 7 } }];
   return { registros: r, dia: diaD };

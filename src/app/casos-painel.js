@@ -6,6 +6,7 @@ import { REGRAS } from '../automacoes/catalogo.js';
 import { semRespostaNoPrazo, CONFIG_AGENDA_PADRAO } from '../domain/escala.js';
 import { situacaoPrazoLgpd, limiteLgpd } from '../domain/prazos-valores.js';
 import { prazosAtuais } from './casos-prazos.js';
+import { situacaoAdicional } from './casos-alimentacao.js';
 
 const REGRA = Object.fromEntries(REGRAS.map((r) => [r.codigo, r]));
 
@@ -139,6 +140,14 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
       r.push({ id: `lgpd:${t.id}`, tipo: 'lgpd_prazo', categoria: 'lgpd', urgente: sp === 'vencido', titulo: `Pedido de dados (LGPD): ${primeiro(nome || 'Titular')}`,
         sub: `${t.tipo === 'acesso' ? 'Acesso aos dados' : 'Exclusão dos dados'} · ${sp === 'vencido' ? 'venceu' : 'vence'} em ${new Date(lim).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`,
         ref: { pedidoTitularId: t.id, clienteId: t.titularTipo === 'cliente' ? t.titularId : null }, em: lim });
+    }
+    // item 10 (complemento 3): adicional de alimentação gerado e não pago, uma pendência por profissional (igual a pendencias_rodada)
+    const A = Object.fromEntries(ats.map((a) => [a.id, a]));
+    for (const x of (await tx.todos('adicionaisAlimentacao')).filter((y) => situacaoAdicional(y, A[y.atendimentoId]) === 'pendente' && y.data <= hoje)) {
+      const d = D[x.diaristaId];
+      r.push({ id: `ali:${x.id}`, tipo: 'adicional_alimentacao', categoria: 'financeiro', urgente: x.data < hoje, titulo: `Adicional de alimentação: ${d?.nome || 'Profissional'}`,
+        sub: `R$ ${(x.valorCentavos / 100).toFixed(2).replace('.', ',')} · Pix: ${d?.chavePix || 'não cadastrado'} · repasse integral no próprio dia, antes do almoço`,
+        ref: { adicionalId: x.id, diaristaId: x.diaristaId, atendimentoId: x.atendimentoId, valorCentavos: x.valorCentavos, chavePix: d?.chavePix || null, data: x.data }, em: x.data });
     }
     return r;
   }
@@ -344,7 +353,7 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
         const ats = await tx.todos('atendimentos'); const avs = await tx.todos('avaliacoes');
         const itens = (await tx.todos('diaristas')).filter((d) => d.status !== 'rascunho' && (!filtro.status || d.status === filtro.status) && (!busca || d.nome.toLowerCase().includes(busca))).map((d) => {
           const minhas = ats.filter((a) => a.diaristaId === d.id); const notas = avs.filter((v) => minhas.some((a) => a.id === v.atendimentoId)).map((v) => Number(v.notaFinal)).filter(Number.isFinite);
-          return { id: d.id, nome: d.nome, telefone: d.telefone, status: d.status, habilidades: d.habilidades || [], disponibilidade: d.disponibilidade || null, ordem: d.status === 'pendente' ? '0' : d.status === 'aprovada' ? '1' : '2',
+          return { id: d.id, nome: d.nome, telefone: d.telefone, chavePix: d.chavePix || null, status: d.status, habilidades: d.habilidades || [], disponibilidade: d.disponibilidade || null, ordem: d.status === 'pendente' ? '0' : d.status === 'aprovada' ? '1' : '2',
             diariasSemana: minhas.filter((a) => a.status !== 'cancelado' && a.data >= hoje && a.data <= somar(hoje, 6)).length,
             hojeStandby: d.status === 'aprovada' && (d.disponibilidade?.dias || []).includes(dow(hoje)) && !minhas.some((a) => a.data === hoje && a.status !== 'cancelado'), bloqueadaHoje: false, documentosVencidos: 0,
             mediaAvaliacoes: notas.length ? Math.round((notas.reduce((t, n) => t + n, 0) / notas.length) * 10) / 10 : null, avaliacoes: notas.length };

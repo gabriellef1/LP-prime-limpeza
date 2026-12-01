@@ -176,7 +176,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
           ...pacoteJ(pe, b, hojeSP()),
           diarias: [...ats].sort((x, y) => (x.data + (x.horaInicio || '')).localeCompare(y.data + (y.horaInicio || ''))).map((a) => ({ id: a.id, sequencia: a.sequencia, data: a.data, horaInicio: a.horaInicio || null,
             duracaoMinutos: a.duracaoMinutos || null, status: a.status, servico: a.servico || null, enderecoId: a.enderecoId || null, endereco: a.endereco || null, profissional: b.D[a.diaristaId]?.nome || null,
-            profissionalId: a.diaristaId || null, dataOriginal: a.dataOriginal || null, valorCentavos: valores[a.id] ?? null })),
+            profissionalId: a.diaristaId || null, dataOriginal: a.dataOriginal || null, valorCentavos: valores[a.id] ?? null, adicionalAlimentacao: a.adicionalAlimentacao ?? null })),
           clienteDados: { id: c.id, nome: c.nome, razaoSocial: c.razaoSocial || null, documento: c.cnpj || c.cpf || null, tipoDocumento: c.cnpj ? 'cnpj' : 'cpf', telefone: c.telefone || null },
           enderecoFiscal: ends[0] || c.endereco || null,
           eventos: [...(b.E.get(pe.id) || [])].sort((x, y) => String(y.em).localeCompare(String(x.em))).map((e) => ({ tipo: e.tipo, dados: e.dados, porNome: e.porNome, origem: e.origem, em: e.em })),

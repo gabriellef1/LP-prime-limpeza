@@ -263,7 +263,10 @@ export async function paginaPacote(alvo, id, ctx) {
     el('td', {}, [el('button', { type: 'button', class: 'p-link', text: [d.endereco?.logradouro, d.endereco?.bairro].filter(Boolean).join(' - ') || '—', on: { click: () => modal({ titulo: d.endereco?.apelido || 'Endereço', corpo: el('p', { text: [[d.endereco?.logradouro, d.endereco?.numero].filter(Boolean).join(', '), d.endereco?.complemento, d.endereco?.bairro, [d.endereco?.cidade, d.endereco?.uf].filter(Boolean).join('/'), d.endereco?.cep].filter(Boolean).join(' - ') }) }) } })]),
     el('td', { text: d.profissional || 'A definir' }),
     el('td', {}, [el('span', { class: `selo ${['finalizado', 'avaliado'].includes(d.status) ? 'selo-sucesso' : d.status === 'cancelado' ? 'selo-erro' : 'selo-info'}`, text: STATUS_AT[d.status] || d.status }), d.dataOriginal ? el('small', { class: 'cl-ident p-sec', text: `Remarcada de ${ddmm(d.dataOriginal)}` }) : null]),
-    el('td', {}, [menuAcoes(`Diária de ${formatarData(d.data)}`, [['Abrir na Agenda e Escala', () => { location.href = url('painel/', { tela: 'agenda', data: d.data, atendimento: d.id }); }]])]),
+    el('td', {}, [menuAcoes(`Diária de ${formatarData(d.data)}`, [['Abrir na Agenda e Escala', () => { location.href = url('painel/', { tela: 'agenda', data: d.data, atendimento: d.id }); }],
+      // item 10: marcação do adicional de alimentação na diária (só 6h e 8h)
+      [360, 480].includes(d.duracaoMinutos) && d.status !== 'cancelado' ? [d.adicionalAlimentacao ? 'Tirar adicional de alimentação' : 'Marcar adicional de alimentação',
+        () => executarAcao(null, () => api.marcarAdicionalAlimentacao('diaria', d.id, d.adicionalAlimentacao ? null : true), { sucesso: 'Diária atualizada.', aoSucesso: recarregar })] : null])]),
   ]));
   const prog = sec('Programação das diárias', 'calendario', [
     tabela(['Data', 'Dia da semana', 'Horário', 'Carga', 'Rua e bairro', 'Profissional', 'Situação', 'Ações'], linhas, { rotulo: 'Diárias do pacote', vazioTexto: 'Nenhuma diária.' }),
