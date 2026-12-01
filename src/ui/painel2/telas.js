@@ -119,7 +119,7 @@ export async function linhaDoTempoCliente(alvo, clienteId) {
 }
 
 // ---------------------------------------------------------------- Profissionais: equipe com habilidades
-export async function secaoEquipe(alvo) {
+export async function secaoEquipe(alvo, { sessao } = {}) {
   const lista = el('div', {}, [esqueleto(4)]);
   const busca = el('input', { type: 'search', id: 'eq-busca', placeholder: 'Nome da profissional', value: param('busca') || '' });
   busca.addEventListener('change', () => irPara({ tela: 'profissionais', busca: busca.value }));
@@ -136,7 +136,8 @@ export async function secaoEquipe(alvo) {
             d.bloqueadaHoje ? el('span', { class: 'p-sec', text: 'Folga ou férias' }) : d.hojeStandby ? el('span', { text: 'Em stand-by' }) : el('span', { class: 'p-sec', text: '-' }),
             el('span', { class: 'p-num', text: `${d.diariasSemana} ${d.diariasSemana === 1 ? 'diária' : 'diárias'}` }),
             el('span', { class: 'p-num', text: d.mediaAvaliacoes ? `${String(d.mediaAvaliacoes).replace('.', ',')} (${d.avaliacoes})` : '-' }),
-            el('span', { class: 'u-lin' }, [zap(d.telefone, d.nome), botao('Habilidades', { tom: 'discreto', rotulo: `Habilidades de ${d.nome}`, aoClicar: () => editarHabilidades(d, carregar) })])],
+            el('span', { class: 'u-lin' }, [zap(d.telefone, d.nome), botao('Habilidades', { tom: 'discreto', rotulo: `Habilidades de ${d.nome}`, aoClicar: () => editarHabilidades(d, carregar) }),
+              botao('Carteira', { tom: 'discreto', ic: 'carteira', rotulo: `Carteira de ${d.nome}`, aoClicar: () => carteiraProfissional(d, { admin: sessao?.papel === 'prime_admin' }) })])],
           detalhe: () => detalhe([['Dias', (d.disponibilidade?.dias || []).map((x) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][x]).join(', ')],
             ['Turnos', (d.disponibilidade?.turnos || []).map((t) => ({ manha: 'manhã', tarde: 'tarde', integral: 'integral' }[t] || t)).join(', ')],
             ['Regiões', (d.disponibilidade?.regioes || []).join(', ')], ['Habilidades', d.habilidades.map((h) => ROTULO_HABILIDADE[h]).join(', ') || 'nenhuma marcada']]),
@@ -186,8 +187,44 @@ export async function secaoAdiantamentos(alvo) {
       }) : tudoResolvido('Nenhum pedido de adiantamento ou reembolso.'));
     } catch (e) { trocar(lista, erroBloco(e, carregar)); }
   };
-  trocar(alvo, el('div', { class: 'u-fim' }, [botao('Registrar pedido da profissional', { ic: 'dinheiro_mao', aoClicar: () => registrarPedido(carregar) })]), lista);
-  carregar();
+  // item 10 (complemento 3): adicional de alimentação como lançamento separado no Financeiro (fora do repasse)
+  const ali = el('div', { dataset: { adicionais: '' } }, [esqueleto(2)]);
+  const carregarAli = async () => {
+    try { trocar(ali, tabelaAdicionais(await api.adicionaisAlimentacaoLista({}), carregarAli)); } catch (e) { trocar(ali, erroBloco(e, carregarAli)); }
+  };
+  trocar(alvo, el('div', { class: 'u-fim' }, [botao('Registrar pedido da profissional', { ic: 'dinheiro_mao', aoClicar: () => registrarPedido(carregar) })]), lista,
+    el('h2', { class: 'u-mt-6', text: 'Adicionais de alimentação' }), el('p', { class: 'p-sec', text: 'Diárias de 6h e 8h, quando aplicável. Repasse integral no próprio dia, antes do almoço, separado do repasse habitual.' }), ali);
+  carregar(); carregarAli();
+}
+const SIT_ALI = { pendente: ['A pagar', 'aguardando'], pago: ['Pago', 'ok'], cancelado: ['Cancelado (diária cancelada)', ''] };
+export function tabelaAdicionais(itens, depois, { comProfissional = true } = {}) {
+  if (!itens.length) return tudoResolvido('Nenhum adicional de alimentação.');
+  return el('div', { class: 'p-tabela-rolagem' }, [el('table', { class: 'p-tabela' }, [
+    el('thead', {}, [el('tr', {}, [el('th', { text: 'Lançamento' }), el('th', { text: 'Data' }), comProfissional ? el('th', { text: 'Profissional' }) : null, el('th', { text: 'Valor' }), el('th', { text: 'Situação' }), el('th', { text: '' })])]),
+    el('tbody', {}, itens.map((x) => el('tr', { dataset: { adicional: x.id, situacao: x.situacao } }, [
+      el('td', { text: x.tipo }), el('td', { text: formatarData(x.data) }), comProfissional ? el('td', { text: x.profissional || '—' }) : null,
+      el('td', { class: 'p-num', text: formatarBRL(x.valorCentavos) }), el('td', {}, [selo(...(SIT_ALI[x.situacao] || [x.situacao, '']))]),
+      el('td', {}, [x.situacao === 'pendente' ? botao('OK', { tom: 'primario', rotulo: `Confirmar o pagamento do adicional de ${x.profissional || ''}`, acao: (k) => api.confirmarAdicionalAlimentacao(x.id, { chave: k }), sucesso: 'Pagamento confirmado.', aoSucesso: depois })
+        : el('span', { class: 'p-sec', text: x.pagoEm ? `${quando(x.pagoEm)}${x.pagoPor ? ` · ${x.pagoPor}` : ''}` : '' })]),
+    ])))])]);
+}
+/** Carteira da profissional (item 10): chave Pix e os adicionais de alimentação, separados do repasse. */
+export function carteiraProfissional(d, { admin }) {
+  const corpo = el('div', { class: 'u-col', dataset: { carteira: d.id } }, [esqueleto(3)]);
+  painelLateral({ titulo: `Carteira: ${d.nome}`, corpo });
+  const desenhar = async () => {
+    let itens;
+    try { itens = await api.adicionaisAlimentacaoLista({ diarista: d.id }); } catch (e) { trocar(corpo, erroBloco(e, desenhar)); return; }
+    const pix = el('input', { id: 'cart-pix', maxlength: '77', value: d.chavePix || '', readonly: !admin || null });
+    const pago = itens.filter((x) => x.situacao === 'pago').reduce((s, x) => s + x.valorCentavos, 0);
+    trocar(corpo,
+      el('div', { class: 'campo' }, [el('label', { for: 'cart-pix', text: 'Chave Pix' }), pix]),
+      admin ? botao('Salvar chave Pix', { acao: async () => { const r = await api.salvarChavePixProfissional(d.id, pix.value); d.chavePix = r.chavePix; return r; }, sucesso: 'Chave Pix salva.' }) : null,
+      el('h3', { class: 'u-mt-5', text: 'Adicional de alimentação' }),
+      el('p', { class: 'p-sec', text: `Pago no total: ${formatarBRL(pago)}. Lançamento separado: não desconta do repasse habitual nem entra no fechamento.` }),
+      tabelaAdicionais(itens, desenhar, { comProfissional: false }));
+  };
+  desenhar();
 }
 function botaoRecusar(x, depois) {
   const b = botao('Recusar', { tom: 'perigo', ic: 'fechar', aoClicar: async () => {

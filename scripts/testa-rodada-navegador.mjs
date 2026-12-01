@@ -108,6 +108,27 @@ t.teste('C pagamento parcial: a administração registra valor menor; vira "Parc
   assert.deepEqual(p.erros, []);
 });
 
+t.teste('E adicional de alimentação: pendência com nome, valor e Pix; OK confirma; lançamento separado no Financeiro e na Carteira', async () => {
+  const p = await pagina('painel/?tela=inicio');
+  const item = p.locator('[data-tipo=adicional_alimentacao]').first();
+  await item.waitFor();
+  assert.match(await item.innerText(), /Adicional de alimentação: [\s\S]*R\$ 25,00 · Pix: pix\.profissional\d+@exemplo\.com · repasse integral no próprio dia, antes do almoço/);
+  const nome = (await item.locator('b').innerText()).replace(/^Urgente: /, '').replace('Adicional de alimentação: ', '');
+  await item.getByRole('button', { name: /confirmar o pagamento/ }).click();
+  await p.waitForFunction(() => !document.querySelector('[data-tipo=adicional_alimentacao]'));
+  await p.goto(`${base}painel/?tela=financeiro&aba=adiantamentos`);
+  await p.waitForSelector('[data-adicionais] table');
+  const linhas = await p.locator('[data-adicionais] tbody tr').allInnerTexts();
+  assert.ok(linhas.filter((l) => /Adicional de alimentação/.test(l) && /Pago/.test(l)).length >= 2, linhas.join(' | '));
+  await p.goto(`${base}painel/?tela=profissionais`);
+  await p.waitForSelector('[data-profissional]');
+  await p.locator('[data-profissional]', { hasText: nome }).getByRole('button', { name: `Carteira de ${nome}` }).click();
+  await p.waitForSelector('[data-carteira] table');
+  assert.match(await p.locator('#cart-pix').inputValue(), /^pix\.profissional\d+@exemplo\.com$/);
+  assert.match(await p.locator('[data-carteira]').innerText(), /Adicional de alimentação[\s\S]*não desconta do repasse habitual[\s\S]*R\$ 25,00[\s\S]*Pago/);
+  assert.deepEqual(p.erros, []);
+});
+
 const falhas = await t.fim();
 await b.close(); await fechar();
 process.exit(falhas ? 1 : 0);

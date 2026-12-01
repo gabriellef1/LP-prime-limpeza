@@ -410,6 +410,12 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     // rodada 30/11 (item 6): recebimento parcial (idempotente pela chave) e o histórico da cobrança
     registrarRecebimentoParcial: (id, d, o = {}) => rpc('registrar_recebimento_parcial', { p_pagamento: uuid(id), p_dados: d || {}, p_chave: o.chave }, o),
     recebimentosDaCobranca: (id, o) => rpc('recebimentos_da_cobranca', { p_pagamento: uuid(id) }, o, LER),
+    // rodada 30/11 (item 10): adicional de alimentação (a geração é rotina do papel de serviço; aqui não existe)
+    confirmarAdicionalAlimentacao: (id, o = {}) => rpc('confirmar_adicional_alimentacao', { p_id: uuid(id), p_chave: o.chave ?? null }, o),
+    adicionaisAlimentacaoLista: (p, o) => rpc('adicionais_alimentacao_lista', { p: p || {} }, o, LER),
+    marcarAdicionalAlimentacao: (alvo, id, valor, o) => rpc('marcar_adicional_alimentacao', { p_alvo: String(alvo), p_id: uuid(id), p_valor: valor ?? null }, o),
+    salvarChavePixProfissional: (id, chave, o) => rpc('salvar_chave_pix_profissional', { p_diarista: uuid(id), p_chave: chave ?? null }, o),
+    gerarAdicionaisAlimentacao: async () => { throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'A geração do adicional é uma rotina do sistema'); },
     // P5: certidões e repasse
     documentosVencimento: (dias, o) => rpc('documentos_vencimento', { p_dias: dias ?? 30 }, o),
     repasseMes: (mes, o) => rpc('repasse_mes', { p_mes: mes }, o),
