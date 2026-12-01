@@ -245,7 +245,7 @@ export async function telaAgendaEscala({ sessao, hoje, casca }) {
       icone(canal === 'portal' ? 'local' : 'whatsapp'), el('span', {}, [el('b', { text: canal === 'portal' ? 'Portal ativo' : 'WhatsApp ativo' }), el('small', { text: canal === 'portal' ? 'Contingência' : 'Canal principal' })]),
     ]);
     trocar(cab,
-      el('div', { class: 'ae-titulo' }, [el('span', { class: 'ae-titulo-ic', 'aria-hidden': 'true' }, [icone('agenda')]), el('div', {}, [el('h1', { text: 'Agenda e Escala' }), el('p', { text: 'Organize, revise e envie as diárias para as profissionais.' })])]),
+      el('div', { class: 'ae-titulo' }, [el('span', { class: 'ae-titulo-ic', 'aria-hidden': 'true' }, [icone('agenda')]), el('div', {}, [el('h1', { text: 'Agenda e Escala' })])]),
       el('div', { class: 'ae-cab-controles' }, [vistas, datas, hojeBtn]),
       el('div', { class: 'ae-cab-conta' }, [casca.topoAcoes, indicador]));
   }

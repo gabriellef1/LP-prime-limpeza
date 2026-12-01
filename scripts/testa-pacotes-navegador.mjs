@@ -72,14 +72,14 @@ t.teste('2.4 Tabela com 10 colunas na ordem; preferência salva; filtro persiste
   assert.deepEqual(p.erros, []);
 });
 
-t.teste('01 menu: Pacotes no menu; retrátil com nome no title; preferência salva', async () => {
+t.teste('01 menu: Pacotes no menu; retrátil com o nome na dica; preferência salva', async () => {
   const p = await pagina(1440);
   await abrir(p);
   const item = p.locator('.p-menu-lista a', { hasText: 'Pacotes' });
   assert.equal(await item.getAttribute('aria-current'), 'page');
   await p.locator('.p-menu-alternar').click();
   assert.ok(await p.locator('.p-casca.p-casca-recolhida').count());
-  assert.equal(await item.getAttribute('title'), 'Pacotes');
+  assert.equal(await item.getAttribute('data-dica'), 'Pacotes');
   await p.goto(`${base}painel/?tela=clientes`); await p.waitForSelector('.p-casca');
   assert.ok(await p.locator('.p-casca.p-casca-recolhida').count(), 'continua recolhido em outra tela');
   await p.locator('.p-menu-alternar').click();

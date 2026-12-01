@@ -471,3 +471,15 @@ details.p-tabela-alt summary{cursor:pointer;color:var(--cor-texto-2)}
 .ax-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--e-1)}
 .ax-enviar{display:inline-flex;align-items:center;gap:var(--e-1);font-size:var(--fs-14);color:var(--cor-titulo);flex-wrap:wrap}
 .ax-entrada{max-width:100%;font-size:var(--fs-14)}
+
+/* rodada 30/11 (resposta 3 da Isa): menu recolhido só com ícones e o nome numa dica no hover e no foco do teclado */
+.p-casca-recolhida .p-menu{overflow:visible}
+.p-casca-recolhida .p-menu-col{position:relative;z-index:61}
+.p-casca-recolhida .p-menu-item[data-dica]{position:relative}
+.p-casca-recolhida .p-menu-item[data-dica]:hover::after,.p-casca-recolhida .p-menu-item[data-dica]:focus-visible::after{content:attr(data-dica);position:absolute;left:calc(100% + var(--e-2));top:0;bottom:0;margin-block:auto;height:max-content;z-index:62;white-space:nowrap;padding:var(--e-1) var(--e-3);border-radius:var(--r-campo);background:var(--marinho-900);color:var(--neutro-0);font-size:var(--fs-14);line-height:var(--lh-14);font-weight:var(--peso-normal);box-shadow:var(--sombra-2);pointer-events:none}
+.p-menu-baixo{margin-bottom:var(--e-2)}
+.p-vazio-grande{display:flex;flex-direction:column;align-items:center;gap:var(--e-3);padding:var(--e-8) var(--e-4);text-align:center;color:var(--cor-texto-2)}
+.pv-tabela td{vertical-align:top}
+.pv-tabela input{width:7rem}
+.pv-aviso{margin-top:var(--e-1)}
+.pv-hist li{font-size:var(--fs-14)}

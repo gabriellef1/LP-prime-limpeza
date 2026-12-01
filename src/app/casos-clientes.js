@@ -3,6 +3,7 @@
 // criar_cliente_interno, lgpd_lista, lgpd_acao, salvar_config_clientes). As regras puras vêm de src/domain/clientes.js.
 import { ErroNegocio } from '../domain/modelo.js';
 import { situacaoRecuperacao, PRAZOS_RECUPERACAO_PADRAO, normalizarBusca } from '../domain/clientes.js';
+import { registrarHistorico } from './casos-prazos.js';
 
 const TODOS = null;
 const exigirPrime = (sessao) => { if (sessao?.ator !== 'prime') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a Prime'); };
@@ -217,8 +218,13 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
       const ok = chaveCfg === 'recuperacao' ? Number.isInteger(valor?.horasDisponivel) && valor.horasDisponivel >= 1 && valor.horasDisponivel <= 72 && Number.isInteger(valor?.diasArquivar) && valor.diasArquivar >= 1 && valor.diasArquivar <= 365
         : chaveCfg === 'lgpd' ? Number.isInteger(valor?.diasPrazo) && valor.diasPrazo >= 1 && valor.diasPrazo <= 90 && Number.isInteger(valor?.diasAviso) && valor.diasAviso >= 0 && valor.diasAviso <= 30 : false;
       if (!ok) throw new ErroNegocio('DADOS_INVALIDOS', 'Prazos inválidos');
-      await repo.transacao(TODOS, (tx) => tx.put('configClientes', { chave: chaveCfg, valor, atualizadoEm: agoraISO() }));
-      return valor;
+      // mescla (como o banco): gravar os prazos gerais não apaga o prazo por tipo de pedido de dados
+      return repo.transacao(TODOS, async (tx) => {
+        const antigo = await config(tx, chaveCfg); const novo = { ...antigo, ...valor };
+        await registrarHistorico(tx, { base: `config_clientes.${chaveCfg}`, antigo, novo, sessao, agoraISO, gerarId });
+        await tx.put('configClientes', { chave: chaveCfg, valor: novo, atualizadoEm: agoraISO() });
+        return novo;
+      });
     },
 
     // ---------------------------------------------------------------- 04: LGPD (no mock não há pedidos do titular: lista vazia)

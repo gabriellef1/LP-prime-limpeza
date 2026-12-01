@@ -60,5 +60,8 @@ export const STORES = {
   aceitesLink: { chave: 'id', indices: ['pedidoId'] },
   // fechamento: anexos (fotos da reclamação, contrato, NF, comprovante); o arquivo fica em arquivos ('anexo:<id>')
   anexos: { chave: 'id', indices: [] },
+  // rodada 30/11: Configurações da Prime (validade do pacote, adicional de alimentação) e o histórico de toda configuração
+  configPrime: { chave: 'chave', indices: [] },
+  configHistorico: { chave: 'id', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);
