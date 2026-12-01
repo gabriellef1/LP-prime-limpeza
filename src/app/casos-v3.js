@@ -109,7 +109,8 @@ export function criarCasosV3({ repo, idem, agoraISO, hojeSP, gerarId, bytesAleat
       }));
     },
 
-    async conteudoAgendamento() { return structuredClone(conteudo()); },
+    // rodada 30/11 (item 8): a validade do pacote configurada vai junto (como conteudo_agendamento no banco)
+    async conteudoAgendamento() { const v = await repo.leitura(null, async (tx) => (await tx.get('configPrime', 'prime'))?.valor?.pacoteValidadeDias ?? 31).catch(() => 31); return { ...structuredClone(conteudo()), pacoteValidadeDias: v }; },
 
     /** Cotação da revisão (itens 35 e 49): mesma regra de public.cotar_v3. */
     async cotarV3(dados = {}, { sessao } = {}) {

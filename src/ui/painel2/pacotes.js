@@ -240,6 +240,8 @@ export async function paginaPacote(alvo, id, ctx) {
   const per = el('div', { class: 'pc-dupla' }, [
     el('div', { class: 'u-col' }, [el('b', { class: 'pc-grande', text: periodoTxt(p) }), el('span', { text: `${p.contratadas} diárias · ${p.cargaMista ? 'carga mista' : horas(p.cargaMinutos)}` }),
       el('span', { text: `${p.realizadas} realizadas · ${p.restantes} restantes` }), progresso(j),
+      // item 8 (complemento 1): validade de 31 dias (configurável) a partir da primeira diária, com prorrogação autorizada
+      linhaValidade(j, admin, recarregar),
       el('span', {}, [icone('pessoa', { pequeno: true }), ` Profissional: ${j.profissional.nome || MODO_PROF[j.profissional.modo]}`, j.profissional.modo === 'fixa' ? el('span', { class: 'selo selo-atencao', text: 'Fixa' }) : null])]),
     el('div', { class: 'u-col' }, [
       el('div', { class: 'pc-lin' }, [el('span', { text: 'Valor bruto' }), el('b', { text: formatarBRL(f.brutoCentavos) })]),
@@ -315,7 +317,7 @@ export async function paginaPacote(alvo, id, ctx) {
   trocar(alvo, el('p', { class: 'pf-trilha' }, [el('a', { class: 'p-link', href: url('painel/', { tela: 'pacotes' }), text: 'Pacotes' }), ' › Detalhes do pacote']),
     el('div', { class: 'p-bloco p-bloco-solto pc-pagina' }, [ident, sec('Período e Financeiro', 'calendario', per), prog, el('div', { class: 'pc-dupla' }, [fat, el('div', { class: 'u-col' }, [cob, ren])]), hist]));
 }
-const ROT_EVENTO = { cobranca_enviada: 'Cobrança enviada', cobranca_programada: 'Envio de cobrança programado', vencimento_alterado: 'Vencimento alterado', conferencia_enviada: 'Programação enviada para conferência',
+const ROT_EVENTO = { validade_prorrogada: 'Validade prorrogada', cobranca_enviada: 'Cobrança enviada', cobranca_programada: 'Envio de cobrança programado', vencimento_alterado: 'Vencimento alterado', conferencia_enviada: 'Programação enviada para conferência',
   contador_encaminhado: 'Dados encaminhados ao contador', nf_registrada: 'NF registrada', nf_enviada: 'NF enviada', renovacao: 'Renovação atualizada', renovado: 'Pacote renovado', criado_por_renovacao: 'Criado por renovação', renovacao_falhou: 'Renovação automática não gerada' };
 
 function previaConferencia(j, texto, versao, depois) {
@@ -340,6 +342,24 @@ function programarEnvio(j, g, depois) {
   const d = el('input', { type: 'date' }); const erro = el('p', { class: 'p-erro', role: 'alert', hidden: true });
   modal({ titulo: 'Programar envio da cobrança', corpo: el('div', { class: 'u-col' }, [el('label', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Data do envio' }), d]), el('p', { class: 'p-sec', text: 'O vencimento não muda.' }), erro]),
     botoes: (fechar) => [botao('Cancelar', { aoClicar: () => fechar() }), botao('Programar', { tom: 'primario', aoClicar: async () => { try { await acaoPacote(j.id, { acao: 'programar_cobranca', pagamentoId: g.id, data: d.value }); fechar(); depois(); } catch (e) { erro.textContent = mensagemErro(e); erro.hidden = false; } } })] });
+}
+function linhaValidade(j, admin, depois) {
+  const v = j.validade;
+  if (!v || !v.ate) return el('span', { class: 'p-sec', dataset: { validade: '' }, text: 'Validade: começa na primeira diária agendada' });
+  return el('span', { class: 'u-fila', dataset: { validade: v.ate } }, [
+    icone('calendario', { pequeno: true }),
+    el('span', { text: ` Validade até ${formatarData(v.ate)}${v.prorrogadaAte ? ' (prorrogada)' : ` (${v.dias} dias corridos da primeira diária, ${formatarData(v.inicio)})`}` }),
+    v.foraDaValidade ? el('span', { class: 'selo selo-erro', text: `${v.foraDaValidade} ${v.foraDaValidade === 1 ? 'diária fora' : 'diárias fora'} da validade` }) : null,
+    admin ? botao('Prorrogar validade', { ic: 'calendario', aoClicar: () => prorrogarValidade(j, depois) }) : null,
+  ]);
+}
+function prorrogarValidade(j, depois) {
+  const d = el('input', { type: 'date', id: 'pv-validade-ate' }); const m = el('input', { maxlength: '300', id: 'pv-validade-motivo' }); const erro = el('p', { class: 'p-erro', role: 'alert', hidden: true });
+  const c = (r, i) => el('label', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: r }), i]);
+  modal({ titulo: 'Prorrogar validade do pacote', corpo: el('div', { class: 'u-col' }, [el('p', { text: `Validade atual: até ${formatarData(j.validade.ate)}. A prorrogação fica no histórico do pacote.` }), c('Nova data de validade', d), c('Motivo', m), erro]),
+    botoes: (fechar) => [botao('Cancelar', { aoClicar: () => fechar() }), botao('Prorrogar', { tom: 'primario', aoClicar: async () => {
+      try { await acaoPacote(j.id, { acao: 'prorrogar_validade', ate: d.value, motivo: m.value }); fechar(); depois?.(); } catch (e) { erro.textContent = mensagemErro(e); erro.hidden = false; }
+    } })] });
 }
 function alterarVencimento(j, g, depois) {
   const d = el('input', { type: 'date', value: g.venceEm || '' }); const m = el('input', { maxlength: '300' }); const erro = el('p', { class: 'p-erro', role: 'alert', hidden: true });

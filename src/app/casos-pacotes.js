@@ -3,7 +3,7 @@
 // O pacote é o pedido de modalidade pacote; as cobranças são as de sempre (store pagamentos). Regras puras em
 // src/domain/pacotes.js; rateio em src/domain/rateio.js.
 import { ErroNegocio } from '../domain/modelo.js';
-import { codigoPacote, datasRecorrencia, modeloRecorrencia, proximoCiclo } from '../domain/pacotes.js';
+import { codigoPacote, datasRecorrencia, modeloRecorrencia, proximoCiclo, validadePacote } from '../domain/pacotes.js';
 import { descontoQuantidade } from '../domain/agendamento-v3.js';
 import { valoresPedido } from './casos-perfil.js';
 import { normalizarBusca } from '../domain/clientes.js';
@@ -27,6 +27,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
       GE: Object.fromEntries(gest.map((g) => [g.pedidoId, g])), V: por(vincs, 'pedidoId'), E: por(evs, 'pedidoId'), U: Object.fromEntries(usos.map((u) => [u.pedidoId, u])),
       alts: await tx.todos('alertasCliente'), cfgP: (await tx.get('configPacotes', 'pacotes'))?.valor || CFG_PADRAO,
       // rodada 30/11 (item 6): recebido parcialmente por cobrança
+      cfgPrime: (await tx.get('configPrime', 'prime'))?.valor || { pacoteValidadeDias: 31 },
       REC: (await tx.todos('recebimentosParciais')).reduce((m, r) => { m[r.pagamentoId] = (m[r.pagamentoId] || 0) + r.valorCentavos; return m; }, {}) };
   }
   function pacoteJ(p, b, hoje) {
@@ -79,6 +80,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
           inicio: (b.A.get(prox2.id) || []).map((a) => a.data).sort()[0] || null, fim: (b.A.get(prox2.id) || []).map((a) => a.data).sort().at(-1) || null } : null,
         anterior: ant ? { id: ant.id, codigo: codigoPacote(ant.numeroSolicitacao) } : null },
       conferencia: g.conferencia || {}, criadoEm: p.criadoEm || null,
+      validade: validadePacote({ inicio: g.validadeInicio || null, dias: b.cfgPrime.pacoteValidadeDias ?? 31, prorrogadaAte: g.validadeProrrogadaAte || null, datas }),
     };
   }
   async function evento(tx, pedidoId, tipo, dados, sessao, origem = 'equipe') {
@@ -236,6 +238,19 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
             if (dados.situacao && !['a_confirmar', 'aguardando', 'atendimento_solicitado', 'confirmada', 'pausada', 'nao_renovado'].includes(dados.situacao)) throw new ErroNegocio('DADOS_INVALIDOS', 'Situação inválida');
             await tx.put('pacotesGestao', { ...g, renovacaoModo: dados.modo || g.renovacaoModo || 'manual', renovacaoSituacao: dados.situacao || g.renovacaoSituacao || null, renovacaoObs: String(dados.obs || '').trim().slice(0, 500) || g.renovacaoObs || null });
             await evento(tx, pe.id, 'renovacao', { modo: dados.modo || null, situacao: dados.situacao || null, canal: dados.canal || null }, sessao); break;
+          case 'prorrogar_validade': {
+            // item 8 (complemento 1): prorrogação autorizada, só administração, com nova data, motivo e histórico
+            exigirAdmin(sessao);
+            if (!dados.ate) throw new ErroNegocio('DADOS_INVALIDOS', 'Informe a nova data de validade');
+            if (String(dados.motivo || '').trim().length < 3) throw new ErroNegocio('DADOS_INVALIDOS', 'Informe o motivo da prorrogação');
+            const datasV = (await tx.por('atendimentos', 'pedidoId', pe.id)).filter((a) => a.status !== 'cancelado').map((a) => a.data);
+            const cfgPr = (await tx.get('configPrime', 'prime'))?.valor || { pacoteValidadeDias: 31 };
+            const v = validadePacote({ inicio: g.validadeInicio || null, dias: cfgPr.pacoteValidadeDias ?? 31, prorrogadaAte: g.validadeProrrogadaAte || null, datas: datasV });
+            if (!v.ate) throw new ErroNegocio('CONDICAO_NAO_ATENDIDA', 'A validade começa na primeira diária: este pacote ainda não tem diária agendada.');
+            if (dados.ate <= v.ate) throw new ErroNegocio('DADOS_INVALIDOS', 'A nova data precisa ser depois da validade atual');
+            await tx.put('pacotesGestao', { ...g, validadeProrrogadaAte: dados.ate });
+            await evento(tx, pe.id, 'validade_prorrogada', { de: v.ate, para: dados.ate, motivo: String(dados.motivo).trim().slice(0, 300) }, sessao); break;
+          }
           default: throw new ErroNegocio('DADOS_INVALIDOS', 'Ação desconhecida');
         }
         return { ok: true };

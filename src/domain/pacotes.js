@@ -105,3 +105,16 @@ export const COBRANCA_NF = {
   a_enviar: 'Cobrança a enviar', programada: 'Cobrança programada', enviada: 'Cobrança enviada', atraso: 'Pagamento em atraso',
   nf_a_emitir: 'NF a emitir', nf_pendente_envio: 'NF pendente de envio', nf_enviada: 'NF enviada', sem_pendencias: 'Sem pendências',
 };
+
+/**
+ * Rodada 30/11 (item 8, complemento 1): validade do pacote. 31 dias corridos (configurável) contados da primeira diária
+ * quando o pacote foi montado (inicio = âncora; remarcar a primeira diária não move); prorrogação autorizada substitui o
+ * fim. Sem diária: sem validade ainda. Igual a privado.pacote_validade. datas = diárias não canceladas (AAAA-MM-DD).
+ */
+export function validadePacote({ inicio = null, dias = 31, prorrogadaAte = null, datas = [] }) {
+  const ini = inicio || [...datas].sort()[0] || null;
+  if (!ini) return { inicio: null, dias, ate: null, prorrogadaAte, foraDaValidade: 0 };
+  const d = new Date(`${ini}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + dias);
+  const ate = prorrogadaAte || d.toISOString().slice(0, 10);
+  return { inicio: ini, dias, ate, prorrogadaAte, foraDaValidade: datas.filter((x) => x > ate).length };
+}

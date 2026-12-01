@@ -1,5 +1,5 @@
 // Etapa 5, datas e horário (itens 23 a 28 + definitivo 6.4, 16.1 e resposta 3 da Isa), na mesma tela.
-// - Definitivo: frequência do pacote só Semanal e Datas avulsas (visual-18), com o aviso da validade de 30 dias corridos a
+// - Definitivo: frequência do pacote só Semanal e Datas avulsas (visual-18), com o aviso da validade de 31 dias corridos (configurável) a
 //   partir da primeira diária; datas fora da validade ficam indisponíveis (riscadas) no calendário. Hoje pode ser escolhido
 //   (16.1), só com horários que ainda não passaram, e a tela deixa claro que é uma solicitação sujeita à análise.
 // - Avulsa: uma data. Mais de uma profissional: uma data + quantas profissionais. Pacote: frequência (semanal, quinzenal,
@@ -14,7 +14,7 @@ import { el, trocar, svg, cardsEscolha, contador, moldura, confirmar } from './u
 import { criarCalendario } from '../../calendario.js';
 import { seletorHorario } from './seletor-horario.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
-import { T3 } from '../../../config/agendamento-v3.js';
+import { T3, validadePacoteDias } from '../../../config/agendamento-v3.js';
 import { regrasAgenda } from '../../../domain/agenda.js';
 import { gerarOcorrencias, somarDias, formatarDataCurta, formatarData, proximoPermitido, diferencaDias } from '../../../domain/calendario.js';
 import { horariosSolicitaveis, ehFeriado, ehSabado, motivoDataV3 } from '../../../domain/agendamento-v3.js';
@@ -22,7 +22,7 @@ import { estado, salvar } from './estado.js';
 
 const ICONE_LIXEIRA = iconeHTML('lixeira');
 const LIMITE = CFG.PRECOS.v3.limites;
-const VALIDADE = CFG.PRECOS.v3.pacote?.validadeDias ?? 30;
+const VALIDADE = () => validadePacoteDias(); // configurada (Configurações da Prime), padrão 31
 const FREQS = CFG.PRECOS.v3.pacote?.frequencias || ['semanal', 'datas'];
 const motivoDataIndisponivel = (d, hoje, cfg) => motivoDataV3(d, hoje, cfg);
 
@@ -30,7 +30,7 @@ const motivoDataIndisponivel = (d, hoje, cfg) => motivoDataV3(d, hoje, cfg);
 export function foraDaValidade(d, datas) {
   if (!datas.length) return false;
   const ord = [...datas].sort();
-  return diferencaDias(ord[0], d) > VALIDADE || diferencaDias(d, ord.at(-1)) > VALIDADE;
+  return diferencaDias(ord[0], d) > VALIDADE() || diferencaDias(d, ord.at(-1)) > VALIDADE();
 }
 
 /** Horários que ainda podem ser pedidos nesta data (16.1): ctx.quando() traz {hoje, agora} no fuso de São Paulo. */
@@ -56,7 +56,7 @@ function ocorrencias(primeira, freq, n, hoje) {
   }
   try {
     return gerarOcorrencias({ frequencia: freq, quantidade: n, primeiraData: primeira }, regrasAgenda(CFG)).map((o) => o.data)
-      .filter((d) => !motivoDataIndisponivel(d, hoje, CFG) && diferencaDias(primeira, d) <= VALIDADE);
+      .filter((d) => !motivoDataIndisponivel(d, hoje, CFG) && diferencaDias(primeira, d) <= VALIDADE());
   } catch { return [primeira]; }
 }
 
@@ -75,7 +75,7 @@ export function faltaDatas(ctx) {
   if (r.modalidade === 'pacote') {
     if (!FREQS.includes(r.frequencia)) return 'Escolha a frequência';
     if (ds.length < 2) return 'Escolha 2 ou mais datas';
-    if (diferencaDias(ds[0], ds.at(-1)) > VALIDADE) return T3.validadePacote;
+    if (diferencaDias(ds[0], ds.at(-1)) > VALIDADE()) return T3.validadePacote;
   } else if (ds.length !== 1) return 'Escolha a data do atendimento';
   const ruim = ds.find((d) => motivoDataIndisponivel(d, ctx.hoje, CFG));
   if (ruim) return `${formatarDataCurta(ruim)}: ${motivoDataIndisponivel(ruim, ctx.hoje, CFG)}`;

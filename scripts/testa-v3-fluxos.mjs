@@ -289,15 +289,15 @@ t.teste('6.4: pacote de 5 em duas etapas: a 2ª parcela é gerada e vence antes 
   assert.equal(m2.venceEm < DATAS5[2] && m2.venceEm > DATAS5[1], true, 'entre a 2ª e a 3ª diária');
 });
 
-t.teste('F1 e 6.4 no envio: quinzenal, mensal, pacote sem forma de pagamento e datas fora dos 30 dias são recusados', async () => {
+t.teste('F1 e 6.4 no envio: quinzenal, mensal, pacote sem forma de pagamento e datas fora dos 31 dias (complemento 1, 30/11) são recusados', async () => {
   const a = montarAmbiente(AGORA);
   const { ticket } = await novoCliente(a);
   const cot = (pedido) => a.casos.cotarV3({ ticket, pedido, enderecosNovos: { 'novo:0': { ...END, uso: 'salvar' } } });
   for (const frequencia of ['quinzenal', 'mensal']) await lancaCodigo(() => cot(PACOTE(2, { frequencia })), 'DADOS_INVALIDOS');
   await lancaCodigo(() => cot(PACOTE(2, { pagamentoPacote: undefined })), 'DADOS_INVALIDOS');
-  const fora = PACOTE(2, { frequencia: 'datas' }); fora.atendimentos[1] = AT('2026-11-06'); // 31 dias depois de 06/10
+  const fora = PACOTE(2, { frequencia: 'datas' }); fora.atendimentos[1] = AT('2026-11-07'); // 32 dias depois de 06/10
   await lancaCodigo(() => cot(fora), 'DADOS_INVALIDOS');
-  const dentro = PACOTE(2, { frequencia: 'datas' }); dentro.atendimentos[1] = AT('2026-11-05'); // 30 dias
+  const dentro = PACOTE(2, { frequencia: 'datas' }); dentro.atendimentos[1] = AT('2026-11-06'); // 31 dias
   assert.equal((await cot(dentro)).atendimentos.length, 2);
 });
 
