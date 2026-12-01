@@ -10,6 +10,7 @@ import { formatarBRL } from '../../domain/dinheiro.js';
 import { SERVICOS_AGENDAMENTO as SERVICOS } from '../../config/agendamento.js';
 import { icone, ICONE_SERVICO } from './icones.js';
 import { botao, zap, esqueleto, vazio, modal, erroBloco, guardado, fotoUrl } from './componentes.js';
+import { gerarCsv, baixarCsv } from '../../domain/csv.js';
 import { alertasCliente, gerirAlertas, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 import { abrirFichaCliente } from '../paginas/painel-v3.js';
 import { pacotesDaCliente } from './pacotes.js';
@@ -228,7 +229,9 @@ async function atendimentos(corpo, clienteId) {
     const i = r.indicadores;
     const de = el('input', { type: 'date', value: est.f.de || '', 'aria-label': 'De' }); de.addEventListener('change', () => muda('de', de.value));
     const ate = el('input', { type: 'date', value: est.f.ate || '', 'aria-label': 'Até' }); ate.addEventListener('change', () => muda('ate', ate.value));
-    const barra = el('div', { class: 'cl-barra pf-barra' }, [
+    // rodada 30/11 (perfil-2 da Isa): os filtros ficam atrás do botão Filtros (abertos quando há filtro em uso)
+    const filtrosEmUso = Object.entries(est.f).some(([k, v]) => v && k !== 'situacao');
+    const barra = el('div', { class: 'cl-barra pf-barra', id: 'pf-at-filtros', hidden: !filtrosEmUso && !est.filtrosAbertos }, [
       el('label', { class: 'u-lin' }, ['Período ', de, ' a ', ate]),
       seletor('Profissional', est.f.profissional, r.opcoes.profissionais.map((x) => [x.id, x.nome]), (v) => muda('profissional', v)),
       seletor('Imóvel', est.f.imovel, r.opcoes.imoveis.map((x) => [x.id, x.nome]), (v) => muda('imovel', v)),
@@ -247,26 +250,37 @@ async function atendimentos(corpo, clienteId) {
       return el('tr', { class: 'p-lin', dataset: { atendimento: a.id, situacao: a.situacao } }, [
         el('td', {}, [el('b', { text: formatarData(a.data) }), el('span', { class: 'p-sec', text: ` ${diaSemana(a.data)}${a.horaInicio ? ` · ${a.horaInicio}` : ''}` })]),
         el('td', {}, [icone(ICONE_SERVICO[a.servico] || 'casa', { pequeno: true }), ` ${nomeServ(a.servico)}`]),
-        el('td', {}, [a.profissional ? el('span', { class: 'pf-prof' }, [(a.foto ? el('img', { class: 'pf-mini pf-foto', src: fotoUrl(a.foto), alt: '', width: '28', height: '28', loading: 'lazy', decoding: 'async' }) : el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(a.profissional) })), ` ${a.profissional}`]) : el('span', { class: 'p-sec', text: 'Sem profissional' })]),
-        el('td', { class: 'p-num', text: horas(a.duracaoMinutos) }),
         el('td', {}, [el('span', { text: a.imovel || '—' }), a.cidade ? el('small', { class: 'p-sec', text: ` ${a.cidade}` }) : null]),
+        el('td', { class: 'p-num', text: horas(a.duracaoMinutos) }),
+        el('td', {}, [a.profissional ? el('span', { class: 'pf-prof' }, [(a.foto ? el('img', { class: 'pf-mini pf-foto', src: fotoUrl(a.foto), alt: '', width: '28', height: '28', loading: 'lazy', decoding: 'async' }) : el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(a.profissional) })), ` ${a.profissional}`]) : el('span', { class: 'p-sec', text: 'Sem profissional' })]),
         el('td', { class: 'p-num' }, [el('span', { text: a.valorCentavos == null ? '—' : formatarBRL(a.valorCentavos) }), a.modalidade === 'pacote' ? el('small', { class: 'p-sec', text: ' proporcional' }) : null]),
         el('td', {}, [pag]),
         el('td', {}, [a.avaliacao === 'recebida' ? el('span', {}, [icone('estrela', { pequeno: true }), ` ${String(a.nota).replace('.', ',')}`]) : el('span', { class: 'p-sec', text: a.avaliacao === 'nao_respondida' ? 'Não respondida' : '—' }),
           a.reclamacao ? el('span', { class: 'selo selo-erro pf-recl', title: 'Tem reclamação registrada' }, [icone('aviso', { pequeno: true })]) : null]),
         el('td', {}, [el('span', { class: `selo ${stc}`, text: st })]),
-        el('td', {}, [menuAcoes(`Atendimento de ${formatarData(a.data)}`, [
+        // perfil-2: botão de visualizar na linha, antes do menu
+        el('td', {}, [el('a', { class: 'btn btn-p btn-secundario btn-icone', href: url('painel/', { tela: 'agenda', data: a.data, atendimento: a.id }), 'aria-label': `Ver o atendimento de ${formatarData(a.data)}`, title: 'Ver detalhamento' }, [icone('olho', { pequeno: true })]), menuAcoes(`Atendimento de ${formatarData(a.data)}`, [
           ['Ver detalhamento', () => { location.href = url('painel/', { tela: 'agenda', data: a.data, atendimento: a.id }); }],
           ['Ver cobrança', () => verCobranca(a)],
           ['Abrir solicitação', () => { location.href = url('painel/', { tela: 'solicitacoes', estado: 'todas', pedido: a.pedidoId }); }],
         ])]),
       ]);
     });
+    const filtrosBtn = botao(`Filtros${filtrosEmUso ? ' (em uso)' : ''}`, { ic: 'filtro', aoClicar: () => { est.filtrosAbertos = barra.hidden; barra.hidden = !barra.hidden; filtrosBtn.setAttribute('aria-expanded', String(!barra.hidden)); } });
+    filtrosBtn.setAttribute('aria-controls', 'pf-at-filtros'); filtrosBtn.setAttribute('aria-expanded', String(!barra.hidden));
+    // busca na página atual (como "Buscar atendimento..." da imagem): esconde as linhas que não batem
+    const busca = el('input', { type: 'search', class: 'pf-busca-at', placeholder: 'Buscar atendimento…', 'aria-label': 'Buscar atendimento' });
+    busca.addEventListener('input', () => { const t = busca.value.trim().toLowerCase(); for (const tr of corpo.querySelectorAll('tr[data-atendimento]')) tr.hidden = !!t && !tr.textContent.toLowerCase().includes(t); });
     trocar(corpo, el('section', { class: 'p-bloco p-bloco-solto' }, [
-      el('div', { class: 'u-entre' }, [el('h2', {}, [icone('agenda'), ' Atendimentos'])]),
-      el('div', { class: 'pf-chips', role: 'group', 'aria-label': 'Situação' }, [chip('', 'Todos', i.todos, 'agenda'), chip('concluido', 'Concluídos', i.concluidos, 'ok'), chip('reagendado', 'Reagendados', i.reagendados, 'recarregar'), chip('cancelado', 'Cancelados', i.cancelados, 'erro')]),
+      el('div', { class: 'u-entre' }, [el('h2', {}, [icone('agenda'), ' Atendimentos']), el('div', { class: 'u-fila' }, [
+        botao('Exportar', { ic: 'baixar', aoClicar: () => baixarCsv(`atendimentos-${clienteId.slice(0, 8)}.csv`, gerarCsv([{ titulo: 'Data', campo: 'data', tipo: 'data' }, { titulo: 'Serviço', campo: 'servico' }, { titulo: 'Imóvel', campo: 'imovel' },
+          { titulo: 'Carga (min)', campo: 'duracaoMinutos', tipo: 'numero' }, { titulo: 'Profissional', campo: 'profissional' }, { titulo: 'Valor', campo: 'valor' }, { titulo: 'Pagamento', campo: 'pagamento' }, { titulo: 'Situação', campo: 'situacao' }],
+          r.itens.map((a) => ({ ...a, servico: nomeServ(a.servico), valor: a.valorCentavos == null ? '' : formatarBRL(a.valorCentavos) })))) }),
+        filtrosBtn])]),
+      el('div', { class: 'u-entre pf-chips-linha' }, [el('div', { class: 'pf-chips', role: 'group', 'aria-label': 'Situação' }, [chip('', 'Todos', i.todos, 'agenda'),
+        chip('agendado', 'Agendados', Math.max(i.todos - i.concluidos - i.reagendados - i.cancelados, 0), 'calendario'), chip('concluido', 'Concluídos', i.concluidos, 'ok'), chip('reagendado', 'Reagendados', i.reagendados, 'recarregar'), chip('cancelado', 'Cancelados', i.cancelados, 'erro')]), busca]),
       barra,
-      tabela(['Data', 'Serviço', 'Profissional', 'Carga horária', 'Imóvel', 'Valor', 'Pagamento', 'Avaliação', 'Situação', 'Ações'], linhas, { rotulo: 'Atendimentos da cliente', vazioTexto: 'Nenhum atendimento com esses filtros.' }),
+      tabela(['Data', 'Serviço', 'Imóvel', 'Carga', 'Profissional', 'Valor', 'Pagamento', 'Avaliação', 'Situação', 'Ações'], linhas, { rotulo: 'Atendimentos da cliente', vazioTexto: 'Nenhum atendimento com esses filtros.' }),
       r.total ? paginacao({ total: r.total, pagina: est.pagina, limite: est.tamanho, rotulo: 'atendimentos', aoMudar: (m) => { if (m.limite) { est.tamanho = m.limite; guardado.gravar('perfil.tamanho', String(m.limite)); } est.pagina = m.pagina; carregar(); } }) : null,
     ]));
   }

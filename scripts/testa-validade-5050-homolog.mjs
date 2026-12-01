@@ -103,6 +103,13 @@ t.teste('50/50: remarcar recalcula a 2ª parcela; a 2ª metade só sai com a 2ª
   assert.deepEqual(await status(), ['confirmado', 'confirmado', 'confirmado', 'confirmado', 'confirmado'], 'quitada, libera a 2ª metade');
 });
 
+t.teste('revisão do GPT: cancelar a primeira diária também não estende a validade', async () => {
+  const x = await pacote([2, 9, 16]);
+  const ate = (await validadeSql(x.pedido)).ate;
+  await sql("update public.atendimentos set status = 'cancelado' where id = $1", [x.ats[0]]);
+  assert.equal((await validadeSql(x.pedido)).ate, ate);
+});
+
 await t.fim();
 await padrao();
 await sql("delete from public.config_historico where chave = 'config_prime.pacoteValidadeDias' and em > now() - interval '15 minutes'");

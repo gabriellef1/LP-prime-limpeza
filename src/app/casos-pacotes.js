@@ -45,7 +45,9 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     const janela = b.cfgP.cobrancaJanelaDias ?? 7;
     const rec = (x) => (ABERTO.includes(x.status) ? b.REC?.[x.id] || 0 : 0);
     const saldo = (x) => (ABERTO.includes(x.status) ? Math.max((x.valorCentavos || 0) - rec(x), 0) : 0);
-    const grupo = (x) => grupoCobranca({ status: x.status, venceEm: x.venceEm || null, envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, saldoCentavos: saldo(x) }, hoje, janela);
+    // revisão do GPT: pacote faturado sem NF não vai pra "A enviar" (o envio só depois da NF), igual a privado.grupo_cobranca_nf
+    const aguardaNf = !!p.faturamento && !g.nf?.numero;
+    const grupo = (x) => { const r = grupoCobranca({ status: x.status, venceEm: x.venceEm || null, envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, saldoCentavos: saldo(x) }, hoje, janela); return r === 'a_enviar' && aguardaNf ? null : r; };
     const pago = soma((x) => x.status === 'confirmado') + pags.reduce((s, x) => s + rec(x), 0); const pend = pags.reduce((s, x) => s + saldo(x), 0);
     const venc = pags.filter((x) => grupo(x) === 'atraso').reduce((s, x) => s + saldo(x), 0);
     const bruto = vivas.reduce((s, a) => s + (a.valorDiaCentavos || 0), 0);

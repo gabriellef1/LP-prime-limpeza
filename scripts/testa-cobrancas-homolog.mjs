@@ -105,6 +105,23 @@ t.teste('pagamento parcial: só administração; saldo; mesma chave não duplica
   assert.deepEqual([st2.g, st2.a], ['confirmado', 'confirmado'], 'quitação libera a diária');
 });
 
+t.teste('revisão do GPT: faturado sem NF não vai pra A enviar; cobrança reduzida abaixo do recebido quita e vira crédito (sem saldo negativo)', async () => {
+  const fat = await pedidoFicticio({ vence: 2 });
+  await sql('update public.pedidos set faturamento = true where id = $1', [fat.pedido]);
+  assert.equal((await pacoteJ(fat.pedido)).financeiro.parcelas[0].grupo, null, 'aguardando NF');
+  await sql(`insert into public.pacotes_gestao (pedido_id, nf) values ($1, '{"numero":"123"}') on conflict (pedido_id) do update set nf = '{"numero":"123"}'`, [fat.pedido]);
+  assert.equal((await pacoteJ(fat.pedido)).financeiro.parcelas[0].grupo, 'a_enviar', 'com NF registrada');
+  const x = await pedidoFicticio({ vence: 3, atendimentos: [4, 11], valor: 40000 });
+  assert.equal((await ADM.rpc('registrar_recebimento_parcial', { p_pagamento: x.pagamento, p_dados: { valorCentavos: 35000 }, p_chave: `rp-${randomUUID()}` })).error, null);
+  await sql('update public.pagamentos set valor_centavos = 30000 where id = $1', [x.pagamento]); // ex.: uma diária cancelada
+  const [g] = await sql('select status from public.pagamentos where id = $1', [x.pagamento]);
+  assert.equal(g.status, 'confirmado', 'quitada pelo recebido');
+  const [cr] = await sql("select valor_centavos, sentido, tipo from public.lancamentos_financeiros where pagamento_id = $1", [x.pagamento]);
+  assert.deepEqual([Number(cr.valor_centavos), cr.sentido, cr.tipo], [5000, 'a_favor_cliente', 'credito'], 'excedente vira crédito da cliente');
+  assert.ok((await pacoteJ(x.pedido)).financeiro.saldoCentavos >= 0);
+  assert.deepEqual((await sql('select status from public.atendimentos where pedido_id = $1', [x.pedido])).map((y) => y.status), ['confirmado', 'confirmado']);
+});
+
 await t.fim();
 console.log(`# limpeza: ${await limparFicticios({ soEstaExecucao: true })} usuários fictícios removidos`);
 await fecharSql();

@@ -114,7 +114,7 @@ export async function telaPacotes(alvo, ctx) {
     const filtrosBtn = botao(`Filtros${Object.keys(est.filtros).length ? ` (${Object.keys(est.filtros).length})` : ''}`, { ic: 'filtro', aoClicar: () => abrirFiltros() });
     const ordem = seletor('Ordenar por', est.ordem, [['prioridade', 'Prioridade'], ['cliente', 'Cliente'], ['periodo', 'Período'], ['vencimento', 'Vencimento']], (v) => { est.ordem = v || 'prioridade'; est.pagina = 1; carregar(); });
     const ativos = Object.entries(est.filtros).map(([k, v]) => { const b = el('button', { type: 'button', class: 'selo pc-ativo', 'aria-label': `Remover filtro ${k}` }, [`${ROT_FILTRO[k] || k}: ${v}`, ' ', icone('fechar', { pequeno: true })]); b.addEventListener('click', () => { const f = { ...est.filtros }; delete f[k]; est.filtros = f; guardado.gravar('pacotes.filtros', JSON.stringify(f)); est.pagina = 1; carregar(); }); return b; });
-    const barra = el('div', { class: 'pc-barra-linha' }, [el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Abas' }, [aba('gestao', 'Em gestão', r.contagem.gestao), aba('historico', 'Histórico', r.contagem.historico)]),
+    const barra = el('div', { class: 'pc-barra-linha' }, [el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Abas' }, [aba('gestao', 'Em gestão', r.contagem.gestao), aba('historico', 'Histórico / Finalizados', r.contagem.historico)]),
       el('div', { class: 'u-fila' }, [filtrosBtn, ordem, el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Visualização' }, [vista('cards', 'menu', 'Cards'), vista('tabela', 'documento', 'Tabela')])])]);
     const conteudo = est.aba === 'historico' ? tabelaHistorico(est.itens) : est.vista === 'tabela' ? tabelaPacotes(est.itens, carregar) : cardsPacotes(est.itens, carregar);
     const rodape = est.vista === 'tabela' || est.aba === 'historico'
@@ -168,7 +168,7 @@ function cardsPacotes(itens, depois) {
       el('header', { class: 'pc-card-cab' }, [el('span', { class: 'pc-card-ic', 'aria-hidden': 'true' }, [icone(ICONE_SERVICO[j.servico] || 'casa')]),
         el('div', {}, [el('h3', {}, [el('a', { href: irPacote(j.id), text: j.cliente.razaoSocial || j.cliente.nome })]), el('p', { class: 'p-sec', text: `${j.codigo} · ${nomeServ(j.servico)} · ${j.imoveis} ${j.imoveis === 1 ? 'imóvel' : 'imóveis'}` }),
           j.cliente.alertas?.length ? alertasCliente(j.cliente.alertas, { soIcone: true }) : null]),
-        f.vencidoCentavos > 0 ? el('span', { class: 'selo selo-erro', text: 'Em atraso' }) : seloSitu(j)]),
+        f.vencidoCentavos > 0 ? el('span', { class: 'selo selo-erro', text: 'Em atraso' }) : seloSitu(j), menuPacote(j, depois)]),
       el('div', { class: 'pc-card-corpo' }, [
         el('div', { class: 'pc-col' }, [el('b', {}, [icone('calendario', { pequeno: true }), ' Período']), el('span', { text: periodoTxt(p) }),
           el('span', { class: 'p-sec', text: `Carga: ${p.cargaMista ? 'carga mista' : horas(p.cargaMinutos)}` }), progresso(j),
@@ -186,28 +186,38 @@ function cardsPacotes(itens, depois) {
   }));
 }
 
+function menuPacote(j, depois) {
+  const f = j.financeiro;
+  return menuAcoes(`Pacote ${j.codigo}`, [
+    ['Ver detalhes', () => { location.href = irPacote(j.id); }],
+    f.saldoCentavos ? ['Registrar pagamento', () => registrarPagamento(j, depois)] : null,
+    f.saldoCentavos ? ['Enviar cobrança', () => enviarCobranca(j, depois)] : null,
+    j.renovacao.proximo ? ['Consultar próximo pacote', () => { location.href = irPacote(j.renovacao.proximo.id); }] : null,
+  ]);
+}
+
 function tabelaPacotes(itens, depois) {
   const linhas = itens.map((j) => {
     const f = j.financeiro; const p = j.periodo;
     return el('tr', { class: 'p-lin', dataset: { pacote: j.id } }, [
-      el('td', {}, [el('a', { class: 'cl-nome', href: irPacote(j.id), text: j.cliente.razaoSocial || j.cliente.nome }), el('small', { class: 'cl-ident p-sec', text: `${j.codigo} · ${nomeServ(j.servico)}` })]),
-      el('td', {}, [el('span', { text: periodoTxt(p) }), el('small', { class: 'cl-ident p-sec', text: p.cargaMista ? 'Carga mista' : horas(p.cargaMinutos) })]),
-      el('td', {}, [el('span', { text: `${p.realizadas}/${p.contratadas}` }), el('small', { class: 'cl-ident p-sec', text: p.restantes ? (p.proxima ? `Próxima ${ddmm(p.proxima.data)}` : 'A agendar') : 'Todas realizadas' })]),
-      el('td', { class: 'p-num', text: String(j.imoveis) }),
+      // rodada 30/11 (layout fiel à pacotes-2-tabela.png): imóveis embaixo do cliente; "N de M (x%)" com barra; Financeiro numa coluna só
+      el('td', {}, [el('a', { class: 'cl-nome', href: irPacote(j.id), text: j.cliente.razaoSocial || j.cliente.nome }), el('small', { class: 'cl-ident p-sec', text: `${j.codigo} · ${nomeServ(j.servico)}` }),
+        el('small', { class: 'cl-ident p-sec', text: `${j.imoveis} ${j.imoveis === 1 ? 'imóvel' : 'imóveis'}` })]),
+      el('td', {}, [el('span', { text: periodoTxt(p) }), el('small', { class: 'cl-ident p-sec', text: p.restantes ? (p.proxima ? `Próxima: ${ddmm(p.proxima.data)}` : 'A agendar') : 'Todas realizadas' })]),
+      el('td', {}, [el('span', { text: `${p.realizadas} de ${p.contratadas} (${p.contratadas ? Math.round((p.realizadas / p.contratadas) * 100) : 0}%)` }), progresso(j)]),
       el('td', { text: j.profissional.nome || MODO_PROF[j.profissional.modo] }),
-      el('td', {}, [el('b', { text: formatarBRL(f.totalCentavos) }), el('small', { class: 'cl-ident p-sec', text: f.descontoCentavos ? `Desconto ${formatarBRL(f.descontoCentavos)}` : 'Sem desconto' })]),
-      el('td', {}, [f.vencidoCentavos ? el('span', { class: 'selo selo-erro', text: `Vencido ${formatarBRL(f.vencidoCentavos)}` }) : f.saldoCentavos ? el('span', { class: 'selo selo-atencao', text: `Aberto ${formatarBRL(f.saldoCentavos)}` }) : el('span', { class: 'selo selo-sucesso', text: 'Quitado' })]),
+      el('td', {}, [el('b', { text: formatarBRL(f.totalCentavos) }), el('small', { class: 'cl-ident p-sec', text: `Pago: ${formatarBRL(f.pagoCentavos)}` }), f.vencidoCentavos ? el('span', { class: 'selo selo-erro', text: `Vencido ${formatarBRL(f.vencidoCentavos)}` }) : f.saldoCentavos ? el('span', { class: 'selo selo-atencao', text: `Aberto ${formatarBRL(f.saldoCentavos)}` }) : el('span', { class: 'selo selo-sucesso', text: 'Quitado' })]),
       el('td', { text: cobrancaTxt(j) }),
       el('td', { text: renovTxt(j) }),
-      el('td', {}, [menuAcoes(`Pacote ${j.codigo}`, [
-        ['Ver detalhes', () => { location.href = irPacote(j.id); }],
-        f.saldoCentavos ? ['Registrar pagamento', () => registrarPagamento(j, depois)] : null,
-        f.saldoCentavos ? ['Enviar cobrança', () => enviarCobranca(j, depois)] : null,
-        j.renovacao.proximo ? ['Consultar próximo pacote', () => { location.href = irPacote(j.renovacao.proximo.id); }] : null,
-      ])]),
+      // pacotes-2: ações diretas na linha (reenviar/enviar cobrança, registrar pagamento), ver e "..."
+      el('td', {}, [el('span', { class: 'u-fila pc-acoes-linha' }, [
+        f.saldoCentavos ? botao('Enviar cobrança', { ic: 'enviar', soIcone: true, rotulo: `Enviar cobrança: ${j.codigo}`, aoClicar: () => enviarCobranca(j, depois) }) : null,
+        f.saldoCentavos ? botao('Registrar pagamento', { ic: 'cartao', soIcone: true, rotulo: `Registrar pagamento: ${j.codigo}`, aoClicar: () => registrarPagamento(j, depois) }) : null,
+        el('a', { class: 'btn btn-p btn-secundario btn-icone', href: irPacote(j.id), 'aria-label': `Ver detalhes: ${j.codigo}`, title: 'Ver detalhes' }, [icone('olho', { pequeno: true })]),
+        menuPacote(j, depois)])]),
     ]);
   });
-  return tabela(['Cliente/Pacote', 'Período', 'Atendimentos', 'Imóveis', 'Profissional', 'Valores', 'Pagamento', 'Cobrança/NF', 'Renovação', 'Ações'], linhas, { rotulo: 'Pacotes', vazioTexto: 'Nenhum pacote com esses filtros.' });
+  return tabela(['Cliente/Pacote', 'Período', 'Atendimentos', 'Profissional', 'Financeiro', 'Cobrança/NF', 'Renovação', 'Ações'], linhas, { rotulo: 'Pacotes', vazioTexto: 'Nenhum pacote com esses filtros.' });
 }
 
 function tabelaHistorico(itens) {
@@ -259,7 +269,7 @@ export async function paginaPacote(alvo, id, ctx) {
   const conf = j.conferencia || {};
   const desatualizada = conf.versao && conf.versao !== versao;
   const linhas = j.diarias.map((d) => el('tr', { class: 'p-lin', dataset: { diaria: d.id, status: d.status } }, [
-    el('td', { text: formatarData(d.data) }), el('td', { text: dow(d.data) }), el('td', { text: d.horaInicio ? d.horaInicio.slice(0, 5) : 'A definir' }), el('td', { text: horas(d.duracaoMinutos) }),
+    el('td', { text: `${formatarData(d.data).slice(0, 5)} • ${dow(d.data)}.` }), el('td', { text: d.horaInicio ? d.horaInicio.slice(0, 5) : 'A definir' }), el('td', { text: horas(d.duracaoMinutos) }),
     el('td', {}, [el('button', { type: 'button', class: 'p-link', text: [d.endereco?.logradouro, d.endereco?.bairro].filter(Boolean).join(' - ') || '—', on: { click: () => modal({ titulo: d.endereco?.apelido || 'Endereço', corpo: el('p', { text: [[d.endereco?.logradouro, d.endereco?.numero].filter(Boolean).join(', '), d.endereco?.complemento, d.endereco?.bairro, [d.endereco?.cidade, d.endereco?.uf].filter(Boolean).join('/'), d.endereco?.cep].filter(Boolean).join(' - ') }) }) } })]),
     el('td', { text: d.profissional || 'A definir' }),
     el('td', {}, [el('span', { class: `selo ${['finalizado', 'avaliado'].includes(d.status) ? 'selo-sucesso' : d.status === 'cancelado' ? 'selo-erro' : 'selo-info'}`, text: STATUS_AT[d.status] || d.status }), d.dataOriginal ? el('small', { class: 'cl-ident p-sec', text: `Remarcada de ${ddmm(d.dataOriginal)}` }) : null]),
@@ -268,15 +278,16 @@ export async function paginaPacote(alvo, id, ctx) {
       [360, 480].includes(d.duracaoMinutos) && d.status !== 'cancelado' ? [d.adicionalAlimentacao ? 'Tirar adicional de alimentação' : 'Marcar adicional de alimentação',
         () => executarAcao(null, () => api.marcarAdicionalAlimentacao('diaria', d.id, d.adicionalAlimentacao ? null : true), { sucesso: 'Diária atualizada.', aoSucesso: recarregar })] : null])]),
   ]));
+  const primeiraData = j.diarias.filter((d) => d.status !== 'cancelado').map((d) => d.data).sort()[0];
   const prog = sec('Programação das diárias', 'calendario', [
-    tabela(['Data', 'Dia da semana', 'Horário', 'Carga', 'Rua e bairro', 'Profissional', 'Situação', 'Ações'], linhas, { rotulo: 'Diárias do pacote', vazioTexto: 'Nenhuma diária.' }),
+    tabela(['Data', 'Horário', 'Carga', 'Endereço (para conferência com o cliente)', 'Profissional', 'Status', 'Ações'], linhas, { rotulo: 'Diárias do pacote', vazioTexto: 'Nenhuma diária.' }),
     desatualizada ? el('p', { class: 'alerta alerta-aviso', text: 'A programação mudou depois do último envio para conferência. Há uma versão atualizada para enviar.' }) : null,
     conf.enviadaEm && !desatualizada ? el('p', { class: 'p-sec', text: `Enviada para conferência em ${formatarInstante(conf.enviadaEm)} (${conf.canal}). O envio não é confirmação da cliente.` }) : null,
     el('div', { class: 'u-fila pc-acoes-fim' }, [
       botao('Copiar programação', { ic: 'copiar', aoClicar: async () => { await copiar(texto); } }),
-      botao('Enviar para conferência', { tom: 'primario', ic: 'enviar', aoClicar: () => previaConferencia(j, texto, versao, recarregar) }),
+      botao('Enviar para conferência (cliente)', { tom: 'primario', ic: 'enviar', aoClicar: () => previaConferencia(j, texto, versao, recarregar) }),
     ]),
-  ]);
+  ], primeiraData ? el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'agenda', data: primeiraData }) }, [icone('editar', { pequeno: true }), ' Gerenciar datas']) : null);
   // faturamento/NF, contador e cobrança
   const contador = dadosContador({ cliente: { nome: j.clienteDados.nome, razaoSocial: j.clienteDados.razaoSocial, documento: j.clienteDados.documento }, enderecoFiscal: j.enderecoFiscal, diarias: j.diarias, totalLiquidoCentavos: f.totalCentavos, hoje: ctx.hoje });
   const nfD = j.nfDados || {};
@@ -303,7 +314,12 @@ export async function paginaPacote(alvo, id, ctx) {
       admin ? ['Alterar vencimento', () => alterarVencimento(j, g, recarregar)] : null,
     ]) : g.status === 'informado_pelo_cliente' ? botao('Confirmar recebimento', { aoClicar: () => registrarPagamento({ ...j, financeiro: { ...f, parcelas: [g] } }, recarregar) }) : null,
   ]));
+  const aguardaNf = f.condicao === 'faturamento' && !nfD.numero;
   const cob = sec('Cobrança', 'carteira', [f.parcelas.length ? el('ul', { class: 'p-lista' }, parcelas) : vazio('As cobranças aparecem quando a disponibilidade for confirmada.'),
+    // pacotes-3: Registrar pagamento e Enviar cobrança à vista (enviar fica indisponível até a NF, quando faturado)
+    f.saldoCentavos > 0 ? el('div', { class: 'u-fila pc-acoes-fim' }, [botao('Registrar pagamento', { ic: 'cartao', aoClicar: () => registrarPagamento(j, recarregar) }),
+      aguardaNf ? el('button', { type: 'button', class: 'btn btn-p btn-secundario', disabled: true, title: 'Disponível após a emissão da NF.' }, [icone('enviar', { pequeno: true }), ' Enviar cobrança'])
+        : botao('Enviar cobrança', { ic: 'enviar', aoClicar: () => enviarCobranca(j, recarregar) })]) : null,
     f.condicao === 'faturamento' && !nfD.numero ? el('p', { class: 'p-sec', text: 'Envio da cobrança disponível depois da emissão da NF.' }) : null]);
   // renovação (09)
   const r = j.renovacao;
@@ -312,13 +328,18 @@ export async function paginaPacote(alvo, id, ctx) {
     el('p', { class: 'p-sec', text: `${r.proximo.codigo}: ${r.proximo.diarias} diárias, ${ddmm(r.proximo.inicio)} a ${r.proximo.fim ? formatarData(r.proximo.fim) : '—'}` }),
     el('a', { class: 'btn btn-p btn-secundario', href: irPacote(r.proximo.id) }, [`Consultar próximo pacote (${r.proximo.codigo})`]),
   ] : renovacaoBloco(j, recarregar));
-  const hist = el('details', { class: 'pc-sec pc-hist' }, [el('summary', {}, [icone('historico'), ' Histórico do pacote']),
+  const recentes = j.eventos.slice(0, 3);
+  const histCab = el('div', { class: 'pc-hist-resumo', dataset: { histResumo: '' } }, [
+    el('p', { class: 'p-sec', text: 'Principais ações e tratativas.' }),
+    recentes.length ? el('ul', { class: 'pc-hist-recentes' }, recentes.map((e) => el('li', { text: `${formatarData(String(e.em).slice(0, 10)).slice(0, 5)} – ${ROT_EVENTO[e.tipo] || e.tipo}` }))) : null]);
+  const hist = el('details', { class: 'pc-hist' }, [el('summary', {}, [icone('historico'), ' Histórico do pacote', el('span', { class: 'pc-hist-ver', text: 'Ver histórico completo' })]),
     j.eventos.length || j.historicoPedido.length ? el('ul', { class: 'p-lista' }, [
       ...j.eventos.map((e) => el('li', {}, [el('b', { text: `${formatarInstante(e.em)} · ${ROT_EVENTO[e.tipo] || e.tipo}` }), el('span', { class: 'p-sec', text: ` ${[e.dados?.canal, e.dados?.numero ? `NF ${e.dados.numero}` : null, e.dados?.codigo, e.dados?.motivo].filter(Boolean).join(' · ')} · ${e.porNome || 'Equipe'} (${e.origem})` })])),
       ...j.historicoPedido.slice().reverse().map((h) => el('li', {}, [el('b', { text: `${h.em ? formatarInstante(h.em) : '—'} · ${h.evento || h.para}` }), el('span', { class: 'p-sec', text: ` ${h.ator || ''}` })])),
     ]) : vazio('Nada registrado ainda.')]);
+  const [colPeriodo, colFinanceiro] = [...per.children]; // pega as duas colunas antes de mover (cada uma vira um cartão)
   trocar(alvo, el('p', { class: 'pf-trilha' }, [el('a', { class: 'p-link', href: url('painel/', { tela: 'pacotes' }), text: 'Pacotes' }), ' › Detalhes do pacote']),
-    el('div', { class: 'p-bloco p-bloco-solto pc-pagina' }, [ident, sec('Período e Financeiro', 'calendario', per), prog, el('div', { class: 'pc-dupla' }, [fat, el('div', { class: 'u-col' }, [cob, ren])]), hist]));
+    el('div', { class: 'p-bloco p-bloco-solto pc-pagina' }, [ident, el('div', { class: 'pc-dupla pc-periodo-fin' }, [sec('Período do pacote', 'calendario', colPeriodo), sec('Financeiro', 'carteira', colFinanceiro)]), prog, el('div', { class: 'pc-dupla' }, [fat, el('div', { class: 'u-col' }, [cob, ren])]), el('div', { class: 'pc-sec pc-hist-bloco' }, [hist, histCab])]));
 }
 const ROT_EVENTO = { validade_prorrogada: 'Validade prorrogada', cobranca_enviada: 'Cobrança enviada', cobranca_programada: 'Envio de cobrança programado', vencimento_alterado: 'Vencimento alterado', conferencia_enviada: 'Programação enviada para conferência',
   contador_encaminhado: 'Dados encaminhados ao contador', nf_registrada: 'NF registrada', nf_enviada: 'NF enviada', renovacao: 'Renovação atualizada', renovado: 'Pacote renovado', criado_por_renovacao: 'Criado por renovação', renovacao_falhou: 'Renovação automática não gerada' };

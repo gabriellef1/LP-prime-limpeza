@@ -8,12 +8,13 @@ import { ICONE_CHECK, ICONE_MENOS, ICONE_MAIS, ICONE_FECHAR } from '../../icones
  * Cards de escolha (radio). opcoes: [{valor, titulo, sub, linhas, rodape, icone, selo, desabilitado, extra}] (extra fica fora
  * do label; linhas: textos extras, um por linha; rodape: a condição de pagamento dos cards de modalidade).
  */
-export function cardsEscolha({ nome, legenda, opcoes, valor, aoMudar, colunas = 2, legendaVisivel = true, classe = '' }) {
+export function cardsEscolha({ nome, legenda, opcoes, valor, aoMudar, colunas = 2, legendaVisivel = true, classe = '', apoio = null }) {
   const idErro = `${nome}-erro`;
   const erroEl = el('p', { class: 'erro-campo', id: idErro, 'aria-live': 'polite' });
   const inputs = [];
   const fs = el('fieldset', { class: `cards-escolha col-${colunas} ${classe}`.trim(), dataset: { campo: nome }, 'aria-describedby': idErro }, [
     el('legend', { class: legendaVisivel ? 'pergunta' : 'sr-only', text: legenda }),
+    apoio ? el('p', { class: 'apoio-pergunta', text: apoio }) : null,
     el('div', { class: 'cards' }, opcoes.map((o) => {
       const i = el('input', { type: 'radio', name: nome, value: o.valor, checked: String(valor) === String(o.valor), disabled: !!o.desabilitado });
       i.addEventListener('change', () => { erroEl.textContent = ''; fs.classList.remove('invalido'); aoMudar(o.valor); });

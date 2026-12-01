@@ -72,7 +72,7 @@ t.teste('V2 serviço: "Onde será realizado o atendimento?", cabeçalho novo, "V
   const p = await novaPagina(375);
   await p.goto(URL_V3()); await p.waitForSelector('[data-passo=servico]');
   const corpo = await p.evaluate(() => document.body.innerText);
-  assert.match(corpo, /Onde será realizado o atendimento\?/);
+  assert.match(corpo, /Onde será o atendimento\?[\s\S]*Selecione o tipo de espaço\./); // literais da layout-1 (rodada 30/11)
   // definitivo 1: cabeçalho novo; "Solicite seu atendimento" e "Falta pouco" saem do início
   assert.match(corpo, /Seu atendimento começa aqui\./);
   assert.match(corpo, /Informe os detalhes do serviço, confira seu orçamento e avance para a contratação\./);

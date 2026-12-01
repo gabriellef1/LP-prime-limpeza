@@ -129,6 +129,32 @@ t.teste('E adicional de alimentação: pendência com nome, valor e Pix; OK conf
   assert.deepEqual(p.erros, []);
 });
 
+t.teste('F layout fiel às imagens: perfil (cabeçalho numa linha, Agendados, Filtros recolhidos), pacotes (tabela e detalhes)', async () => {
+  const p = await pagina('painel/?tela=clientes');
+  await p.waitForSelector('table.cl-tabela tbody tr');
+  const id = await p.locator('table.cl-tabela tbody tr').first().getAttribute('data-cliente');
+  await p.goto(`${base}painel/?tela=clientes&cliente=${id}&sec=atendimentos`); await p.waitForSelector('.pf-chips');
+  const [nome, inds, novo] = await Promise.all(['.pf-id', '.pf-inds', '.pf-novo'].map((s) => p.locator(s).evaluate((e) => Math.round(e.getBoundingClientRect().top))));
+  assert.ok(Math.abs(nome - inds) < 40 && Math.abs(inds - novo) < 40, `cabeçalho numa linha: ${nome} ${inds} ${novo}`);
+  assert.equal(await p.locator('#pf-at-filtros').isHidden(), true, 'filtros recolhidos');
+  await p.getByRole('button', { name: /^Filtros/ }).click();
+  assert.equal(await p.locator('#pf-at-filtros').isVisible(), true);
+  await p.getByRole('button', { name: /^Agendados \(/ }).click();
+  await p.waitForFunction(() => /^\s*Agendados/.test(document.querySelector('.pf-chip[aria-pressed=true]')?.innerText || ''));
+  const sits = await p.locator('tr[data-atendimento]').evaluateAll((l) => l.map((x) => x.dataset.situacao));
+  assert.ok(sits.length && sits.every((x) => x === 'agendado'), JSON.stringify(sits));
+  await p.goto(`${base}painel/?tela=pacotes`); await p.evaluate(() => localStorage.setItem('prime.painel.pacotes.vista', 'tabela')); await p.reload();
+  await p.waitForSelector('table tbody tr[data-pacote]');
+  assert.deepEqual(await p.locator('table thead th').allTextContents(), ['Cliente/Pacote', 'Período', 'Atendimentos', 'Profissional', 'Financeiro', 'Cobrança/NF', 'Renovação', 'Ações']);
+  const pid = await p.locator('table tbody tr[data-pacote]').first().getAttribute('data-pacote');
+  await p.goto(`${base}painel/?tela=pacotes&pacote=${pid}`); await p.waitForSelector('.pc-parcela');
+  const secoes = await p.locator('.pc-sec h2').allInnerTexts();
+  assert.ok(secoes.indexOf('Período do pacote') >= 0 && secoes.indexOf('Financeiro') === secoes.indexOf('Período do pacote') + 1, JSON.stringify(secoes));
+  assert.ok(await p.getByRole('button', { name: 'Enviar para conferência (cliente)' }).count());
+  assert.match(await p.locator('[data-hist-resumo]').innerText(), /Principais ações e tratativas\./);
+  assert.deepEqual(p.erros, []);
+});
+
 const falhas = await t.fim();
 await b.close(); await fechar();
 process.exit(falhas ? 1 : 0);

@@ -10,7 +10,8 @@ const exigirPrime = (s) => { if (s?.ator !== 'prime') throw new ErroNegocio('ATO
 const exigirAdmin = (s) => { exigirPrime(s); if (s.papel && s.papel !== 'prime_admin') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a administração'); };
 
 export function situacaoAdicional(x, atendimento) {
-  return x.situacao === 'pendente' && atendimento?.status === 'cancelado' ? 'cancelado' : x.situacao;
+  // pendente de diária cancelada ou de profissional que saiu da diária: não é mais devido (igual aos gatilhos do banco)
+  return x.situacao === 'pendente' && (atendimento?.status === 'cancelado' || atendimento?.diaristaId !== x.diaristaId) ? 'cancelado' : x.situacao;
 }
 
 export function criarCasosAlimentacao({ repo, agoraISO, gerarId }) {
@@ -25,7 +26,7 @@ export function criarCasosAlimentacao({ repo, agoraISO, gerarId }) {
         for (const a of (await tx.todos('atendimentos')).filter((y) => y.data === data && y.diaristaId && VIVAS.includes(y.status))) {
           const pe = await tx.get('pedidos', a.pedidoId); const c = pe && (await tx.get('clientes', pe.clienteId));
           if (!alimentacaoAplicavel({ duracaoMinutos: a.duracaoMinutos, marcacao: a.adicionalAlimentacao ?? null, regraPacote: pe?.pacote?.adicionalAlimentacao ?? null, regraCliente: c?.adicionalAlimentacao ?? null })) continue;
-          if (existentes.some((x) => x.atendimentoId === a.id && x.diaristaId === a.diaristaId)) continue;
+          if (existentes.some((x) => x.atendimentoId === a.id && (x.diaristaId === a.diaristaId || x.situacao === 'pago'))) continue; // um pagamento por diária
           await tx.put('adicionaisAlimentacao', { id: gerarId(), atendimentoId: a.id, diaristaId: a.diaristaId, data, valorCentavos: valor, situacao: 'pendente', geradoEm: agoraISO() }); n += 1;
         }
         return n;
