@@ -48,19 +48,16 @@ t.teste('lista geral: busca por CPF e telefone sem formatação, 10 campos por l
   assert.equal((await rpc(ATD, 'clientes_lista', { p: { busca: 'Pré Cadastro Fictício' } })).itens.length, 0);
 });
 
-t.teste('14: alertas por escrito na lista; "Não prospectar" só da administração; ocorrência grave não bloqueia; histórico ao retirar', async () => {
-  const neg = await ATD.rpc('definir_alerta_cliente', { p_cliente: S.cid, p_dados: { tipo: 'nao_prospectar', motivo: 'Pediu pra não receber ofertas' }, p_chave: `al-${randomUUID()}` });
-  assert.equal(neg.error?.message, 'ATOR_SEM_PERMISSAO');
+t.teste('14: alertas por escrito na lista; "Não prospectar" também pelo atendimento (resposta 2 da Isa, 30/11); ocorrência grave não bloqueia; histórico ao retirar', async () => {
+  const np = await rpc(ATD, 'definir_alerta_cliente', { p_cliente: S.cid, p_dados: { tipo: 'nao_prospectar', motivo: 'Pediu pra não receber ofertas' }, p_chave: `al-${randomUUID()}` });
   await rpc(ATD, 'definir_alerta_cliente', { p_cliente: S.cid, p_dados: { tipo: 'ocorrencia_grave', motivo: 'Dano relatado em análise' }, p_chave: `al-${randomUUID()}` });
-  const np = await rpc(ADM, 'definir_alerta_cliente', { p_cliente: S.cid, p_dados: { tipo: 'nao_prospectar', motivo: 'Pediu pra não receber ofertas' }, p_chave: `al-${randomUUID()}` });
   const dup = await ADM.rpc('definir_alerta_cliente', { p_cliente: S.cid, p_dados: { tipo: 'nao_prospectar', motivo: 'de novo' }, p_chave: `al-${randomUUID()}` });
   assert.equal(dup.error?.message, 'CONFLITO');
   const l = await rpc(ATD, 'clientes_lista', { p: { busca: S.doc } });
   assert.deepEqual(l.itens[0].alertas.map((a) => a.tipo), ['ocorrencia_grave', 'nao_prospectar']);
   const lote = await rpc(ATD, 'alertas_clientes', { p_ids: [S.cid, S.pre] });
   assert.deepEqual(Object.keys(lote), [S.cid]);
-  assert.equal((await ATD.rpc('retirar_alerta_cliente', { p_id: np.id, p_dados: {}, p_chave: `r-${randomUUID()}` })).error?.message, 'ATOR_SEM_PERMISSAO');
-  await rpc(ADM, 'retirar_alerta_cliente', { p_id: np.id, p_dados: { motivo: 'Voltou a aceitar' }, p_chave: `r-${randomUUID()}` });
+  await rpc(ATD, 'retirar_alerta_cliente', { p_id: np.id, p_dados: { motivo: 'Voltou a aceitar' }, p_chave: `r-${randomUUID()}` });
   const h = await rpc(ATD, 'alertas_do_cliente', { p_cliente: S.cid });
   assert.deepEqual(h.map((a) => [a.tipo, a.ativo]).sort(), [['nao_prospectar', false], ['ocorrencia_grave', true]]);
   assert.ok((await CLI.rpc('alertas_do_cliente', { p_cliente: S.cid })).error, 'cliente não lê alerta interno');
