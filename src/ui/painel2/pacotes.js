@@ -13,6 +13,7 @@ import { icone, ICONE_SERVICO } from './icones.js';
 import { botao, esqueleto, vazio, modal, erroBloco, guardado, confirmar } from './componentes.js';
 import { alertasCliente, indicador, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 import { blocoAnexos } from './anexos.js';
+import { GRUPOS_COBRANCA } from '../../domain/cobrancas.js';
 
 const nomeServ = (s) => SERVICOS[s]?.titulo || (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, ' ') : '—');
 const ddmm = (d) => (d ? formatarData(d).slice(0, 5) : '—');
@@ -100,7 +101,9 @@ export async function telaPacotes(alvo, ctx) {
     const ind = (k, ic, titulo, valor, unidade, sub, tom) => indicador({ ic, titulo, valor, unidade, sub, tom, ativo: est.indicador === k, aoClicar: () => { est.indicador = est.indicador === k ? null : k; est.pagina = 1; carregar(); } });
     const inds = el('section', { class: 'cl-inds pc-inds', 'aria-label': 'Indicadores de pacotes' }, [
       ind('gestao', 'pacote', 'Em gestão', i.gestao, '', 'Pacotes com algo a acompanhar'),
-      ind('cobrar', 'carteira', 'A cobrar', i.cobrar, '', formatarBRL(i.cobrarCentavos)),
+      // item 5 (resposta 4): três grupos separados, cada cobrança num só; "A cobrar" conta só as que precisam ser enviadas agora
+      ind('proximas', 'calendario', 'Próximas cobranças', i.proximas, '', `${formatarBRL(i.proximasCentavos)} · próximos ${i.janelaDias} dias`),
+      ind('cobrar', 'carteira', 'A cobrar', i.cobrar, '', `${formatarBRL(i.cobrarCentavos)} · cobranças a enviar`),
       ind('atraso', 'relogio', 'Em atraso', i.atraso, '', formatarBRL(i.atrasoCentavos), i.atraso ? 'pc-ind-erro' : ''),
       ind('nf', 'documento', 'Faturamento/NF', i.nf, '', 'Notas a emitir ou enviar'),
       ind('renovacoes', 'recarregar', 'Renovações', i.renovacoes, '', `Automáticas: ${i.renovacoesAutomaticas} · Manuais: ${i.renovacoes - i.renovacoesAutomaticas}`),
@@ -284,6 +287,8 @@ export async function paginaPacote(alvo, id, ctx) {
   ]);
   const parcelas = f.parcelas.map((g) => el('li', { class: 'pc-parcela', dataset: { pagamento: g.id } }, [
     el('div', {}, [el('b', { text: `${PARCELA[g.parcela] || g.parcela}: ${formatarBRL(g.valorCentavos)}` }), el('span', { class: 'p-sec', text: ` · vencimento ${g.venceEm ? formatarData(g.venceEm) : '—'}` }),
+      g.grupo ? el('span', { class: `selo pc-grupo ${g.grupo === 'atraso' ? 'selo-erro' : g.grupo === 'a_enviar' ? 'selo-atencao' : 'selo-info'}`, dataset: { grupo: g.grupo }, text: GRUPOS_COBRANCA[g.grupo] }) : null,
+      g.recebidoCentavos ? el('span', { class: 'p-sec', text: ` · recebido ${formatarBRL(g.recebidoCentavos)}, saldo ${formatarBRL(g.saldoCentavos)}` }) : null,
       el('small', { class: 'cl-ident p-sec', text: g.status === 'confirmado' ? `Pago em ${g.confirmadoEm ? formatarInstante(g.confirmadoEm) : '—'}` : g.status === 'informado_pelo_cliente' ? 'Cliente informou pagamento: conferir' : g.enviadoEm ? `Cobrança enviada em ${formatarInstante(g.enviadoEm)}` : g.envioEm ? `Envio programado para ${formatarData(g.envioEm)}` : g.status === 'pendente' ? 'Cobrança ainda não enviada' : g.status })]),
     g.status === 'pendente' ? menuAcoes(`Cobrança ${PARCELA[g.parcela] || ''}`, [
       g.brcode ? ['Copiar Pix', () => { copiar(g.brcode); }] : null,

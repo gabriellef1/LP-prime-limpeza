@@ -65,5 +65,7 @@ export const STORES = {
   configHistorico: { chave: 'id', indices: [] },
   // pedidos de dados (LGPD) também no mock (demonstração com um perto do vencimento)
   pedidosTitular: { chave: 'id', indices: [] },
+  // rodada 30/11 (item 6): recebimentos parciais (valor menor que a cobrança), idempotentes pela chave
+  recebimentosParciais: { chave: 'id', indices: ['pagamentoId'] },
 };
 export const NOMES_STORES = Object.keys(STORES);

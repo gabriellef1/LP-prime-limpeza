@@ -8,6 +8,7 @@ import { descontoQuantidade } from '../domain/agendamento-v3.js';
 import { valoresPedido } from './casos-perfil.js';
 import { normalizarBusca } from '../domain/clientes.js';
 import { registrarHistorico } from './casos-prazos.js';
+import { grupoCobranca } from '../domain/cobrancas.js';
 
 const TODOS = null;
 const exigirPrime = (sessao) => { if (sessao?.ator !== 'prime') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a Prime'); };
@@ -24,7 +25,9 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     const por = (xs, k) => { const m = new Map(); for (const x of xs) (m.get(x[k]) || m.set(x[k], []).get(x[k])).push(x); return m; };
     return { peds, A: por(ats, 'pedidoId'), G: por(pags, 'pedidoId'), C: Object.fromEntries(cls.map((c) => [c.id, c])), D: Object.fromEntries(dias.map((d) => [d.id, d])),
       GE: Object.fromEntries(gest.map((g) => [g.pedidoId, g])), V: por(vincs, 'pedidoId'), E: por(evs, 'pedidoId'), U: Object.fromEntries(usos.map((u) => [u.pedidoId, u])),
-      alts: await tx.todos('alertasCliente'), cfgP: (await tx.get('configPacotes', 'pacotes'))?.valor || CFG_PADRAO };
+      alts: await tx.todos('alertasCliente'), cfgP: (await tx.get('configPacotes', 'pacotes'))?.valor || CFG_PADRAO,
+      // rodada 30/11 (item 6): recebido parcialmente por cobrança
+      REC: (await tx.todos('recebimentosParciais')).reduce((m, r) => { m[r.pagamentoId] = (m[r.pagamentoId] || 0) + r.valorCentavos; return m; }, {}) };
   }
   function pacoteJ(p, b, hoje) {
     const c = b.C[p.clienteId] || {}; const g = b.GE[p.id] || {};
@@ -37,7 +40,13 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     const fixa = (b.V.get(p.id) || []).find((v) => !v.encerradoEm);
     const pags = (b.G.get(p.id) || []).filter((x) => x.parcela !== 'hora_extra');
     const soma = (f) => pags.filter(f).reduce((s, x) => s + (x.valorCentavos || 0), 0);
-    const pago = soma((x) => x.status === 'confirmado'); const pend = soma((x) => ABERTO.includes(x.status)); const venc = soma((x) => ABERTO.includes(x.status) && x.venceEm && x.venceEm < hoje);
+    // rodada 30/11: saldo = valor menos o recebido parcialmente (item 6); cada cobrança num grupo só (item 5, grupoCobranca)
+    const janela = b.cfgP.cobrancaJanelaDias ?? 7;
+    const rec = (x) => (ABERTO.includes(x.status) ? b.REC?.[x.id] || 0 : 0);
+    const saldo = (x) => (ABERTO.includes(x.status) ? Math.max((x.valorCentavos || 0) - rec(x), 0) : 0);
+    const grupo = (x) => grupoCobranca({ status: x.status, venceEm: x.venceEm || null, envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, saldoCentavos: saldo(x) }, hoje, janela);
+    const pago = soma((x) => x.status === 'confirmado') + pags.reduce((s, x) => s + rec(x), 0); const pend = pags.reduce((s, x) => s + saldo(x), 0);
+    const venc = pags.filter((x) => grupo(x) === 'atraso').reduce((s, x) => s + saldo(x), 0);
     const bruto = vivas.reduce((s, a) => s + (a.valorDiaCentavos || 0), 0);
     const total = p.totalCentavos ?? p.pacote?.totalCentavos ?? bruto;
     const situacao = ['cancelado', 'recusado'].includes(p.status) ? 'cancelado' : ['rascunho', 'solicitado', 'disponibilidade_confirmada'].includes(p.status) ? 'a_confirmar' : rest === 0 && vivas.length ? 'concluido' : feitas ? 'em_andamento' : 'contratado';
@@ -48,9 +57,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
     const cob = venc > 0 ? 'atraso' : pend1.some((x) => x.enviadoEm) ? 'enviada' : pend1.some((x) => x.envioEm && x.envioEm > hoje) ? 'programada' : pend1.length ? 'a_enviar' : null;
     const fim = datas.at(-1) || null;
     const ren = g.proximoPedidoId ? 'renovado' : g.renovacaoSituacao || (['em_andamento', 'contratado', 'concluido'].includes(situacao) && fim && fim <= somar(hoje, 10) ? 'a_confirmar' : null);
-    const janela = b.cfgP.cobrancaJanelaDias ?? 7;
-    const devida = (x) => (x.envioEm ? x.envioEm <= hoje : !!x.venceEm && x.venceEm <= somar(hoje, janela));
-    const aCobrar = pend1.some((x) => !x.enviadoEm && devida(x));
+    const aCobrar = pags.some((x) => grupo(x) === 'a_enviar'); const proximas = pags.some((x) => grupo(x) === 'proximas');
     const prox2 = g.proximoPedidoId ? b.peds.find((x) => x.id === g.proximoPedidoId) : null;
     const ant = g.anteriorPedidoId ? b.peds.find((x) => x.id === g.anteriorPedidoId) : null;
     return {
@@ -63,9 +70,9 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
         semProfissional: vivas.filter((a) => ['agendado', 'confirmado'].includes(a.status) && !a.diaristaId && a.data >= hoje).length },
       profissional: { modo: fixa ? 'fixa' : profs.size > 1 ? 'multiplas' : profs.size === 1 ? 'variavel' : 'a_definir', nome: fixa ? b.D[fixa.diaristaId]?.nome || null : profs.size === 1 ? b.D[[...profs][0]]?.nome || null : null },
       financeiro: { totalCentavos: total, brutoCentavos: bruto, descontoCentavos: Math.max(bruto - total, 0), descontoEspecial: !!p.condicaoComercialId, pagoCentavos: pago, saldoCentavos: pend, vencidoCentavos: venc,
-        condicao: p.faturamento ? 'faturamento' : p.pacote?.pagamentoPacote || 'integral', quitadoEm: pend === 0 && pago > 0 ? pags.map((x) => x.confirmadoEm).filter(Boolean).sort().at(-1) || null : null, aCobrar,
+        condicao: p.faturamento ? 'faturamento' : p.pacote?.pagamentoPacote || 'integral', quitadoEm: pend === 0 && pago > 0 ? pags.map((x) => x.confirmadoEm).filter(Boolean).sort().at(-1) || null : null, aCobrar, proximas,
         parcelas: [...pags].sort((x, y) => String(x.venceEm || '9').localeCompare(String(y.venceEm || '9'))).map((x) => ({ id: x.id, parcela: x.parcela, valorCentavos: x.valorCentavos, status: x.status, venceEm: x.venceEm || null,
-          envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, metodo: x.metodo, formaFaturamento: x.formaFaturamento || null, confirmadoEm: x.confirmadoEm || null, informadoEm: x.informadoEm || null, brcode: x.status === 'pendente' ? x.brcode || null : null })) },
+          envioEm: x.envioEm || null, enviadoEm: x.enviadoEm || null, recebidoCentavos: rec(x), saldoCentavos: saldo(x), grupo: grupo(x), metodo: x.metodo, formaFaturamento: x.formaFaturamento || null, confirmadoEm: x.confirmadoEm || null, informadoEm: x.informadoEm || null, brcode: x.status === 'pendente' ? x.brcode || null : null })) },
       cobrancaNf: cob === 'atraso' ? 'atraso' : ['nf_a_emitir', 'nf_pendente_envio'].includes(nf) ? nf : cob || nf || 'sem_pendencias', cobranca: cob, nf, nfDados: nfD,
       renovacao: { modo: g.renovacaoModo || 'manual', situacao: ren, obs: g.renovacaoObs || null,
         proximo: prox2 ? { id: prox2.id, codigo: codigoPacote(prox2.numeroSolicitacao), status: prox2.status, diarias: (b.A.get(prox2.id) || []).filter((a) => a.status !== 'cancelado').length,
@@ -124,7 +131,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
         const naAba = todos.filter((j) => aba === 'todas' || j.emGestao === (aba === 'gestao'));
         const busca = normalizarBusca(p.busca); const dig = String(p.busca || '').replace(/\D/g, '');
         const RENOV = ['a_confirmar', 'aguardando', 'atendimento_solicitado', 'confirmada'];
-        const ind = (j, k) => (k === 'gestao' ? j.emGestao : k === 'cobrar' ? j.financeiro.aCobrar : k === 'atraso' ? j.financeiro.vencidoCentavos > 0 : k === 'nf' ? ['nf_a_emitir', 'nf_pendente_envio'].includes(j.nf)
+        const ind = (j, k) => (k === 'gestao' ? j.emGestao : k === 'cobrar' ? j.financeiro.aCobrar : k === 'proximas' ? j.financeiro.proximas : k === 'atraso' ? j.financeiro.vencidoCentavos > 0 : k === 'nf' ? ['nf_a_emitir', 'nf_pendente_envio'].includes(j.nf)
           : k === 'renovacoes' ? RENOV.includes(j.renovacao.situacao) : k === 'operacional' ? j.periodo.semProfissional > 0 || j.situacao === 'a_confirmar' : true);
         const ref = (j) => (p.referencia === 'fim' ? j.periodo.fim : j.periodo.inicio) || hoje;
         const f = naAba.filter((j) => (!busca || normalizarBusca(j.cliente.nome).includes(busca) || normalizarBusca(j.cliente.razaoSocial).includes(busca) || j.codigo.toLowerCase().includes(busca)
@@ -143,7 +150,8 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
         return {
           indicadores: {
             gestao: todos.filter((j) => ind(j, 'gestao')).length, cobrar: todos.filter((j) => ind(j, 'cobrar')).length,
-            cobrarCentavos: todos.filter((j) => j.financeiro.aCobrar).flatMap((j) => j.financeiro.parcelas).filter((x) => x.status === 'pendente' && !x.enviadoEm && (x.envioEm ? x.envioEm <= hoje : !!x.venceEm && x.venceEm <= somar(hoje, janela))).reduce((s, x) => s + x.valorCentavos, 0),
+            cobrarCentavos: todos.flatMap((j) => j.financeiro.parcelas).filter((x) => x.grupo === 'a_enviar').reduce((s, x) => s + x.saldoCentavos, 0),
+            proximas: todos.filter((j) => ind(j, 'proximas')).length, proximasCentavos: todos.flatMap((j) => j.financeiro.parcelas).filter((x) => x.grupo === 'proximas').reduce((s, x) => s + x.saldoCentavos, 0), janelaDias: janela,
             atraso: todos.filter((j) => ind(j, 'atraso')).length, atrasoCentavos: todos.reduce((s, j) => s + j.financeiro.vencidoCentavos, 0),
             nf: todos.filter((j) => ind(j, 'nf')).length, renovacoes: todos.filter((j) => ind(j, 'renovacoes')).length,
             renovacoesAutomaticas: todos.filter((j) => ind(j, 'renovacoes') && j.renovacao.modo === 'automatica').length, operacional: todos.filter((j) => ind(j, 'operacional')).length },

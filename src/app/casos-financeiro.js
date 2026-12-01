@@ -4,6 +4,7 @@
 import { ErroNegocio } from '../domain/modelo.js';
 import { codigoPacote } from '../domain/pacotes.js';
 import { ehPacote } from './casos-pacotes.js';
+import { saldoCobranca, validarRecebimentoParcial } from '../domain/cobrancas.js';
 
 const TODOS = null;
 const exigirPrime = (sessao) => { if (sessao?.ator !== 'prime') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a Prime'); };
@@ -16,13 +17,13 @@ const FORMAS = ['pix', 'transferencia', 'dinheiro', 'cartao'];
 const CANAIS = ['whatsapp', 'email', 'telefone', 'presencial', 'outro'];
 
 export function criarCasosFinanceiro({ repo, idem, agoraISO, hojeSP, gerarId, casos }) {
-  function situacao(g, p, gest, hoje) {
+  function situacao(g, p, gest, hoje, recebido = 0) {
     if (g.status === 'confirmado') return 'pago';
     if (g.status === 'estornado') return 'estornado';
     if (g.status === 'cancelado' || ['cancelado', 'recusado'].includes(p.status)) return 'cancelado';
     if ((g.parcela === 'faturamento' || p.faturamento) && !gest?.nf?.numero) return 'a_faturar';
     if ((g.parcela === 'metade_2' && g.marcoData && g.marcoData > hoje) || (g.envioEm && g.envioEm > hoje && !g.enviadoEm)) return 'futura';
-    return g.venceEm && g.venceEm < hoje ? 'atraso' : 'aberto';
+    return g.venceEm && g.venceEm < hoje ? 'atraso' : recebido > 0 ? 'parcial' : 'aberto';
   }
   function envio(g, envios, evs) {
     const e = envios.filter((x) => x.pagamentoId === g.id).sort((a, b) => String(b.em).localeCompare(String(a.em)))[0];
@@ -45,6 +46,8 @@ export function criarCasosFinanceiro({ repo, idem, agoraISO, hojeSP, gerarId, ca
       return repo.leitura(TODOS, async (tx) => {
         await cliente(tx, clienteId);
         const hoje = hojeSP();
+        const parciais = await tx.todos('recebimentosParciais');
+        const REC = (id) => parciais.filter((r) => r.pagamentoId === id).reduce((s, r) => s + r.valorCentavos, 0);
         const [peds, pags, regs, envs, evs, lans, gests, trats, ats] = await Promise.all(['pedidos', 'pagamentos', 'pagamentosRegistros', 'cobrancasEnvios', 'pacotesEventos', 'lancamentosFinanceiros', 'pacotesGestao', 'tratativasFinanceiras', 'atendimentos'].map((n) => tx.todos(n)));
         const P = Object.fromEntries(peds.filter((x) => x.clienteId === clienteId).map((x) => [x.id, x]));
         const G = Object.fromEntries(gests.map((g) => [g.pedidoId, g]));
@@ -53,7 +56,7 @@ export function criarCasosFinanceiro({ repo, idem, agoraISO, hojeSP, gerarId, ca
         const tudo = [
           ...pags.filter((g) => P[g.pedidoId]).map((g) => {
             const pe = P[g.pedidoId]; const pac = ehPacote(pe);
-            return { id: g.id, origem: 'cobranca', lancadoEm: g.criadoEm || null, venceEm: g.venceEm || null, valor: g.valorCentavos, parcela: g.parcela, situacao: situacao(g, pe, G[pe.id], hoje),
+            return { id: g.id, origem: 'cobranca', lancadoEm: g.criadoEm || null, venceEm: g.venceEm || null, valor: g.valorCentavos, recebido: ['pendente', 'informado_pelo_cliente'].includes(g.status) ? REC(g.id) : 0, parcela: g.parcela, situacao: situacao(g, pe, G[pe.id], hoje, REC(g.id)),
               envio: envio(g, envs, evs), pacote: pac, numero: pe.numeroSolicitacao, pedidoId: pe.id, atendimentoId: g.atendimentoId || null, dataDiaria: A[g.atendimentoId]?.data || null,
               formaPrevista: g.formaFaturamento || 'pix', formaEfetiva: g.status === 'confirmado' ? R[g.id]?.forma || (g.metodo === 'manual' ? null : g.metodo) : null,
               pagoEm: R[g.id]?.pagoEm || (g.confirmadoEm ? String(g.confirmadoEm).slice(0, 10) : null), brcode: ['pendente', 'informado_pelo_cliente'].includes(g.status) ? g.brcode || null : null,
@@ -66,21 +69,22 @@ export function criarCasosFinanceiro({ repo, idem, agoraISO, hojeSP, gerarId, ca
         ];
         const ref = (x) => (p.referencia === 'lancamento' ? String(x.lancadoEm || '').slice(0, 10) : p.referencia === 'pagamento' ? x.pagoEm : x.venceEm) || String(x.lancadoEm || '').slice(0, 10);
         const f = tudo.filter((x) => (!p.de || ref(x) >= p.de) && (!p.ate || ref(x) <= p.ate)
-          && (!p.rapido || p.rapido === 'extrato' || (p.rapido === 'pendencias' && ['aberto', 'atraso'].includes(x.situacao)) || (p.rapido === 'proximas' && x.situacao === 'futura') || (p.rapido === 'faturamentos' && (x.tipo === 'faturamento' || x.situacao === 'a_faturar')))
+          && (!p.rapido || p.rapido === 'extrato' || (p.rapido === 'pendencias' && ['aberto', 'atraso', 'parcial'].includes(x.situacao)) || (p.rapido === 'proximas' && x.situacao === 'futura') || (p.rapido === 'faturamentos' && (x.tipo === 'faturamento' || x.situacao === 'a_faturar')))
           && (!p.situacao || x.situacao === p.situacao) && (!p.tipo || x.tipo === p.tipo) && (!p.envio || x.envio.situacao === p.envio) && (!p.forma || (x.formaEfetiva || x.formaPrevista) === p.forma)
           && (!p.pacote || x.pedidoId === p.pacote) && (!p.vencidos || (p.vencidos === 'vencidos' ? x.situacao === 'atraso' : (x.venceEm || '') >= hoje))
           && (!p.busca || `${x.numero ?? ''} ${x.tipo} ${x.parcela}`.toLowerCase().includes(String(p.busca).toLowerCase())));
         f.sort((a, b) => String(b.venceEm || b.lancadoEm || '').localeCompare(String(a.venceEm || a.lancadoEm || '')));
         const tam = [15, 30, 50].includes(Number(p.tamanho)) ? Number(p.tamanho) : p.exportar ? 2000 : 15; const pag = Math.max(Number(p.pagina) || 1, 1);
         const soma = (fn) => tudo.filter(fn).reduce((s, x) => s + x.valor, 0);
+        const somaSaldo = (fn) => tudo.filter(fn).reduce((s, x) => s + x.valor - (x.recebido || 0), 0);
         return {
-          indicadores: { pagoCentavos: soma((x) => x.situacao === 'pago' && (!p.de || (x.pagoEm || '') >= p.de) && (!p.ate || (x.pagoEm || '') <= p.ate)), abertoCentavos: soma((x) => x.situacao === 'aberto'),
-            atrasoCentavos: soma((x) => x.situacao === 'atraso'), proximasCentavos: soma((x) => x.situacao === 'futura'), proximas: tudo.filter((x) => x.situacao === 'futura').length,
+          indicadores: { pagoCentavos: soma((x) => x.situacao === 'pago' && (!p.de || (x.pagoEm || '') >= p.de) && (!p.ate || (x.pagoEm || '') <= p.ate)), abertoCentavos: somaSaldo((x) => ['aberto', 'parcial'].includes(x.situacao)),
+            atrasoCentavos: somaSaldo((x) => x.situacao === 'atraso'), proximasCentavos: soma((x) => x.situacao === 'futura'), proximas: tudo.filter((x) => x.situacao === 'futura').length,
             aFaturarCentavos: soma((x) => x.situacao === 'a_faturar'), aFaturar: tudo.filter((x) => x.situacao === 'a_faturar').length, creditoCentavos: soma((x) => x.situacao === 'credito') },
           total: f.length, pagina: pag, tamanho: tam,
           itens: f.slice((pag - 1) * tam, pag * tam).map((x) => ({ id: x.id, origem: x.origem, tipo: x.tipo, parcela: x.parcela, referencia: x.pacote ? codigoPacote(x.numero) : x.numero != null ? `Solicitação nº ${x.numero}` : null,
             dataDiaria: x.dataDiaria, lancadoEm: x.lancadoEm, venceEm: x.venceEm, valorCentavos: x.valor, situacao: x.situacao, envio: x.envio, formaPrevista: x.formaPrevista, formaEfetiva: x.formaEfetiva,
-            pagoEm: x.pagoEm, brcode: ['aberto', 'atraso'].includes(x.situacao) ? x.brcode : null, pedidoId: x.pedidoId, atendimentoId: x.atendimentoId, estorno: x.estorno, pacote: x.pacote, descricao: x.descricao || null })),
+            pagoEm: x.pagoEm, brcode: ['aberto', 'atraso', 'parcial'].includes(x.situacao) ? x.brcode : null, recebidoCentavos: x.recebido || 0, pedidoId: x.pedidoId, atendimentoId: x.atendimentoId, estorno: x.estorno, pacote: x.pacote, descricao: x.descricao || null })),
           tratativasPendentes: trats.filter((t) => t.clienteId === clienteId && t.situacao === 'pendente').length,
         };
       });
@@ -98,6 +102,42 @@ export function criarCasosFinanceiro({ repo, idem, agoraISO, hojeSP, gerarId, ca
       await casos.confirmarPagamento(pagamentoId, { sessao, chave: `${chave || gerarId()}:c` });
       await repo.transacao(TODOS, (tx) => tx.put('pagamentosRegistros', { pagamentoId, valorCentavos: g.valorCentavos, pagoEm: dados.pagoEm || hojeSP(), forma, observacao: String(dados.observacao || '').trim().slice(0, 500) || null, por: sessao.id || null, porNome: nome(sessao), em: agoraISO() }));
       return { ok: true };
+    },
+
+    // rodada 30/11 (item 6): recebimento menor que a cobrança, só administração; quita pela baixa de sempre ao zerar o saldo
+    async registrarRecebimentoParcial(pagamentoId, dados = {}, { sessao, chave } = {}) {
+      exigirAdmin(sessao);
+      if (!chave) throw new ErroNegocio('DADOS_INVALIDOS', 'Chave de idempotência obrigatória');
+      const r = await repo.transacao(TODOS, async (tx) => {
+        const g = await tx.get('pagamentos', pagamentoId);
+        if (!g) throw new ErroNegocio('NAO_ENCONTRADO', 'Cobrança não encontrada');
+        const recs = (await tx.todos('recebimentosParciais')).filter((x) => x.pagamentoId === g.id);
+        if (recs.some((x) => x.chave === chave)) return { repetido: true, g, saldo: g.status === 'confirmado' ? 0 : saldoCobranca(g.valorCentavos, recs) };
+        if (!['pendente', 'informado_pelo_cliente'].includes(g.status)) throw new ErroNegocio('PAGAMENTO_NAO_ELEGIVEL', 'Esta cobrança não está em aberto');
+        const valor = Number(dados.valorCentavos); const saldo = saldoCobranca(g.valorCentavos, recs);
+        const v = validarRecebimentoParcial(valor, saldo);
+        if (v.erro) throw new ErroNegocio('DADOS_INVALIDOS', v.erro);
+        const data = dados.recebidoEm || hojeSP();
+        if (data > hojeSP()) throw new ErroNegocio('DADOS_INVALIDOS', 'A data do recebimento não pode ser futura');
+        await tx.put('recebimentosParciais', { id: gerarId(), pagamentoId: g.id, valorCentavos: valor, recebidoEm: data, observacao: String(dados.observacao || '').trim().replace(/\s+/g, ' ').slice(0, 500) || null,
+          por: nome(sessao), chave, criadoEm: agoraISO() });
+        return { g, saldo: saldo - valor, quita: v.quita };
+      });
+      if (r.quita) await casos.confirmarPagamento(pagamentoId, { sessao, chave: `rrp:${chave}` });
+      const g = await repo.leitura(TODOS, (tx) => tx.get('pagamentos', pagamentoId));
+      const rec = (await repo.leitura(TODOS, (tx) => tx.todos('recebimentosParciais'))).filter((x) => x.pagamentoId === pagamentoId).reduce((s, x) => s + x.valorCentavos, 0);
+      return { pagamentoId, recebidoCentavos: rec, saldoCentavos: g.status === 'confirmado' ? 0 : Math.max(g.valorCentavos - rec, 0), quitada: g.status === 'confirmado' };
+    },
+    async recebimentosDaCobranca(pagamentoId, { sessao } = {}) {
+      exigirPrime(sessao);
+      return repo.leitura(TODOS, async (tx) => {
+        const g = await tx.get('pagamentos', pagamentoId);
+        if (!g) throw new ErroNegocio('NAO_ENCONTRADO', 'Cobrança não encontrada');
+        const recs = (await tx.todos('recebimentosParciais')).filter((x) => x.pagamentoId === g.id).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+        const rec = recs.reduce((s, x) => s + x.valorCentavos, 0);
+        return { valorCentavos: g.valorCentavos, recebidoCentavos: rec, saldoCentavos: ['pendente', 'informado_pelo_cliente'].includes(g.status) ? Math.max(g.valorCentavos - rec, 0) : 0, status: g.status,
+          recebimentos: recs.map((x) => ({ id: x.id, valorCentavos: x.valorCentavos, recebidoEm: x.recebidoEm, observacao: x.observacao, por: x.por, em: x.criadoEm })) };
+      });
     },
 
     async registrarEnvioCobranca(pagamentoId, dados = {}, { sessao, chave } = {}) {
