@@ -105,7 +105,7 @@ export async function telaInicio({ sessao, hoje, casca }) {
       const itens = [...r0.itens].sort((a, b) => Number(urgenteNaTela(b)) - Number(urgenteNaTela(a)));
       const r = { ...r0, itens, urgentes: itens.filter(urgenteNaTela).length };
       if (!r.itens.length) return { contagem: 0, conteudo: tudoResolvido('Tudo resolvido. Nada esperando por você agora.') };
-      const CATS = [['todas', 'Todas'], ['solicitacoes', 'Solicitações'], ['escala', 'Escala'], ['financeiro', 'Financeiro'], ['contratos', 'Contratos'], ['ocorrencias', 'Ocorrências'], ['automacoes', 'Automações']];
+      const CATS = [['todas', 'Todas'], ['solicitacoes', 'Solicitações'], ['escala', 'Escala'], ['financeiro', 'Financeiro'], ['contratos', 'Contratos'], ['ocorrencias', 'Ocorrências'], ['lgpd', 'Pedidos de dados'], ['automacoes', 'Automações']];
       // todas inteiras, sem rolagem interna: a lista cortada no meio parecia quebrada e "Mostrar mais" escondia o que o
       // teste do novato alcança em 2 cliques (revisão do acabamento, 21/10)
       const lista = el('ul', { class: 'p-lista', 'aria-live': 'polite', 'aria-label': 'Pendências' });
@@ -393,7 +393,7 @@ const ICONE_PENDENCIA = {
   falha_envio_escala: ['alerta', 'ouro'], conflito_fixa: ['alerta', 'ouro'], standby_decisao: ['relogio', 'ouro'], pagamento_verificacao: ['dolar', 'ouro'],
   pagamento_informado: ['dolar', 'ouro'], pagamento_vencido: ['dolar', 'ouro'], adiantamento: ['dinheiro_mao', 'ouro'], reembolso_transporte: ['taxi', 'ouro'],
   hora_extra: ['relogio', 'ouro'], pacote_endereco_novo: ['documento', 'info'], cadastro_profissional: ['usuario', 'info'], documento_vencido: ['documento', 'ouro'],
-  ocorrencia: ['alerta', 'ouro'], falha_automacao: ['robo', 'ouro'],
+  ocorrencia: ['alerta', 'ouro'], falha_automacao: ['robo', 'ouro'], lgpd_prazo: ['cadeado', 'ouro'],
 };
 function itemPendencia(x, { hoje, recarregar, motivos }) {
   const r = ['pendencias', 'diariasHoje', 'diariasAmanha', 'standby', 'solicitacoes'];
@@ -457,6 +457,8 @@ function itemPendencia(x, { hoje, recarregar, motivos }) {
       acoes = [ir('Ver', url('painel/', { tela: 'pacotes', pacote: x.ref.pedidoId }))]; break;
     case 'avaliacao_negativa':
       acoes = [ir('Ver', url('painel/', { tela: 'clientes', cliente: x.ref.clienteId, sec: 'reclamacoes' }))]; break;
+    case 'lgpd_prazo':
+      acoes = [ir('Ver', url('painel/', { tela: 'clientes', aba: 'privacidade' }))]; break;
     case 'recuperacao_disponivel':
       acoes = [ir('Ver', url('painel/', { tela: 'clientes', aba: 'recuperacao' }))]; break;
     case 'condicao_terminando':

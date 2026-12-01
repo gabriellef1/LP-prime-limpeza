@@ -3,7 +3,8 @@
 // criar_cliente_interno, lgpd_lista, lgpd_acao, salvar_config_clientes). As regras puras vêm de src/domain/clientes.js.
 import { ErroNegocio } from '../domain/modelo.js';
 import { situacaoRecuperacao, PRAZOS_RECUPERACAO_PADRAO, normalizarBusca } from '../domain/clientes.js';
-import { registrarHistorico } from './casos-prazos.js';
+import { registrarHistorico, prazosAtuais } from './casos-prazos.js';
+import { situacaoPrazoLgpd, limiteLgpd, prazoLgpd } from '../domain/prazos-valores.js';
 
 const TODOS = null;
 const exigirPrime = (sessao) => { if (sessao?.ator !== 'prime') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a Prime'); };
@@ -29,19 +30,20 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
       return repo.transacao(TODOS, (tx) => idem(tx, 'definirAlertaCliente', sessao, chave, { clienteId, dados }, async () => {
         const tipo = dados.tipo; const motivo = limpa(dados.motivo);
         if (!['atencao', 'ocorrencia_grave', 'nao_prospectar'].includes(tipo)) throw new ErroNegocio('DADOS_INVALIDOS', 'Escolha o tipo do alerta');
-        if (tipo === 'nao_prospectar' && sessao.papel !== 'prime_admin') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a administração aplica ou retira restrições comerciais');
-        if (motivo.length < 3 || motivo.length > 500) throw new ErroNegocio('DADOS_INVALIDOS', 'Informe o motivo (3 a 500 caracteres)', { motivo: 'Informe o motivo' });
+        // resposta 2 da Isa (30/11): o atendimento também aplica e retira; motivo opcional na restrição
+        const motivoFinal = tipo === 'nao_prospectar' && !motivo ? 'Motivo não informado' : motivo;
+        if (motivoFinal.length < 3 || motivoFinal.length > 500) throw new ErroNegocio('DADOS_INVALIDOS', 'Informe o motivo (3 a 500 caracteres)', { motivo: 'Informe o motivo' });
         const c = await tx.get('clientes', clienteId);
         if (!c || c.anonimizadoEm) throw new ErroNegocio('NAO_ENCONTRADO', 'Cliente não encontrada');
         if ((await tx.todos('alertasCliente')).some((a) => a.clienteId === clienteId && a.tipo === tipo && a.ativo)) throw new ErroNegocio('CONFLITO', 'Este alerta já está ativo');
-        const a = { id: gerarId(), clienteId, tipo, motivo, ativo: true, criadoPor: sessao.id || null, criadoPorNome: sessao.nome || null, criadoEm: agoraISO() };
+        const a = { id: gerarId(), clienteId, tipo, motivo: motivoFinal, ativo: true, criadoPor: sessao.id || null, criadoPorNome: sessao.nome || null, criadoEm: agoraISO() };
         await tx.put('alertasCliente', a);
         if (tipo === 'nao_prospectar') {
           for (const ra of await tx.por('rascunhos', 'clienteId', clienteId)) {
             if (ra.situacao === 'ativo' && ra.acao === 'retorno_programado') await tx.put('rascunhos', { ...ra, acao: 'arquivado', acaoEm: agoraISO(), retornoEm: null });
           }
         }
-        return { id: a.id, tipo, motivo, criadoEm: a.criadoEm };
+        return { id: a.id, tipo, motivo: motivoFinal, criadoEm: a.criadoEm };
       }));
     },
     async retirarAlertaCliente(id, dados = {}, { sessao, chave } = {}) {
@@ -49,7 +51,6 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
       return repo.transacao(TODOS, (tx) => idem(tx, 'retirarAlertaCliente', sessao, chave, { id, dados }, async () => {
         const a = await tx.get('alertasCliente', id);
         if (!a || !a.ativo) throw new ErroNegocio('NAO_ENCONTRADO', 'Alerta não encontrado ou já retirado');
-        if (a.tipo === 'nao_prospectar' && sessao.papel !== 'prime_admin') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a administração aplica ou retira restrições comerciais');
         await tx.put('alertasCliente', { ...a, ativo: false, retiradoEm: agoraISO(), retiradoPor: sessao.id || null, retiradoPorNome: sessao.nome || null, retiradoMotivo: limpa(dados.motivo).slice(0, 500) || null });
         return { id, ativo: false };
       }));
@@ -227,11 +228,43 @@ export function criarCasosClientes({ repo, idem, agoraISO, hojeSP, gerarId }) {
       });
     },
 
-    // ---------------------------------------------------------------- 04: LGPD (no mock não há pedidos do titular: lista vazia)
-    async lgpdLista(_p = {}, { sessao } = {}) {
+    // ---------------------------------------------------------------- 04: LGPD (mesma regra de lgpd_lista/lgpd_acao; prazo por tipo desde 30/11)
+    async lgpdLista(p = {}, { sessao } = {}) {
       exigirPrime(sessao);
-      return repo.leitura(TODOS, async (tx) => ({ indicadores: { pendentes: 0, emAnalise: 0, prazoProximo: 0, concluidosMes: 0 }, itens: [], prazos: await config(tx, 'lgpd') }));
+      return repo.leitura(TODOS, async (tx) => {
+        const cfg = await prazosAtuais(tx); const agora = agoraISO(); const ini = `${hojeSP().slice(0, 7)}-01`;
+        const [ts, cls, dias] = await Promise.all(['pedidosTitular', 'clientes', 'diaristas'].map((n) => tx.todos(n)));
+        const l = ts.map((t) => {
+          const q = t.titularTipo === 'cliente' ? cls.find((c) => c.id === t.titularId) : dias.find((d) => d.id === t.titularId);
+          const concluido = t.estado !== 'aberto';
+          return { id: t.id, nome: q?.nome || null, telefone: q?.telefone || null, email: q?.email || null, titularTipo: t.titularTipo, tipo: t.tipo, estado: t.estado,
+            situacao: concluido ? 'concluido' : t.emAnaliseEm ? 'em_analise' : 'pendente', recebidoEm: t.criadoEm, limite: limiteLgpd(t.criadoEm, t.tipo, cfg),
+            prazo: situacaoPrazoLgpd({ recebidoEm: t.criadoEm, tipo: t.tipo, concluido }, agora, cfg), prazoDias: prazoLgpd(t.tipo, cfg), responsavel: t.responsavelNome || null,
+            providencias: t.providencias || [], motivo: t.motivo || null, resposta: t.resposta || null, _conc: concluido, _em: t.executadoEm || t.atualizadoEm || t.criadoEm };
+        });
+        const ind = { pendentes: l.filter((x) => x.situacao === 'pendente').length, emAnalise: l.filter((x) => x.situacao === 'em_analise').length,
+          prazoProximo: l.filter((x) => ['proximo', 'vencido'].includes(x.prazo)).length, concluidosMes: l.filter((x) => x._conc && x._em >= ini).length };
+        const f = p.situacao || '';
+        const itens = l.filter((x) => !f || x.situacao === f || (f === 'prazo' && ['proximo', 'vencido'].includes(x.prazo)))
+          .sort((a, b) => (a._conc - b._conc) || a.limite.localeCompare(b.limite)).map(({ _conc, _em, ...x }) => x);
+        return { indicadores: ind, itens, prazos: await config(tx, 'lgpd') };
+      });
     },
-    async lgpdAcao() { throw new ErroNegocio('NAO_ENCONTRADO', 'Pedido não encontrado'); },
+    async lgpdAcao(id, dados = {}, { sessao, chave } = {}) {
+      exigirPrime(sessao);
+      return repo.transacao(TODOS, (tx) => idem(tx, 'lgpdAcao', sessao, chave, { id, dados }, async () => {
+        const t = await tx.get('pedidosTitular', id);
+        if (!t) throw new ErroNegocio('NAO_ENCONTRADO', 'Pedido não encontrado');
+        if (t.estado !== 'aberto') throw new ErroNegocio('TRANSICAO_PROIBIDA', 'Pedido já concluído');
+        const agora = agoraISO(); const txt = limpa(dados.texto).slice(0, 500);
+        const n = { ...t, atualizadoEm: agora, emAnaliseEm: t.emAnaliseEm || agora, providencias: [...(t.providencias || [])] };
+        if (dados.acao === 'assumir') n.responsavelNome = sessao.nome || 'Equipe';
+        else if (dados.acao === 'identidade') { n.identidadeVerificadaEm = agora; n.providencias.push({ texto: 'Identidade verificada', em: agora }); }
+        else if (dados.acao === 'providencia') { if (txt.length < 3) throw new ErroNegocio('DADOS_INVALIDOS', 'Descreva a providência'); n.providencias.push({ texto: txt, em: agora }); }
+        else throw new ErroNegocio('DADOS_INVALIDOS', 'Ação inválida');
+        await tx.put('pedidosTitular', n);
+        return { id, ok: true };
+      }));
+    },
   };
 }

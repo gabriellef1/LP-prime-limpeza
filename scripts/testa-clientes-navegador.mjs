@@ -72,7 +72,7 @@ t.teste('02: indicador e faixa filtram a lista; busca por telefone formatado e p
   assert.deepEqual(p.erros, []);
 });
 
-t.teste('5.1 + Novo cliente: cadastra sem gerar nada e avisa duplicidade; 14 alertas: atendimento não aplica "Não prospectar"', async () => {
+t.teste('5.1 + Novo cliente: cadastra sem gerar nada e avisa duplicidade; 14 alertas: o atendimento também aplica "Não prospectar" (resposta 2 da Isa, 30/11)', async () => {
   const p = await pagina(1440, 'prime_atendimento');
   await abrir(p, 'clientes');
   await p.getByRole('button', { name: '+ Novo cliente' }).click();
@@ -86,14 +86,14 @@ t.teste('5.1 + Novo cliente: cadastra sem gerar nada e avisa duplicidade; 14 ale
   await dlg.locator('input').nth(2).fill('(31) 99555-9876');
   await dlg.getByRole('button', { name: 'Cadastrar' }).click();
   await p.waitForURL(/cliente=/);
-  // alertas: o atendimento aplica Atenção, mas não "Não prospectar"
+  // alertas: desde 30/11 o atendimento aplica Atenção e também "Não prospectar"
   await abrir(p, 'clientes');
   await p.fill('.cl-barra input[type=search]', 'Bianca'); await p.waitForFunction(() => document.querySelectorAll('table.cl-tabela tbody tr').length === 1);
   await p.locator('table.cl-tabela tbody tr .ae-mais').click();
   await p.locator('.p-modal').getByRole('button', { name: 'Alertas e restrições' }).click();
   const lat = p.locator('.p-lateral');
   await lat.locator('select').waitFor();
-  assert.deepEqual(await lat.locator('select option').allTextContents(), ['Tipo', 'Atenção no atendimento', 'Ocorrência grave']);
+  assert.deepEqual(await lat.locator('select option').allTextContents(), ['Tipo', 'Atenção no atendimento', 'Ocorrência grave', 'Não prospectar']);
   await lat.locator('select').selectOption('atencao'); await lat.locator('textarea').fill('Prefere contato por mensagem.');
   await lat.getByRole('button', { name: 'Aplicar' }).click();
   await lat.locator('[data-alerta=atencao]').waitFor();

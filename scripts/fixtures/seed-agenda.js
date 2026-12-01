@@ -200,6 +200,13 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
   alerta('Larissa Nogueira', 'ocorrencia_grave', 'Reclamação grave em análise (dano relatado).', 4000);
   alerta('Larissa Nogueira', 'nao_prospectar', 'Pediu para não receber ofertas.', 3900);
   alerta('Vera Lúcia Campos', 'nao_prospectar', 'Mudou de cidade.', 20000);
+  // rodada 30/11 (resposta 2): "Não prospectar" com histórico (aplicada e depois retirada pelo atendimento)
+  { const c = porNome('Helena Prado'); if (c) r.alertasCliente.push({ id: id('a'), clienteId: c.id, tipo: 'nao_prospectar', motivo: 'Pediu pausa nas ofertas durante a reforma.', ativo: false,
+    criadoPorNome: 'Isa', criadoEm: agoraISO(-60 * 1440), retiradoEm: agoraISO(-12 * 1440), retiradoPorNome: 'Atendimento Prime', retiradoMotivo: 'Reforma terminou; aceita receber novidades.' }); }
+  // rodada 30/11 (resposta 1): pedidos de dados (LGPD): um perto do vencimento (pendência no Precisa de você) e um no prazo
+  r.pedidosTitular = [];
+  { const c = porNome('Otávio Rezende'); if (c) r.pedidosTitular.push({ id: id('l'), titularTipo: 'cliente', titularId: c.id, tipo: 'acesso', estado: 'aberto', criadoEm: agoraISO(-13 * 1440), providencias: [] }); }
+  { const c = porNome('Sônia Batista'); if (c) r.pedidosTitular.push({ id: id('l'), titularTipo: 'cliente', titularId: c.id, tipo: 'exclusao', estado: 'aberto', criadoEm: agoraISO(-2 * 1440), providencias: [] }); }
   const rasc = (n, etapa, minAtras, extra = {}) => {
     const c = typeof n === 'string' ? porNome(n) : n; if (!c) return;
     r.rascunhos.push({ id: id('r'), clienteId: c.id, etapa, etapaIndice: 1, situacao: 'ativo', dados: { chave: `demo-${c.id}`, servico: 'residencial', modalidade: etapa === 'configuracao' ? 'pacote' : 'avulsa', duracaoHoras: 4, endereco: { novo: { bairro: c.endereco?.bairro, cidade: c.endereco?.cidade } } },

@@ -4,6 +4,8 @@
 import { ErroNegocio } from '../domain/modelo.js';
 import { REGRAS } from '../automacoes/catalogo.js';
 import { semRespostaNoPrazo, CONFIG_AGENDA_PADRAO } from '../domain/escala.js';
+import { situacaoPrazoLgpd, limiteLgpd } from '../domain/prazos-valores.js';
+import { prazosAtuais } from './casos-prazos.js';
 
 const REGRA = Object.fromEntries(REGRAS.map((r) => [r.codigo, r]));
 
@@ -126,6 +128,17 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
       const p = P[x.pedidoId];
       r.push({ id: `alt:${x.id}`, tipo: 'alteracao_pedido', categoria: 'solicitacoes', urgente: false, titulo: `Alteração pedida: ${primeiro(C[x.clienteId]?.nome)}${p?.numeroSolicitacao ? ` · nº ${num6(p.numeroSolicitacao)}` : ''}`,
         sub: x.descricao.slice(0, 120), ref: { alteracaoId: x.id, pedidoId: x.pedidoId }, em: x.criadoEm });
+    }
+    // rodada 30/11 (resposta 1 da Isa): pedido de dados (LGPD) do aviso em diante; vencido é urgente (igual a privado.pendencias_rodada)
+    const cfgP = await prazosAtuais(tx);
+    for (const t of (await tx.todos('pedidosTitular')).filter((y) => y.estado === 'aberto')) {
+      const sp = situacaoPrazoLgpd({ recebidoEm: t.criadoEm, tipo: t.tipo, concluido: false }, agora, cfgP);
+      if (!['proximo', 'vencido'].includes(sp)) continue;
+      const lim = limiteLgpd(t.criadoEm, t.tipo, cfgP);
+      const nome = t.titularTipo === 'cliente' ? C[t.titularId]?.nome : D[t.titularId]?.nome;
+      r.push({ id: `lgpd:${t.id}`, tipo: 'lgpd_prazo', categoria: 'lgpd', urgente: sp === 'vencido', titulo: `Pedido de dados (LGPD): ${primeiro(nome || 'Titular')}`,
+        sub: `${t.tipo === 'acesso' ? 'Acesso aos dados' : 'Exclusão dos dados'} · ${sp === 'vencido' ? 'venceu' : 'vence'} em ${new Date(lim).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`,
+        ref: { pedidoTitularId: t.id, clienteId: t.titularTipo === 'cliente' ? t.titularId : null }, em: lim });
     }
     return r;
   }
