@@ -66,6 +66,12 @@ export const TIPOS_COM_UNIDADE = ['Apartamento', 'Cobertura', 'Flat', 'Kitnet', 
 export const CONTEUDO_AGENDAMENTO_PADRAO = { tiposImovel: TIPOS_IMOVEL, verMais: VER_MAIS, tiposComUnidade: TIPOS_COM_UNIDADE };
 
 /** Textos literais da cliente, na ordem do fluxo. */
+// Rodada 30/11 (complemento 1 da Isa): validade de 31 dias, configurável em Configurações da Prime; a tela recebe o valor
+// do servidor (conteudo_agendamento) e o aviso mostra o número vigente.
+let VALIDADE_PACOTE_DIAS = 31;
+export const definirValidadePacote = (n) => { if (Number.isInteger(n) && n > 0) VALIDADE_PACOTE_DIAS = n; };
+export const validadePacoteDias = () => VALIDADE_PACOTE_DIAS;
+
 export const T3 = {
   // itens 2 e 3
   // definitivo 1: cabeçalho; "Falta pouco" só na etapa final
@@ -236,7 +242,7 @@ export const T3 = {
   // resposta 3 da Isa (visual-18): só Semanal e Datas avulsas; quinzenal e mensal estão suspensas
   frequencias: { semanal: 'Semanal', datas: 'Datas avulsas' },
   frequenciasSub: { semanal: 'Datas sugeridas semanalmente, com opção de ajuste.', datas: 'Escolha cada data individualmente.' },
-  validadePacote: 'Os pacotes possuem validade de 30 dias corridos, a partir da primeira diária.',
+  get validadePacote() { return `Os pacotes possuem validade de ${VALIDADE_PACOTE_DIAS} dias corridos, a partir da primeira diária.`; },
   foraValidade: 'Fora da validade do pacote',
   // definitivo 16.1: mesmo dia é solicitação, não confirmação
   sujeitaAnalise: 'A seleção representa uma solicitação sujeita à análise da Prime, não uma confirmação automática de disponibilidade.',

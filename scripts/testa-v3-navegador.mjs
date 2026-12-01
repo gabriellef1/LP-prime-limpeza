@@ -729,13 +729,13 @@ t.teste('V4 pacote semanal: a 1ª data gera as ocorrências, quantidade sincroni
   assert.match(await p.locator('.chip-remover').first().getAttribute('aria-label'), /^Remover \d\d\/\d\d\/\d{4}$/);
   const extra = soma(d1, 1); await escolherData(p, dds(extra) === 0 ? soma(extra, 1) : extra);
   assert.equal(await qtd(), '4', 'data marcada no calendário soma');
-  // resposta 3 da Isa (visual-18): só Semanal e Datas avulsas, com o aviso da validade de 30 dias
+  // resposta 3 da Isa (visual-18): só Semanal e Datas avulsas, com o aviso da validade (31 dias desde o complemento 1, 30/11)
   assert.deepEqual(await p.locator('input[name=frequencia]').evaluateAll((xs) => xs.map((x) => x.value)), ['semanal', 'datas']);
   const blocoF = await p.locator('[data-passo=datas]').innerText();
-  for (const x of ['Datas sugeridas semanalmente, com opção de ajuste.', 'Escolha cada data individualmente.', 'Os pacotes possuem validade de 30 dias corridos, a partir da primeira diária.']) assert.ok(blocoF.includes(x), x);
+  for (const x of ['Datas sugeridas semanalmente, com opção de ajuste.', 'Escolha cada data individualmente.', 'Os pacotes possuem validade de 31 dias corridos, a partir da primeira diária.']) assert.ok(blocoF.includes(x), x);
   assert.ok(!/Quinzenal|Mensal/.test(blocoF), 'quinzenal e mensal suspensas');
-  // datas além de 30 dias da primeira ficam indisponíveis (riscadas)
-  const fora = soma(d1, 31); await mostrarMes(p, fora);
+  // datas além de 31 dias da primeira ficam indisponíveis (riscadas)
+  const fora = soma(d1, 32); await mostrarMes(p, fora);
   if (await p.locator(`.cal-dia[data-dia="${fora}"]`).count()) assert.equal(await p.locator(`.cal-dia[data-dia="${fora}"]`).getAttribute('aria-disabled'), 'true', 'fora da validade');
   await p.goto(URL_V3()); await p.waitForSelector('[data-passo=datas]');
   // troca de frequência com datas: diálogo literal; Cancelar mantém; Alterar zera

@@ -112,7 +112,8 @@ export const PRECOS = {
       maximoPorCategoria: 300,
     },
     // Definitivo, 6.4 e resposta 3: validade do pacote em dias corridos a partir da 1ª diária, frequências oferecidas e formas de pagamento
-    pacote: { validadeDias: 30, frequencias: ['semanal', 'datas'], formasPagamento: ['duas_etapas', 'integral'] },
+    pacote: { validadeDias: 31, // complemento 1 da Isa (30/11): 31 dias da primeira diária; o servidor manda o valor configurado
+      frequencias: ['semanal', 'datas'], formasPagamento: ['duas_etapas', 'integral'] },
     // Definitivo, 16.1: o autoagendamento aceita solicitação pro mesmo dia (remarcação e v2 seguem regrasCalendario)
     antecedenciaMinimaDias: 0,
     servicosComMetragem: ['residencial', 'empresarial', 'condominial', 'pre_pos_mudanca', 'pre_pos_evento'],

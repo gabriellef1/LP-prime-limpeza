@@ -273,5 +273,7 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
     const alvo = pend[2] || r.pagamentos.find((g) => g.status === 'pendente' && g.venceEm >= hoje);
     r.recebimentosParciais = alvo ? [{ id: id('k'), pagamentoId: alvo.id, valorCentavos: Math.round(alvo.valorCentavos * 0.4), recebidoEm: hoje, observacao: 'Pagou parte no Pix (demonstração).',
       por: 'Isa', chave: 'demo-parcial', criadoEm: agoraISO(-120) }] : []; }
+  // rodada 30/11 (item 7, resposta 6): na demonstração a renovação automática fica ligada (só dados fictícios) pra Isa testar
+  r.configPacotes = [{ chave: 'pacotes', valor: { renovacao: { automaticaLigada: true, somenteFicticio: true, antecedenciaDias: 5 }, cobrancaJanelaDias: 7 } }];
   return { registros: r, dia: diaD };
 }

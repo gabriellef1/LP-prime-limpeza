@@ -99,7 +99,7 @@ t.teste('Prazos e valores: padrões da Isa; administração altera e o históric
   await p.waitForSelector('[data-prazo=cobrancaJanelaDias]');
   const atual = (k) => p.locator(`[data-prazo="${k}"] [data-atual]`).innerText();
   assert.deepEqual(await Promise.all(['lgpd.diasPrazo', 'lgpd.diasAviso', 'cobrancaJanelaDias', 'pacoteValidadeDias', 'alimentacaoValorCentavos', 'renovacaoAutomatica'].map(atual)),
-    ['15 dias', '3 dias', '7 dias', '31 dias', 'R$ 25,00', 'Desligada']);
+    ['15 dias', '3 dias', '7 dias', '31 dias', 'R$ 25,00', 'Ligada']); // na demonstração a renovação fica ligada (item 7); no homolog, desligada
   assert.match(await p.locator('[data-prazo=renovacaoAutomatica]').innerText(), /Desligada para clientes reais até a autorização da Isa/);
   await p.fill('#pv-cobrancaJanelaDias', '10');
   await p.locator('[data-prazo=cobrancaJanelaDias]').getByRole('button', { name: 'Salvar' }).click();

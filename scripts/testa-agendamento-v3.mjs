@@ -405,14 +405,14 @@ t.teste('6.4: pacote novo exige a forma de pagamento (duas etapas ou integral)',
   }
 });
 
-t.teste('6.4: validade de 30 dias corridos a partir da primeira diária (o 30º dia entra, o 31º não)', async () => {
+t.teste('6.4: validade de 31 dias corridos a partir da primeira diária (complemento 1 da Isa, 30/11: o 31º dia entra, o 32º não)', async () => {
   const com = (ultima) => pacote(2, {}).atendimentos.map((a, i) => (i === 1 ? { ...a, data: ultima } : a));
   const ped = (ultima) => PED(com(ultima), { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'duas_etapas' });
-  assert.equal(cotar(ped('2026-11-12')).atendimentos.length, 2); // 13/10 + 30 dias = 12/11
-  const e = await lancaCodigo(() => cotar(ped('2026-11-13')), 'DADOS_INVALIDOS'); // 31 dias
-  assert.match(e.message, /Todas as datas do pacote devem ficar dentro de 30 dias corridos a partir da primeira diária/);
+  assert.equal(cotar(ped('2026-11-13')).atendimentos.length, 2); // 13/10 + 31 dias = 13/11
+  const e = await lancaCodigo(() => cotar(ped('2026-11-14')), 'DADOS_INVALIDOS'); // 32 dias
+  assert.match(e.message, /Todas as datas do pacote devem ficar dentro de 31 dias corridos a partir da primeira diária/);
   // a ordem informada não importa: vale a mais antiga contra a mais nova
-  const inv = PED([AT({ data: '2026-11-13' }), AT({ data: '2026-10-13' })], { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'integral' });
+  const inv = PED([AT({ data: '2026-11-14' }), AT({ data: '2026-10-13' })], { modalidade: 'pacote', frequencia: 'datas', pagamentoPacote: 'integral' });
   await lancaCodigo(() => cotar(inv), 'DADOS_INVALIDOS');
   // semanal com 5 diárias cabe (28 dias)
   assert.equal(cotar(pacote(5)).atendimentos.length, 5);

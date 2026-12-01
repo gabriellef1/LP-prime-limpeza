@@ -13,7 +13,7 @@ import { api, agora } from '../../../services/api.js';
 import { auth } from '../../../services/auth.js';
 import { url } from '../../../config/app.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
-import { T3, CONTEUDO_AGENDAMENTO_PADRAO, TIPOS_COM_UNIDADE } from '../../../config/agendamento-v3.js';
+import { T3, CONTEUDO_AGENDAMENTO_PADRAO, TIPOS_COM_UNIDADE, definirValidadePacote } from '../../../config/agendamento-v3.js';
 import { dataNoFuso, horaNoFuso } from '../../../domain/calendario.js';
 import { registrarFunil } from '../../observabilidade.js';
 import { toast } from '../../toast.js';
@@ -268,7 +268,11 @@ export async function iniciar() {
   const base = (await agora()).getTime(); const t0 = Date.now();
   ctx.quando = () => { const i = new Date(base + Date.now() - t0).toISOString(); ctx.hoje = dataNoFuso(i, CFG.regrasNotificacao.fuso); return { hoje: ctx.hoje, agora: horaNoFuso(i, CFG.regrasNotificacao.fuso) }; };
   ctx.quando();
-  try { const c = await api.conteudoAgendamento(); if (c?.tiposImovel && c?.verMais) ctx.conteudo = c; } catch { /* fica o padrão do arquivo */ }
+  try {
+    const c = await api.conteudoAgendamento(); if (c?.tiposImovel && c?.verMais) ctx.conteudo = c;
+    // validade do pacote configurada (Configurações da Prime): o calendário, a cotação e o aviso usam o mesmo número
+    if (Number.isInteger(c?.pacoteValidadeDias)) { definirValidadePacote(c.pacoteValidadeDias); if (CFG.PRECOS?.v3?.pacote) CFG.PRECOS.v3.pacote.validadeDias = c.pacoteValidadeDias; }
+  } catch { /* fica o padrão do arquivo */ }
   if (logada()) {
     try { ctx.enderecos = await api.meusEnderecos(); } catch { ctx.enderecos = null; }
     try { ctx.tipoCliente = (await api.obterMeuCadastro())?.tipo || ''; } catch { ctx.tipoCliente = ''; } // definitivo 2.4
