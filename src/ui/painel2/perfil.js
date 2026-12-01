@@ -102,6 +102,26 @@ function cartao(titulo, ic, conteudo, acao) {
 }
 const linhaDado = (ic, texto, extra) => el('li', {}, [icone(ic, { pequeno: true }), el('span', { text: texto }), extra || null]);
 
+/** Resposta 2 da Isa (30/11): situação da restrição, aplicar/retirar pela equipe toda e o histórico (ação, quem, data e hora, motivo). */
+function quadroNaoProspectar(r, ctx) {
+  const raiz = el('div', { class: 'u-col pf-np', dataset: { naoProspectar: '' } }, [esqueleto(2)]);
+  const c = { id: r.cabecalho.id, nome: r.dados.nome };
+  (async () => {
+    let l;
+    try { l = (await api.alertasDoCliente(c.id)).filter((a) => a.tipo === 'nao_prospectar'); } catch (e) { trocar(raiz, el('p', { class: 'p-erro', text: mensagemErro(e) })); return; }
+    const ativo = l.find((a) => a.ativo);
+    const eventos = l.flatMap((a) => [{ acao: 'Aplicada', em: a.criadoEm, por: a.criadoPor, motivo: a.motivo }, ...(a.retiradoEm ? [{ acao: 'Retirada', em: a.retiradoEm, por: a.retiradoPor, motivo: a.retiradoMotivo }] : [])])
+      .sort((x, y) => String(y.em).localeCompare(String(x.em)));
+    trocar(raiz,
+      el('p', { dataset: { situacao: ativo ? 'ativa' : 'inativa' } }, [el('b', { text: ativo ? 'Restrição ativa' : 'Sem restrição' }), ativo ? el('span', { class: 'p-sec', text: ` desde ${formatarInstante(ativo.criadoEm)}` }) : null]),
+      botao(ativo ? 'Retirar restrição' : 'Aplicar restrição', { ic: 'editar', aoClicar: () => gerirAlertas(c, ctx, () => ctx.recarregar?.()) }),
+      el('b', { class: 'u-mt-3', text: 'Histórico' }),
+      eventos.length ? el('ul', { class: 'p-lista pf-np-hist' }, eventos.map((e) => el('li', { dataset: { acao: e.acao } }, [
+        el('span', { text: `${e.acao} em ${formatarInstante(e.em)}${e.por ? ` por ${e.por}` : ''}` }), e.motivo ? el('span', { class: 'p-sec', text: ` · ${e.motivo}` }) : null]))) : vazio('Nenhuma alteração.'));
+  })();
+  return raiz;
+}
+
 function resumo(corpo, r, ctx) {
   const d = r.dados; const cm = r.comercial; const pr = r.preferencias; const o = r.orientacoes;
   const admin = ctx.sessao?.papel === 'prime_admin';
@@ -150,7 +170,8 @@ function resumo(corpo, r, ctx) {
   const tl = el('div', { class: 'u-col' });
   const hist = el('details', { class: 'p-bloco p-bloco-solto pf-hist-cli' }, [el('summary', {}, [icone('historico', { pequeno: true }), ' Linha do tempo e histórico']), tl]);
   hist.addEventListener('toggle', () => { if (hist.open && !tl.childElementCount) linhaDoTempoCliente(tl, r.cabecalho.id); });
-  trocar(corpo, el('div', { class: 'pf-grade' }, [el('div', { class: 'u-col' }, [dados, comercial]), el('div', { class: 'u-col' }, [pref, prox, imovel])]), hist);
+  const restricao = cartao('Não prospectar', 'calendario_x', quadroNaoProspectar(r, ctx));
+  trocar(corpo, el('div', { class: 'pf-grade' }, [el('div', { class: 'u-col' }, [dados, comercial, restricao]), el('div', { class: 'u-col' }, [pref, prox, imovel])]), hist);
 }
 
 function campo(rotulo, entrada) { return el('label', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: rotulo }), entrada]); }

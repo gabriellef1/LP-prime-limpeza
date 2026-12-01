@@ -177,23 +177,23 @@ export async function secaoClientes(alvo, ctx) {
 /** Alertas e restrições de uma cliente: ativos, histórico, aplicar e retirar (14). */
 export async function gerirAlertas(c, ctx, depois) {
   const corpo = el('div', { class: 'u-col' }, [esqueleto(3)]);
-  const admin = ctx.sessao?.papel === 'prime_admin';
   painelLateral({ titulo: `Alertas e restrições: ${c.nome}`, corpo });
   async function desenhar() {
     let l = [];
     try { l = await api.alertasDoCliente(c.id); } catch (e) { trocar(corpo, el('p', { class: 'p-erro', text: mensagemErro(e) })); return; }
-    const tipo = seletor('Tipo', '', Object.entries(TIPOS_ALERTA).filter(([k]) => admin || k !== 'nao_prospectar'), () => {});
+    // resposta 2 da Isa (30/11): a equipe toda aplica e retira "Não prospectar"; o motivo é opcional nessa restrição
+    const tipo = seletor('Tipo', '', Object.entries(TIPOS_ALERTA), () => {});
     const motivo = el('textarea', { rows: 2, maxlength: 500, 'aria-label': 'Motivo' });
     const aplicar = botao('Aplicar', { tom: 'primario', acao: (k) => api.definirAlertaCliente(c.id, { tipo: tipo.value, motivo: motivo.value }, { chave: k }), sucesso: 'Alerta aplicado.', aoSucesso: () => { desenhar(); depois?.(); } });
     trocar(corpo,
       el('h3', { text: 'Ativos' }), l.some((a) => a.ativo) ? el('ul', { class: 'p-lista' }, l.filter((a) => a.ativo).map((a) => el('li', { dataset: { alerta: a.tipo } }, [
         alertasCliente([a]), el('p', { text: a.motivo }), el('p', { class: 'p-sec', text: `${formatarInstante(a.criadoEm)}${a.criadoPor ? ` · ${a.criadoPor}` : ''}` }),
-        (a.tipo !== 'nao_prospectar' || admin) ? botao('Retirar', { acao: (k) => api.retirarAlertaCliente(a.id, {}, { chave: k }), sucesso: 'Alerta retirado.', aoSucesso: () => { desenhar(); depois?.(); } }) : null,
+        botao('Retirar', { acao: (k) => api.retirarAlertaCliente(a.id, {}, { chave: k }), sucesso: 'Alerta retirado.', aoSucesso: () => { desenhar(); depois?.(); } }),
       ]))) : vazio('Sem alertas ativos.'),
       el('h3', { text: 'Aplicar' }), el('label', { class: 'campo' }, [el('span', { text: 'Tipo' }), tipo]), el('label', { class: 'campo' }, [el('span', { text: 'Motivo' }), motivo]),
       el('p', { class: 'p-sec', text: 'Ocorrência grave não bloqueia novas solicitações: a equipe recebe o alerta e decide. "Não prospectar" tira a cliente das listas e abordagens comerciais, sem impedir avisos de atendimento e pagamento.' }), aplicar,
       el('h3', { text: 'Histórico' }), l.some((a) => !a.ativo) ? el('ul', { class: 'p-lista' }, l.filter((a) => !a.ativo).map((a) => el('li', {}, [
-        el('b', { text: TIPOS_ALERTA[a.tipo] }), el('p', { text: a.motivo }), el('p', { class: 'p-sec', text: `Aplicado em ${formatarInstante(a.criadoEm)} · retirado em ${formatarInstante(a.retiradoEm)}${a.retiradoMotivo ? `: ${a.retiradoMotivo}` : ''}` }),
+        el('b', { text: TIPOS_ALERTA[a.tipo] }), el('p', { text: a.motivo }), el('p', { class: 'p-sec', text: `Aplicado em ${formatarInstante(a.criadoEm)}${a.criadoPor ? ` por ${a.criadoPor}` : ''} · retirado em ${formatarInstante(a.retiradoEm)}${a.retiradoPor ? ` por ${a.retiradoPor}` : ''}${a.retiradoMotivo ? `: ${a.retiradoMotivo}` : ''}` }),
       ]))) : vazio('Sem histórico.'));
   }
   desenhar();
@@ -358,7 +358,7 @@ export async function secaoLgpd(alvo, ctx) {
       indicador({ ic: 'relogio', titulo: 'Em análise', valor: i.emAnalise, ativo: est.situacao === 'em_analise', aoClicar: () => f('em_analise') }),
       indicador({ ic: 'aviso', titulo: 'Com prazo próximo', valor: i.prazoProximo, ativo: est.situacao === 'prazo', aoClicar: () => f('prazo') }),
       indicador({ ic: 'ok', titulo: 'Concluídos no mês', valor: i.concluidosMes, ativo: est.situacao === 'concluido', aoClicar: () => f('concluido') }),
-    ]), el('p', { class: 'p-sec', text: `Prazo de resposta: ${r.prazos.diasPrazo} dias corridos do recebimento (aviso ${r.prazos.diasAviso} dias antes). Nada é excluído automaticamente.` }),
+    ]), el('p', { class: 'p-sec', text: `Prazo de resposta: ${r.prazos.diasPrazo} dias corridos do recebimento${r.prazos.porTipo && Object.keys(r.prazos.porTipo).length ? ` (${Object.entries(r.prazos.porTipo).map(([k, v]) => `${k === 'acesso' ? 'acesso' : 'exclusão'}: ${v} dias`).join(', ')})` : ''}, aviso ${r.prazos.diasAviso} dias antes. Configurável em Configurações da Prime. Nada é excluído automaticamente.` }),
     tabela(['Solicitante', 'Contato', 'Tipo de pedido', 'Recebimento', 'Prazo aplicável', 'Responsável', 'Situação', 'Ações'], linhas, { rotulo: 'Pedidos de dados', vazioTexto: 'Nenhum pedido de dados.' }));
   }
   function providencia(x) {

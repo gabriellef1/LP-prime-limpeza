@@ -63,5 +63,7 @@ export const STORES = {
   // rodada 30/11: Configurações da Prime (validade do pacote, adicional de alimentação) e o histórico de toda configuração
   configPrime: { chave: 'chave', indices: [] },
   configHistorico: { chave: 'id', indices: [] },
+  // pedidos de dados (LGPD) também no mock (demonstração com um perto do vencimento)
+  pedidosTitular: { chave: 'id', indices: [] },
 };
 export const NOMES_STORES = Object.keys(STORES);

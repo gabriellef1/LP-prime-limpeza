@@ -47,3 +47,15 @@ export function prazoLgpd(tipo, cfg = PRAZOS_PADRAO) {
   const especifico = cfg[`lgpd.porTipo.${tipo}`];
   return especifico ?? cfg['lgpd.diasPrazo'];
 }
+
+const DIA_MS = 86400000;
+/** Situação do prazo de um pedido de dados: concluido | vencido | proximo | no_prazo (igual a privado.lgpd_situacao_prazo). */
+export function situacaoPrazoLgpd({ recebidoEm, tipo, concluido }, agoraISO, cfg = PRAZOS_PADRAO) {
+  if (concluido) return 'concluido';
+  const limite = new Date(recebidoEm).getTime() + prazoLgpd(tipo, cfg) * DIA_MS;
+  const agora = new Date(agoraISO).getTime();
+  if (limite < agora) return 'vencido';
+  if (limite < agora + (cfg['lgpd.diasAviso'] ?? 3) * DIA_MS) return 'proximo';
+  return 'no_prazo';
+}
+export const limiteLgpd = (recebidoEm, tipo, cfg = PRAZOS_PADRAO) => new Date(new Date(recebidoEm).getTime() + prazoLgpd(tipo, cfg) * DIA_MS).toISOString();
