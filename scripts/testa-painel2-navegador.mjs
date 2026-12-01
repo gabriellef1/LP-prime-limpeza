@@ -23,25 +23,25 @@ async function paginaPrime(largura = 1440, caminho = 'painel/') {
   return p;
 }
 
-t.teste('B2 links antigos: ?aba=pagamentos abre Financeiro com a seção antiga; ?aba=precos abre Gestão > Configurações na seção Preços', async () => {
+t.teste('B2 links antigos: ?aba=pagamentos abre Financeiro com a seção antiga; ?aba=precos abre Configurações da Prime na seção Preços', async () => {
   const p = await paginaPrime(1440, 'painel/?aba=pagamentos');
   await p.waitForSelector('.painel-legado');
-  assert.equal(await p.locator('.p-menu a[aria-current=page]').innerText(), 'Financeiro');
+  assert.equal(await p.locator('.p-submenu a[aria-current=page]').innerText(), 'Pagamentos');
   assert.equal(await p.locator('h1').innerText(), 'Financeiro');
   await p.goto(`${base}painel/?aba=precos`); await p.waitForSelector('.painel-legado');
-  assert.equal(await p.locator('.p-submenu a[aria-current=page]').innerText(), 'Configurações');
-  assert.equal(await p.locator('nav[aria-label=Seções] a[aria-current=page]').innerText(), 'Preços e horários');
+  assert.equal(await p.locator('.p-submenu a[aria-current=page]').innerText(), 'Preços e horários');
+  assert.equal(await p.locator('h1').innerText(), 'Configurações da Prime');
+  assert.equal(await p.locator('nav[aria-label=Seções]').count(), 0, 'as seções navegam pelo submenu, sem abas repetidas na tela');
   assert.deepEqual(p.erros, []);
 });
 
-t.teste('B2 menu: Gestão abre e fecha o submenu (aria-expanded) e o contador de solicitações tem rótulo pro leitor de tela', async () => {
+t.teste('B2 menu: Gestão abre e fecha o submenu (aria-expanded); o sino tem rótulo pro leitor de tela', async () => {
   const p = await paginaPrime();
   const g = p.locator('.p-menu button[aria-controls=p-sub-gestao]');
   const antes = await g.getAttribute('aria-expanded');
   await g.click();
   assert.notEqual(await g.getAttribute('aria-expanded'), antes);
-  await p.waitForFunction(() => document.querySelector('.p-menu .contagem'));
-  assert.match(await p.locator('.p-menu .contagem').getAttribute('aria-label'), /^\d+ solicita(ção nova|ções novas)$/);
+  await p.waitForFunction(() => /pendências:/.test(document.querySelector('.p-topo a[aria-label*="endências"]')?.getAttribute('aria-label') || ''));
   assert.match(await p.locator('.p-topo a[aria-label*="pendências:"]').getAttribute('aria-label'), /^\d+ pendências: \d+ urgente/);
 });
 
@@ -68,26 +68,27 @@ t.teste('B2 busca única: 3 letras mostram cliente e profissional; Enter abre o 
   await p.waitForFunction(() => /Nada encontrado/.test(document.querySelector('#p-busca-res')?.textContent || ''));
 });
 
-t.teste('B2 celular: menu inferior com 4 telas + Mais; "Mais" abre Profissionais, Financeiro e a Gestão e fecha com Esc; menu da conta tem Sair', async () => {
+t.teste('B2 celular: atalhos embaixo + Menu; a gaveta tem o mesmo menu (ordem da Isa) e fecha com Esc; menu da conta tem Sair', async () => {
   const p = await paginaPrime(390);
   const barra = p.locator('.p-barra-inferior');
-  assert.deepEqual((await barra.locator('a, button').allInnerTexts()).map((x) => x.replace(/\d+/g, '').trim()), ['Início', 'Solicitações', 'Agenda', 'Clientes', 'Mais']);
-  await barra.getByRole('button', { name: 'Mais' }).click();
-  assert.match(await p.getByRole('dialog', { name: 'Mais opções' }).innerText(), /Profissionais[\s\S]*Financeiro[\s\S]*Indicadores[\s\S]*Automações[\s\S]*Configurações[\s\S]*Ajuda[\s\S]*Sair/);
+  assert.deepEqual((await barra.locator('a, button').allInnerTexts()).map((x) => x.replace(/\d+/g, '').trim()), ['Início', 'Agenda', 'Clientes', 'Pacotes', 'Menu']);
+  await barra.getByRole('button', { name: 'Menu' }).click();
+  const gaveta = p.getByRole('dialog', { name: 'Menu do painel' });
+  assert.match(await gaveta.innerText(), /Início[\s\S]*Agenda e Escala[\s\S]*Clientes[\s\S]*Profissionais[\s\S]*Pacotes[\s\S]*Financeiro[\s\S]*Gestão[\s\S]*Configurações da Prime[\s\S]*Ajuda e Treinamento[\s\S]*Sair/);
   for (let i = 0; i < 14; i++) await p.keyboard.press('Tab');
-  assert.ok(await p.evaluate(() => !!document.activeElement.closest('[role=dialog]')), 'Tab fica na folha');
-  await p.getByRole('dialog', { name: 'Mais opções' }).getByRole('button', { name: 'Fechar' }).click();
-  assert.equal(await p.getByRole('dialog', { name: 'Mais opções' }).count(), 0);
-  await barra.getByRole('button', { name: 'Mais' }).click();
+  assert.ok(await p.evaluate(() => !!document.activeElement.closest('[role=dialog]')), 'Tab fica na gaveta');
+  await gaveta.getByRole('button', { name: 'Fechar' }).click();
+  assert.equal(await p.getByRole('dialog', { name: 'Menu do painel' }).count(), 0);
+  await barra.getByRole('button', { name: 'Menu' }).click();
   await p.keyboard.press('Escape');
-  assert.equal(await p.getByRole('dialog', { name: 'Mais opções' }).count(), 0);
+  assert.equal(await p.getByRole('dialog', { name: 'Menu do painel' }).count(), 0);
   await p.locator('.p-usuario').click();
   assert.equal(await p.locator('.p-topo [role=menu] button', { hasText: 'Sair' }).isVisible(), true);
 });
 
 t.teste('B2 sem rolagem lateral em 320, 375 e 1440 nas telas da casca', async () => {
   for (const w of [320, 375, 1440]) {
-    for (const tela of ['inicio', 'solicitacoes', 'agenda', 'clientes', 'profissionais', 'financeiro', 'gestao&sec=configuracoes']) {
+    for (const tela of ['inicio', 'solicitacoes', 'agenda', 'clientes', 'profissionais', 'financeiro', 'configuracoes', 'configuracoes&aba=prazos', 'ajuda']) {
       const p = await paginaPrime(w, `painel/?tela=${tela}`);
       await p.waitForSelector('.painel-legado, .p-vazio', { timeout: 15000 }).catch(() => {});
       const [sw, iw] = await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
@@ -123,13 +124,12 @@ t.teste('B3 Início: o que precisa da equipe primeiro (solicitações novas e Pr
   assert.deepEqual(p.erros, []);
 });
 
-t.teste('B3 Aprovar é 1 clique a partir do Início: a linha sai, nasce a cobrança e o contador do menu desce', async () => {
+t.teste('B3 Aprovar é 1 clique a partir do Início: a linha sai e nasce a cobrança', async () => {
   const p = await paginaPrime();
   await p.waitForSelector('[data-bloco=inicio-solicitacoes] tr.p-lin');
   const antes = await linhas(p).count();
   await linhas(p).first().getByRole('button', { name: /^Aprovar a solicitação de/ }).click();
   await p.waitForFunction((n) => document.querySelectorAll('[data-bloco=inicio-solicitacoes] tr.p-lin').length === n - 1, antes);
-  await p.waitForFunction((n) => (document.querySelector('.p-menu .contagem')?.textContent || '0') === String(n - 1) || (n === 1 && !document.querySelector('.p-menu .contagem')), antes);
   assert.deepEqual(p.erros, []);
 });
 
@@ -184,7 +184,7 @@ t.teste('B4 as 16 abas antigas abrem a tela nova com a mesma seção (nada some)
     assert.equal(await p.locator('h1').innerText(), 'Agenda e Escala', aba);
   }
   const MAPA = { solicitacoes: 'Solicitações', pagamentos: 'Financeiro', clientes: 'Clientes', prospeccao: 'Clientes', privacidade: 'Clientes',
-    cadastros: 'Profissionais', avaliacoes: 'Profissionais', notificacoes: 'Automações', config: 'Configurações', precos: 'Configurações', ajuda: 'Ajuda' };
+    cadastros: 'Profissionais', avaliacoes: 'Profissionais', notificacoes: 'Automações', config: 'Configurações da Prime', precos: 'Configurações da Prime', ajuda: 'Ajuda e Treinamento' };
   for (const [aba, titulo] of Object.entries(MAPA)) {
     await p.goto(`${base}painel/?aba=${aba}`);
     await p.waitForSelector('.painel-legado, .p-vazio, .cl-inds, .p-bloco', { timeout: 15000 }); // Clientes (fase D): abas novas
@@ -244,7 +244,7 @@ t.teste('B4 Profissionais: habilidades salvas aparecem como ícones; Financeiro:
   await p.getByRole('dialog').locator('textarea').fill('Fora da política (teste)');
   await p.getByRole('dialog').getByRole('button', { name: 'Recusar' }).click();
   await p.waitForFunction(() => /Recusado/.test(document.querySelector('[data-solicitacao]')?.textContent || ''));
-  await p.goto(`${base}painel/?tela=gestao&sec=configuracoes&aba=motivos`);
+  await p.goto(`${base}painel/?tela=configuracoes&aba=motivos`);
   await p.waitForSelector('#novo-cancelamento');
   await p.fill('#novo-cancelamento', 'Chuva forte (teste)');
   await p.locator('#novo-cancelamento').locator('xpath=../..').getByRole('button', { name: 'Adicionar' }).click();
@@ -303,7 +303,7 @@ t.teste('B5 tour: convite no 1º acesso (não cobre nada); "Agora não" some e l
   await p.getByRole('button', { name: 'Agora não' }).click();
   await p.reload(); await p.waitForSelector('[data-bloco=inicio-solicitacoes] tr.p-lin');
   assert.equal(await p.locator('.p-tour-convite').count(), 0, 'lembra a escolha');
-  await p.goto(`${base}painel/?tela=gestao&sec=ajuda`);
+  await p.goto(`${base}painel/?tela=ajuda&aba=ajuda`);
   await p.getByRole('link', { name: 'Ver o tour de novo' }).click();
   await p.waitForSelector('.p-tour[role=dialog]');
   const titulos = [];
@@ -319,12 +319,12 @@ t.teste('B5 tour: convite no 1º acesso (não cobre nada); "Agora não" some e l
 });
 
 t.teste('B5 ajuda e linguagem: 14 tarefas partindo do Início, com imagem e link; nenhum termo técnico nas telas principais', async () => {
-  const p = await paginaPrime(1440, 'painel/?tela=gestao&sec=ajuda');
+  const p = await paginaPrime(1440, 'painel/?tela=ajuda&aba=ajuda');
   await p.waitForSelector('.ajuda-tarefa');
   assert.equal(await p.locator('.ajuda-tarefa').count(), 14);
   const quebradas = await p.evaluate(async () => (await Promise.all([...document.querySelectorAll('.print-ajuda')].map(async (i) => ((await fetch(i.src)).ok ? null : i.src)))).filter(Boolean));
   assert.deepEqual(quebradas, []);
-  for (const q of ['tela=inicio', 'tela=solicitacoes&estado=todas', 'tela=financeiro', 'tela=gestao&sec=configuracoes', 'tela=profissionais']) {
+  for (const q of ['tela=inicio', 'tela=solicitacoes&estado=todas', 'tela=financeiro', 'tela=configuracoes&aba=config', 'tela=configuracoes&aba=prazos', 'tela=profissionais']) {
     await p.goto(`${base}painel/?${q}`); await p.waitForTimeout(1500);
     const txt = await p.locator('body').innerText();
     for (const j of [/\btxid\b/i, /\bworker\b/i, /\bmotor\b/i, /\bflag\b/i, /idempot/i, /\bRPC\b/, /\bpayload\b/i, /lgpd_|p\d_[a-z]/]) assert.ok(!j.test(txt), `${q}: ${j}`);

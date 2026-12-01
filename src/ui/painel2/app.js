@@ -8,7 +8,7 @@ import { exigirPapel } from '../../services/auth.js';
 import { dataNoFuso } from '../../domain/calendario.js';
 import { CONFIG_PRECOS as CFG } from '../../config/precos.js';
 import { renderLegado, abasDisponiveis } from '../paginas/painel-legado.js';
-import { montarCasca, TELAS, GESTAO } from './casca.js';
+import { montarCasca, TELAS, GESTAO, SUBMENUS } from './casca.js';
 import { telaInicio } from './inicio.js';
 import { telaAgendaEscala, secaoConfigAgenda } from './agenda-escala.js';
 import * as T from './telas.js';
@@ -24,8 +24,10 @@ export const MAPA_ABAS = {
   solicitacoes: ['solicitacoes'], agenda: ['agenda'], atribuir: ['agenda'], pagamentos: ['financeiro'],
   clientes: ['clientes'], prospeccao: ['clientes'], recuperacao: ['clientes'], ocorrencias: ['clientes'], relacionamento: ['clientes'], privacidade: ['clientes'], acessos: ['clientes'], 'privacidade-legado': ['clientes'],
   cadastros: ['profissionais'], avaliacoes: ['profissionais'],
-  visao: ['gestao', 'indicadores'], notificacoes: ['gestao', 'automacoes'], config: ['gestao', 'configuracoes'], precos: ['gestao', 'configuracoes'], ajuda: ['gestao', 'ajuda'],
+  visao: ['gestao', 'indicadores'], notificacoes: ['gestao', 'automacoes'], config: ['configuracoes'], precos: ['configuracoes'], ajuda: ['ajuda'],
 };
+/** Rotas da Gestão de antes que viraram módulo próprio (30/11/2026): [tela, aba]. */
+const GESTAO_ANTIGA = { configuracoes: ['configuracoes', null], ajuda: ['ajuda', null] };
 
 /** Seções de cada tela, na ordem em que aparecem: [chave, rótulo, seção nova?]. Sem função = aba antiga reaproveitada. */
 const SECOES = {
@@ -37,18 +39,12 @@ const SECOES = {
   financeiro: [['pagamentos', 'Pagamentos'], ['adiantamentos', 'Adiantamentos e reembolsos', T.secaoAdiantamentos]],
   'gestao:indicadores': [['visao', 'Indicadores']],
   'gestao:automacoes': [['notificacoes', 'Automações']],
-  'gestao:configuracoes': [['config', 'Configurações'], ['motivos', 'Motivos e meta', T.secaoMotivosMeta], ['agenda-escala', 'Agenda e Escala', secaoConfigAgenda], ['precos', 'Preços e horários']],
-  'gestao:ajuda': [['ajuda', 'Ajuda']],
+  // Configurações da Prime (módulo próprio desde 30/11/2026): o que era configuração dentro da Gestão + os prazos e valores
+  configuracoes: [['prazos', 'Prazos e valores', T.secaoPrazosValores], ['config', 'Configurações'], ['motivos', 'Motivos e meta', T.secaoMotivosMeta], ['agenda-escala', 'Agenda e Escala', secaoConfigAgenda], ['precos', 'Preços e horários']],
+  // o passo a passo que já existia continua numa aba própria (nada some)
+  ajuda: [['treinamento', 'Ajuda e Treinamento', T.secaoAjudaTreinamento], ['ajuda', 'Passo a passo atual']],
 };
-const PROPOSITO = {
-  solicitacoes: 'Confira e responda as solicitações que chegaram pelo site.',
-  profissionais: 'Cadastros pra analisar, documentos, disponibilidade e avaliações.',
-  financeiro: 'Pagamentos pra conferir, vencidos, horas extras e recibos.',
-  'gestao:indicadores': 'Números do período, busca e saúde do sistema.',
-  'gestao:automacoes': 'Mensagens automáticas: o que sai, quando e pra quem.',
-  'gestao:configuracoes': 'Preços, horários, cupons, feriados, faixas de CEP e regras do sistema.',
-  'gestao:ajuda': 'Passo a passo das tarefas do dia.',
-};
+// sem subtítulo explicativo permanente embaixo dos títulos (resposta 3 da Isa, 30/11/2026)
 
 const sessao = exigirPapel('prime', url('painel/entrar/'));
 if (sessao?.trocaSenha) location.replace(url('painel/entrar/')); // A0: senha temporária ainda não trocada
@@ -56,6 +52,7 @@ if (sessao?.trocaSenha) location.replace(url('painel/entrar/')); // A0: senha te
 function rota() {
   let tela = param('tela'); let sec = param('sec'); const aba = param('aba');
   if (!TELAS[tela] && aba && MAPA_ABAS[aba]) { [tela, sec] = MAPA_ABAS[aba]; }
+  if (tela === 'gestao' && GESTAO_ANTIGA[sec]) { const [t, a] = GESTAO_ANTIGA[sec]; history.replaceState(null, '', url('painel/', { tela: t, ...(a ? { aba: a } : {}) })); return rota(); }
   if (!TELAS[tela]) tela = 'inicio';
   if (tela === 'gestao' && !GESTAO.some(([k]) => k === sec)) sec = 'indicadores';
   if (tela !== 'gestao') sec = null;
@@ -98,7 +95,8 @@ async function telaComSecoes(chave, aba, ctx) {
   const atual = secoes.some(([k]) => k === aba) ? aba : secoes[0]?.[0];
   const alvo = el('div', { class: 'p-secao-legada' });
   const [tela, sec] = chave.split(':');
-  const abas = secoes.length > 1 ? el('nav', { class: 'abas', 'aria-label': 'Seções' }, secoes.map(([k, r]) => el('a', {
+  // Financeiro, Gestão e Configurações navegam pelo submenu do menu lateral: as abas não se repetem na tela
+  const abas = secoes.length > 1 && !SUBMENUS[tela] ? el('nav', { class: 'abas', 'aria-label': 'Seções' }, secoes.map(([k, r]) => el('a', {
     href: url('painel/', { tela, ...(sec ? { sec } : {}), aba: k }), 'aria-current': k === atual ? 'page' : null, text: r,
   }))) : null;
   const semReal = !secoes.length ? el('p', { class: 'p-vazio', text: 'Esta parte do painel só existe com o backend real (homologação ou produção).' }) : null;
@@ -111,7 +109,9 @@ async function telaComSecoes(chave, aba, ctx) {
     // acesso da cliente (completar e-mail, bloquear, desbloquear) e a execução dos pedidos de dados: telas de antes, só no backend real
     ...(disp.has('clientes') ? [' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'acessos' }), text: 'Acessos e cadastros' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'privacidade-legado' }), text: 'Execução de pedidos de dados' })] : [])]) : null;
   trocar(casca.conteudo,
-    el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', { text: titulo }), PROPOSITO[chave] ? el('p', { text: PROPOSITO[chave] }) : null]), acoesCab]),
+    el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', { text: titulo })]), acoesCab]),
+    // sem as abas na tela (o submenu navega), o nome da seção aparece logo abaixo do título
+    SUBMENUS[tela] && tela !== 'gestao' && secoes.length > 1 ? el('h2', { class: 'p-secao-titulo', text: secoes.find(([k]) => k === atual)?.[1] || '' }) : null,
     abas, semReal, alvo, extrasCli);
   if (tela === 'clientes' && abas) {
     Promise.all([api.recuperacaoLista({ limite: 1 }).catch(() => null), api.lgpdLista({}).catch(() => null)]).then(([rc, lg]) => {

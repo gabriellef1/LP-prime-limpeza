@@ -54,6 +54,9 @@ async function dado(chave, fn) {
   return valor;
 }
 
+/** Solicitações saiu do menu (resposta 3 da Isa): a consulta geral e o histórico ficam a um clique, aqui no Início. */
+const linkHistoricoSol = () => el('a', { class: 'p-btn p-discreto', href: url('painel/', { tela: 'solicitacoes', estado: 'todas' }), dataset: { solHistorico: '' } }, ['Consulta geral e histórico', icone('historico', { pequeno: true })]);
+
 export async function telaInicio({ sessao, hoje, casca }) {
   const amanha = somarDias(hoje, 1);
   const blocos = {};
@@ -70,14 +73,14 @@ export async function telaInicio({ sessao, hoje, casca }) {
   // ---------------------------------------------------------------- solicitações novas
   blocos.solicitacoes = bloco({
     id: 'inicio-solicitacoes', titulo: 'Solicitações novas', ic: 'solicitacoes', sub: 'Analise, aprove, recuse ou negocie a data das novas solicitações de atendimento.', rotuloContagem: (n) => `${n} ${n === 1 ? 'solicitação nova' : 'solicitações novas'}`,
-    extra: [el('a', { class: 'p-btn', href: url('painel/', { tela: 'solicitacoes' }) }, ['Ver todas', icone('seta', { pequeno: true })])],
+    extra: [el('a', { class: 'p-btn', href: url('painel/', { tela: 'solicitacoes' }) }, ['Ver todas', icone('seta', { pequeno: true })]), linkHistoricoSol()],
     carregar: async () => {
       const r = await dado('solicitacoes', () => api.painelSolicitacoesNovas(20));
       const ms = (await motivos()).recusa || [];
       const linhas = r.itens.slice(0, 4).map((s) => linhaSolicitacao(s, ms, () => recarregar('solicitacoes', 'diariasHoje', 'diariasAmanha', 'pendencias')));
       return {
         contagem: r.total,
-        extra: [el('a', { class: 'p-btn', href: url('painel/', { tela: 'solicitacoes' }) }, [r.total > 4 ? `Ver todas (${r.total})` : 'Ver todas', icone('seta', { pequeno: true })])],
+        extra: [el('a', { class: 'p-btn', href: url('painel/', { tela: 'solicitacoes' }) }, [r.total > 4 ? `Ver todas (${r.total})` : 'Ver todas', icone('seta', { pequeno: true })]), linkHistoricoSol()],
         conteudo: r.itens.length ? tabelaExpansivel({
           rotulo: 'Solicitações novas',
           colunas: [{ rotulo: 'Data/Hora' }, { rotulo: 'Cliente', classe: 'p-principal-cel' }, { rotulo: 'Local', classe: 'p-oculta-celular' }, { rotulo: 'Serviço' }, { rotulo: 'Imóvel', classe: 'p-oculta-celular' },

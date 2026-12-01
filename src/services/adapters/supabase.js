@@ -404,6 +404,9 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     abrirAnexo: (id, o) => funcao('documentos', { acao: 'abrir_anexo', anexoId: uuid(id) }, o),
     removerAnexo: (id, o) => funcao('documentos', { acao: 'remover_anexo', anexoId: uuid(id) }, o),
     anexosDe: (contexto, refId, o) => rpc('anexos_de', { p_contexto: String(contexto), p_ref: uuid(refId) }, o, LER),
+    // rodada 30/11: Configurações da Prime > Prazos e valores
+    prazosValores: (o) => rpc('prazos_valores', {}, o, LER),
+    salvarPrazoValor: (chave, valor, o) => rpc('salvar_prazo_valor', { p_chave: String(chave), p_valor: valor ?? null }, o),
     // P5: certidões e repasse
     documentosVencimento: (dias, o) => rpc('documentos_vencimento', { p_dias: dias ?? 30 }, o),
     repasseMes: (mes, o) => rpc('repasse_mes', { p_mes: mes }, o),

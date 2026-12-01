@@ -7,6 +7,7 @@ import { codigoPacote, datasRecorrencia, modeloRecorrencia, proximoCiclo } from 
 import { descontoQuantidade } from '../domain/agendamento-v3.js';
 import { valoresPedido } from './casos-perfil.js';
 import { normalizarBusca } from '../domain/clientes.js';
+import { registrarHistorico } from './casos-prazos.js';
 
 const TODOS = null;
 const exigirPrime = (sessao) => { if (sessao?.ator !== 'prime') throw new ErroNegocio('ATOR_SEM_PERMISSAO', 'Só a Prime'); };
@@ -272,6 +273,7 @@ export function criarCasosPacotes({ repo, idem, agoraISO, hojeSP, gerarId, cfg }
         if (!(d >= 1 && d <= 20) || !(j >= 0 && j <= 30)) throw new ErroNegocio('DADOS_INVALIDOS', 'Antecedência de 1 a 20 dias; janela de cobrança de 0 a 30 dias');
         v.renovacao.antecedenciaDias = Number(d); v.cobrancaJanelaDias = Number(j);
         if ('automaticaLigada' in dados) v.renovacao.automaticaLigada = !!dados.automaticaLigada;
+        await registrarHistorico(tx, { base: 'config_pacotes', antigo: (await tx.get('configPacotes', 'pacotes'))?.valor || CFG_PADRAO, novo: v, sessao, agoraISO, gerarId });
         await tx.put('configPacotes', { chave: 'pacotes', valor: v });
         return v;
       });

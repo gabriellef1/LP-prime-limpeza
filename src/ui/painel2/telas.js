@@ -247,3 +247,60 @@ function novoMotivo(tipo, depois) {
   return el('div', { class: 'u-fim-base' }, [el('div', { class: 'campo u-cresce' }, [el('label', { for: id, text: `Novo motivo de ${tipo === 'recusa' ? 'recusa' : 'cancelamento'}` }), i]), b]);
 }
 
+
+// ---------------------------------------------------------------- Configurações da Prime > Prazos e valores (rodada 30/11, item 11)
+const ROTULO_HIST = {
+  'config_clientes.lgpd.diasPrazo': 'LGPD: prazo', 'config_clientes.lgpd.diasAviso': 'LGPD: aviso', 'config_clientes.lgpd.porTipo': 'LGPD: prazo por tipo',
+  'config_pacotes.cobrancaJanelaDias': 'Pacotes: janela das próximas cobranças', 'config_pacotes.renovacao': 'Pacotes: renovação automática',
+  'config_prime.pacoteValidadeDias': 'Pacotes: validade', 'config_prime.alimentacaoValorCentavos': 'Adicional de alimentação',
+};
+function textoValor(tipo, v) {
+  if (v === null || v === undefined) return tipo === 'dias_opcional' ? 'usa o prazo geral' : '—';
+  if (tipo === 'chave') return v ? 'Ligada' : 'Desligada';
+  if (tipo === 'centavos') return formatarBRL(v);
+  return `${v} ${v === 1 ? 'dia' : 'dias'}`;
+}
+const textoHist = (v) => (v === null || v === undefined ? '—' : typeof v === 'object' ? (v.automaticaLigada !== undefined ? (v.automaticaLigada ? 'ligada' : 'desligada') : JSON.stringify(v)) : String(v));
+
+export async function secaoPrazosValores(alvo, { sessao }) {
+  const admin = sessao?.papel === 'prime_admin';
+  const { ITENS_PRAZOS } = await import('../../domain/prazos-valores.js');
+  trocar(alvo, esqueleto(4));
+  let r;
+  try { r = await api.prazosValores(); } catch (e) { trocar(alvo, erroBloco(e, () => secaoPrazosValores(alvo, { sessao }))); return; }
+  const linhas = ITENS_PRAZOS.map(([chave, rotulo, tipo, min, max]) => {
+    const v = r.valores[chave];
+    const id = `pv-${chave.replace(/\./g, '-')}`;
+    let entrada = null; let salvar = null;
+    if (admin && tipo === 'chave') {
+      salvar = botao(v ? 'Desligar' : 'Ligar', { acao: () => api.salvarPrazoValor(chave, !v), sucesso: 'Configuração salva.', aoSucesso: () => secaoPrazosValores(alvo, { sessao }) });
+    } else if (admin) {
+      entrada = el('input', { id, type: 'number', min: String(tipo === 'centavos' ? min / 100 : min), max: String(tipo === 'centavos' ? max / 100 : max), step: tipo === 'centavos' ? '0.01' : '1',
+        value: v === null || v === undefined ? '' : String(tipo === 'centavos' ? (v / 100).toFixed(2) : v), placeholder: tipo === 'dias_opcional' ? 'geral' : '', 'aria-label': rotulo });
+      salvar = botao('Salvar', { acao: () => {
+        const t = entrada.value.trim();
+        const valor = t === '' && tipo === 'dias_opcional' ? null : tipo === 'centavos' ? Math.round(Number(t.replace(',', '.')) * 100) : Number(t);
+        return api.salvarPrazoValor(chave, valor);
+      }, sucesso: 'Configuração salva.', aoSucesso: () => secaoPrazosValores(alvo, { sessao }) });
+    }
+    const aviso = chave === 'renovacaoAutomatica' ? el('p', { class: 'p-sec pv-aviso', text: 'Desligada para clientes reais até a autorização da Isa. Ligada, a rotina só renova pacotes de clientes fictícias (demonstração e testes).' }) : null;
+    return el('tr', { dataset: { prazo: chave } }, [
+      el('td', {}, [el('b', { text: rotulo }), aviso]),
+      el('td', { dataset: { atual: '' }, text: textoValor(tipo, v) }),
+      el('td', {}, admin ? [el('div', { class: 'u-fila' }, [entrada, salvar])] : []),
+    ]);
+  });
+  const hist = r.historico.length ? el('ul', { class: 'p-lista pv-hist' }, r.historico.slice(0, 30).map((h) => el('li', { text: `${quando(h.em)} · ${h.por}: ${ROTULO_HIST[h.chave] || h.chave}, de ${textoHist(h.de)} para ${textoHist(h.para)}` })))
+    : el('p', { class: 'p-sec', text: 'Nenhuma alteração ainda.' });
+  trocar(alvo,
+    admin ? null : el('p', { class: 'alerta alerta-info', text: 'Só a administração altera estes valores.' }),
+    el('div', { class: 'p-tabela-rolagem' }, [el('table', { class: 'p-tabela pv-tabela' }, [
+      el('thead', {}, [el('tr', {}, [el('th', { text: 'Configuração' }), el('th', { text: 'Valor atual' }), el('th', { text: admin ? 'Alterar' : '' })])]),
+      el('tbody', {}, linhas)])]),
+    el('h2', { class: 'u-mt-6', text: 'Histórico de alterações' }), hist);
+}
+
+// ---------------------------------------------------------------- Ajuda e Treinamento (rodada 30/11, item 2)
+export async function secaoAjudaTreinamento(alvo) {
+  trocar(alvo, el('div', { class: 'p-vazio-grande' }, [icone('ajuda'), vazio('Em breve: vídeos, procedimentos e materiais de consulta')]));
+}

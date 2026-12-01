@@ -25,7 +25,7 @@ const fim = async (p) => { assert.deepEqual(p.erros, [], 'console sem erro'); aw
 t.teste('1. layout principal: título, Dia/Semana/Período, data, Hoje, faixa da semana com quantidade, resumo, busca, Filtros, envio, Stand-by e tabela', async () => {
   const p = await abrir();
   assert.equal(await p.locator('h1').innerText(), 'Agenda e Escala');
-  assert.match(await p.locator('.ae-titulo p').innerText(), /Organize, revise e envie as diárias para as profissionais/);
+  assert.equal(await p.locator('.ae-titulo p').count(), 0, 'sem subtítulo permanente embaixo do título (resposta 3 da Isa, 30/11)');
   assert.deepEqual(await p.locator('.ae-vista').allInnerTexts(), ['Dia', 'Semana', 'Período']);
   assert.equal(await p.locator('.ae-vista[aria-pressed=true]').innerText(), 'Dia');
   assert.equal(await p.locator('.ae-dia').count(), 7);
@@ -62,7 +62,7 @@ t.teste('3. menu principal recolhido por padrão (só ícones); expandir fica gu
   const p = await abrir();
   assert.ok(await p.locator('.p-casca.p-casca-recolhida').count());
   assert.ok((await p.locator('.p-menu-col').evaluate((e) => e.getBoundingClientRect().width)) < 100);
-  assert.equal(await p.locator('.p-menu a[aria-current=page]').getAttribute('title'), 'Agenda e Escala');
+  assert.equal(await p.locator('.p-menu a[aria-current=page]').getAttribute('data-dica'), 'Agenda e Escala');
   await p.click('.p-menu-alternar');
   assert.ok((await p.locator('.p-menu-col').evaluate((e) => e.getBoundingClientRect().width)) > 200);
   await p.reload(); await p.waitForSelector('.ae-tabela');
@@ -251,7 +251,7 @@ t.teste('17. Filtros e três pontinhos independentes, um menu aberto por vez; fi
 t.teste('18. WhatsApp como canal principal; Portal como contingência trocado pela administração (com motivo)', async () => {
   const p = await abrir();
   assert.match(await p.locator('.ae-canal').innerText(), /WhatsApp ativo\s*Canal principal/);
-  await p.goto(`${base}painel/?tela=gestao&sec=configuracoes&aba=agenda-escala`); await p.waitForSelector('[data-config=agenda-escala]');
+  await p.goto(`${base}painel/?tela=configuracoes&aba=agenda-escala`); await p.waitForSelector('[data-config=agenda-escala]');
   assert.equal(await p.locator('#cfg-prazo').inputValue(), '120', 'demonstração com prazo de 2 h');
   assert.equal(await p.locator('#cfg-pag').isChecked(), false, 'verificação de pagamento desligada');
   await p.getByRole('button', { name: /Ativar o Portal/ }).click();
