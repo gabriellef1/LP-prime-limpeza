@@ -34,7 +34,7 @@ export function passoServico(ctx) {
     if (!r.segmento) { trocar(servicos); grupoServico = null; return; }
     const lista = P.servicosPorTipoCliente[r.segmento === 'empresa' ? 'empresa' : 'residencial'];
     grupoServico = cardsEscolha({
-      nome: 'servico', legenda: 'Qual serviço?', valor: r.servico, colunas: 2, classe: 'cards-servico',
+      nome: 'servico', legenda: T3.perguntaServico, apoio: T3.apoioServico, valor: r.servico, colunas: 2, classe: 'cards-servico',
       opcoes: lista.map((k) => ({
         valor: k, titulo: SERVICOS[k].nome, sub: SERVICOS[k].descricao,
         extra: el('button', { type: 'button', class: 'btn-terciario ver-mais', dataset: { verMais: k }, 'aria-label': `${T3.verMais}: ${SERVICOS[k].nome}`, text: T3.verMais, on: { click: () => abrirVerMais(k, ctx.conteudo) } }),
@@ -44,7 +44,7 @@ export function passoServico(ctx) {
     trocar(servicos, grupoServico.raiz, el('p', { class: 'nota-discreta', text: T3.posObra }));
   };
   const onde = cardsEscolha({
-    nome: 'segmento', legenda: T3.perguntaOnde, valor: r.segmento, colunas: 2,
+    nome: 'segmento', legenda: T3.perguntaOnde, legendaVisivel: false, apoio: T3.apoioOnde, valor: r.segmento, colunas: 2,
     opcoes: [
       { valor: 'residencial', titulo: ONDE.residencial.titulo, sub: ONDE.residencial.sub, icone: ICONE_CASA },
       { valor: 'empresa', titulo: ONDE.empresa.titulo, sub: ONDE.empresa.sub, icone: ICONE_PREDIO },

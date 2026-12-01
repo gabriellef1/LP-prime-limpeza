@@ -8,7 +8,9 @@ import * as V3 from './lib-v3-pw.mjs';
 
 const FASE = (process.argv[2] || 'A').toUpperCase();
 const ONEDRIVE = '/mnt/c/Users/gabri/OneDrive/Área de Trabalho/Prime_Limpeza';
-const SAIDA = `${ONEDRIVE}/prints-turno/${FASE}`;
+// rodada 30/11 (nova regra de layout: fiel às imagens da Isa): PASTA_PRINTS troca a pasta e os pares ficam "<imagem-dela>-vs-nossa-<largura>.png"
+const SAIDA = process.env.PASTA_PRINTS || `${ONEDRIVE}/prints-turno/${FASE}`;
+const VS = !!process.env.PASTA_PRINTS;
 const REF_AUTO = `${ONEDRIVE}/autoagendamento-definitivo`;
 mkdirSync(SAIDA, { recursive: true });
 
@@ -26,6 +28,22 @@ async function pagina(largura) {
   return p;
 }
 const pessoa = () => ({ nome: 'Ana Exemplo Fictícia', telefone: '31955554444', email: `print-${Date.now()}@exemplo.com`, cpf: '36192847509' });
+
+/** Painel no mock (seed da demonstração), sessão da administração. */
+async function painel(p, q, extra = {}) {
+  await p.goto(base);
+  await p.evaluate(([s, ex]) => { localStorage.setItem('prime.seedDemo', 'agenda'); localStorage.setItem('prime.sessao', JSON.stringify(s)); for (const [k, v] of Object.entries(ex)) localStorage.setItem(k, v); },
+    [{ ator: 'prime', id: '00000000-0000-4000-8000-0000000p0001', nome: 'Equipe Prime', papel: 'prime_admin' }, extra]);
+  await p.goto(`${base}painel/?${q}`); await p.waitForSelector('.p-casca'); await p.waitForFunction(() => !document.querySelector('.esqueleto'), null, { timeout: 15000 }).catch(() => {});
+}
+let CLIENTE_DEMO = null;
+async function clienteDemo(p) {
+  if (CLIENTE_DEMO) return CLIENTE_DEMO;
+  await painel(p, 'tela=clientes'); await p.waitForSelector('table.cl-tabela tbody tr');
+  await p.fill('.cl-barra input[type=search]', 'Camila Duarte'); await p.waitForFunction(() => document.querySelectorAll('table.cl-tabela tbody tr').length === 1);
+  CLIENTE_DEMO = await p.locator('table.cl-tabela tbody tr').getAttribute('data-cliente');
+  return CLIENTE_DEMO;
+}
 
 /** Fluxo até a etapa 4 (residencial, cliente nova, endereço salvo). */
 async function ateLocal(p, servico = 'residencial') {
@@ -78,6 +96,31 @@ const ROTEIROS = {
       await V3.novoImovelNaDiaria(p, p.locator('details.card-config').nth(1), (await p.evaluate(() => JSON.parse(localStorage.getItem('prime.rascunho.agendamento.v3')).datas))[1], { metragem: '60' });
       await V3.continuar(p); await p.waitForSelector('[data-valor=total]');
     }],
+  ],
+  // rodada 30/11: telas do painel (Clientes e Pacotes) contra as imagens da Isa, no mock com o seed da demonstração
+  R: [
+    ['clientes-1-lista-geral', `${ONEDRIVE}/clientes-modulo/clientes-1-lista-geral.png`, async (p) => { await painel(p, 'tela=clientes'); await p.waitForSelector('table.cl-tabela tbody tr'); }],
+    ['clientes-2-recuperacao', `${ONEDRIVE}/clientes-modulo/clientes-2-recuperacao.png`, async (p) => { await painel(p, 'tela=clientes&aba=recuperacao'); await p.waitForTimeout(1200); }],
+    ...[['perfil-1-resumo', 'resumo'], ['perfil-2-atendimentos', 'atendimentos'], ['perfil-3-enderecos-imoveis', 'imoveis'], ['perfil-4-pacotes', 'pacotes'], ['perfil-5-financeiro', 'financeiro'],
+      ['perfil-6-contratos', 'contratos'], ['perfil-7-reclamacoes', 'reclamacoes']].map(([n, sec]) => [n, `${ONEDRIVE}/clientes-modulo/${n}.png`, async (p) => {
+      await painel(p, `tela=clientes&cliente=${await clienteDemo(p)}&sec=${sec}`); await p.waitForTimeout(1500);
+    }]),
+    ['pacotes-1-cards', `${ONEDRIVE}/pacotes-modulo/pacotes-1-cards.png`, async (p) => { await painel(p, 'tela=pacotes', { 'prime.painel.pacotes.vista': 'cards' }); await p.waitForSelector('[data-pacote]'); }],
+    ['pacotes-2-tabela', `${ONEDRIVE}/pacotes-modulo/pacotes-2-tabela.png`, async (p) => { await painel(p, 'tela=pacotes', { 'prime.painel.pacotes.vista': 'tabela' }); await p.waitForSelector('[data-pacote]'); }],
+    ['pacotes-3-detalhes', `${ONEDRIVE}/pacotes-modulo/pacotes-3-detalhes.png`, async (p) => {
+      await painel(p, 'tela=pacotes', { 'prime.painel.pacotes.vista': 'cards' }); const id = await p.locator('[data-pacote]').first().getAttribute('data-pacote');
+      await p.goto(`${base}painel/?tela=pacotes&pacote=${id}`); await p.waitForSelector('.pc-parcela');
+    }],
+  ],
+  // rodada 30/11: telas mexidas sem imagem da cliente (só o print, 1440 e 390)
+  M: [
+    ['rodada-inicio-pendencias', 'sem-referencia', async (p) => { await painel(p, 'tela=inicio'); await p.waitForSelector('[data-tipo=adicional_alimentacao], [data-tipo=lgpd_prazo]').catch(() => {}); }],
+    ['rodada-configuracoes-prazos-valores', 'sem-referencia', async (p) => { await painel(p, 'tela=configuracoes&aba=prazos'); await p.waitForSelector('[data-prazo]'); }],
+    ['rodada-ajuda-treinamento', 'sem-referencia', async (p) => { await painel(p, 'tela=ajuda'); }],
+    ['rodada-financeiro-adicionais', 'sem-referencia', async (p) => { await painel(p, 'tela=financeiro&aba=adiantamentos'); await p.waitForSelector('[data-adicionais] table'); }],
+    ['rodada-carteira-profissional', 'sem-referencia', async (p) => { await painel(p, 'tela=profissionais'); await p.waitForSelector('[data-profissional]'); await p.getByRole('button', { name: /^Carteira de / }).first().click(); await p.waitForSelector('[data-carteira] h3'); }],
+    ['rodada-lgpd', 'sem-referencia', async (p) => { await painel(p, 'tela=clientes&aba=privacidade'); await p.waitForTimeout(1200); }],
+    ['rodada-menu-recolhido', 'sem-referencia', async (p) => { await painel(p, 'tela=inicio'); await p.locator('.p-menu-alternar').click().catch(() => {}); await p.locator('[data-menu=clientes]').hover().catch(() => {}); }],
   ],
   A: [
     ['01-servico', 'layout-1-etapa1-servico.png', async (p) => { await p.goto(`${base}autoagendamento/`); await p.waitForSelector('[data-passo=servico]'); }],
@@ -141,7 +184,7 @@ for (const [nome, ref, preparar] of roteiro) {
           <figure style="margin:8px;flex:0 0 ${largura === 390 ? 560 : 900}px"><figcaption>Referência: ${ref}</figcaption><img src="${dataUrl(refArq)}" style="width:100%"></figure>
           <figure style="margin:8px;flex:1"><figcaption>Atual (${largura}px)</figcaption><img src="${dataUrl(arq)}" style="width:${largura === 390 ? 390 : 1200}px;max-width:100%"></figure></body></html>`);
         await q.waitForTimeout(300);
-        await q.screenshot({ path: `${SAIDA}/${nome}-${largura}-lado-a-lado.png`, fullPage: true });
+        await q.screenshot({ path: VS ? `${SAIDA}/${ref.split('/').pop().replace(/\.png$/, '')}-vs-nossa-${largura}.png` : `${SAIDA}/${nome}-${largura}-lado-a-lado.png`, fullPage: true });
         await c.close();
       }
       feitos.push(`${nome}-${largura}${p.erros.length ? ` (erros: ${p.erros.join('; ')})` : ''}`);

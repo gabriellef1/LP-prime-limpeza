@@ -65,7 +65,8 @@ export async function financeiroDaCliente(alvo, clienteId, ctx) {
         el('td', {}, [x.formaEfetiva ? el('span', { text: FORMA[x.formaEfetiva] || x.formaEfetiva }) : x.formaPrevista ? el('span', { class: 'p-sec', text: `${FORMA[x.formaPrevista] || x.formaPrevista} (prevista)` }) : el('span', { class: 'p-sec', text: '—' })]),
         el('td', {}, [situ]),
         el('td', {}, [envio]),
-        el('td', {}, [acoesLinha(x)]),
+        // perfil-5: botão de visualizar na linha, antes do menu
+        el('td', {}, [el('span', { class: 'u-fila' }, [botao('Ver detalhes', { ic: 'olho', soIcone: true, rotulo: `Ver detalhes: ${descricao(x)}`, aoClicar: () => detalhar(x) }), acoesLinha(x)])]),
       ]);
     });
     trocar(alvo, el('section', { class: 'p-bloco p-bloco-solto u-col' }, [

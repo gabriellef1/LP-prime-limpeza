@@ -15,7 +15,8 @@ const t = criarSuite('perfil da cliente no navegador (mock)');
 const { base, fechar } = await subirServidor();
 const b = await abrirNavegador();
 const ABAS = ['Resumo', 'Atendimentos', 'Endereços e Imóveis', 'Pacotes', 'Financeiro', 'Contratos', 'Reclamações'];
-const COLUNAS = ['Data', 'Serviço', 'Profissional', 'Carga horária', 'Imóvel', 'Valor', 'Pagamento', 'Avaliação', 'Situação', 'Ações'];
+// rodada 30/11 (layout fiel à perfil-2-atendimentos.png)
+const COLUNAS = ['Data', 'Serviço', 'Imóvel', 'Carga', 'Profissional', 'Valor', 'Pagamento', 'Avaliação', 'Situação', 'Ações'];
 
 async function pagina(largura, papel = 'prime_admin') {
   const ctx = await b.newContext({ viewport: { width: largura, height: 900 }, reducedMotion: 'reduce' });
@@ -79,7 +80,7 @@ for (const largura of [1440, 390]) {
     const p = await pagina(largura);
     await abrir(p, ID, 'atendimentos');
     await p.waitForSelector('.pf-chips');
-    assert.match(await p.locator('.pf-chips').innerText(), /Todos \(\d+\)[\s\S]*Concluídos \(\d+\)[\s\S]*Reagendados \(\d+\)[\s\S]*Cancelados \(\d+\)/);
+    assert.match(await p.locator('.pf-chips').innerText(), /Todos \(\d+\)[\s\S]*Agendados \(\d+\)[\s\S]*Concluídos \(\d+\)[\s\S]*Reagendados \(\d+\)[\s\S]*Cancelados \(\d+\)/);
     assert.deepEqual(await p.locator('table.cl-tabela thead th').allTextContents(), COLUNAS);
     assert.ok(await p.locator('table.cl-tabela tbody tr').count() <= 15);
     const pac = p.locator('table.cl-tabela tbody tr', { has: p.locator('.pf-pag', { hasText: /pacote/i }) }).first();

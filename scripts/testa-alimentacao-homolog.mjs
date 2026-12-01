@@ -90,6 +90,23 @@ t.teste('cancelada depois de gerado: o pendente é cancelado (não pode confirma
   assert.equal(neg.error?.message, 'CONDICAO_NAO_ATENDIDA');
 });
 
+t.teste('revisão do GPT: trocar a profissional cancela o pendente da anterior; não paga duas vezes a mesma diária', async () => {
+  const a1 = await diarista('fia'); const a2 = await diarista('gil');
+  const at = await diaria({ diaristaId: a1, horas: 8, marcacao: true });
+  await gerar();
+  const [x1] = await adicionais(at);
+  await sql('update public.atendimentos set diarista_id = $1 where id = $2', [a2, at]);
+  await gerar();
+  const todos = await sql('select diarista_id, situacao from public.adicionais_alimentacao where atendimento_id = $1 order by gerado_em', [at]);
+  assert.deepEqual(todos.map((y) => [y.diarista_id === a1 ? 'A' : 'B', y.situacao]), [['A', 'cancelado'], ['B', 'pendente']]);
+  assert.equal((await ATD.rpc('confirmar_adicional_alimentacao', { p_id: x1.id, p_chave: randomUUID() })).error?.message, 'CONDICAO_NAO_ATENDIDA', 'o da anterior não é pagável');
+  const xb = (await sql("select id from public.adicionais_alimentacao where atendimento_id = $1 and situacao = 'pendente'", [at]))[0].id;
+  assert.equal((await ATD.rpc('confirmar_adicional_alimentacao', { p_id: xb, p_chave: randomUUID() })).data.situacao, 'pago');
+  await sql('update public.atendimentos set diarista_id = $1 where id = $2', [a1, at]); // volta a primeira: já houve pagamento nesta diária
+  await gerar();
+  assert.equal((await sql("select count(*)::int n from public.adicionais_alimentacao where atendimento_id = $1 and situacao in ('pendente', 'pago')", [at]))[0].n, 1, 'um pagamento por diária');
+});
+
 await t.fim();
 console.log(`# limpeza: ${await limparFicticios({ soEstaExecucao: true })} usuários fictícios removidos`);
 await fecharSql();

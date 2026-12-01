@@ -229,7 +229,9 @@ t.teste('helpers internos não ficam expostos na API e o cadastro nasce com pape
 
 t.teste('tabela oficial no banco = src/config/precos.js (preços, regiões e feriados)', async () => {
   const [{ tabela }] = await sql('select tabela from public.precos order by vigente_desde desc, id desc limit 1');
-  assert.deepEqual(tabela, JSON.parse(JSON.stringify(tabelaDePrecos())));
+  // rodada 30/11: a validade do pacote vem de Configurações da Prime (config_prime, via cfg_v3); fora da comparação com a tabela
+  const semValidade = (t) => { const c = JSON.parse(JSON.stringify(t)); for (const r of [c, c?.PRECOS]) if (r?.v3?.pacote) delete r.v3.pacote.validadeDias; return c; };
+  assert.deepEqual(semValidade(tabela), semValidade(tabelaDePrecos()));
   const reg = await sql('select cidade, uf, taxa_centavos, sob_consulta from public.regioes order by cidade');
   const esperado = CONFIG_PRECOS.regioesAtendidas.map((r) => ({ cidade: r.cidade, uf: r.uf, taxa_centavos: r.sobConsulta ? null : String(r.taxaCentavos), sob_consulta: !!r.sobConsulta }))
     .sort((a, b) => a.cidade.localeCompare(b.cidade));

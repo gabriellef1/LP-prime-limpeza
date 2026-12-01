@@ -14,8 +14,9 @@ if (SHOTS) mkdirSync(PASTA, { recursive: true });
 const t = criarSuite('pacotes no navegador (mock)');
 const { base, fechar } = await subirServidor();
 const b = await abrirNavegador();
-const COLUNAS = ['Cliente/Pacote', 'Período', 'Atendimentos', 'Imóveis', 'Profissional', 'Valores', 'Pagamento', 'Cobrança/NF', 'Renovação', 'Ações'];
-const PROG = ['Data', 'Dia da semana', 'Horário', 'Carga', 'Rua e bairro', 'Profissional', 'Situação', 'Ações'];
+// rodada 30/11 (layout fiel à pacotes-2-tabela.png e pacotes-3-detalhes.png)
+const COLUNAS = ['Cliente/Pacote', 'Período', 'Atendimentos', 'Profissional', 'Financeiro', 'Cobrança/NF', 'Renovação', 'Ações'];
+const PROG = ['Data', 'Horário', 'Carga', 'Endereço (para conferência com o cliente)', 'Profissional', 'Status', 'Ações'];
 
 async function pagina(largura, papel = 'prime_admin') {
   const ctx = await b.newContext({ viewport: { width: largura, height: 900 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
@@ -39,7 +40,7 @@ for (const largura of [1440, 390]) {
     await abrir(p);
     assert.equal((await p.locator('h1').innerText()).trim(), 'Pacotes');
     assert.match(await p.locator('.pc-inds').innerText(), /Em gestão[\s\S]*A cobrar[\s\S]*Em atraso[\s\S]*Faturamento\/NF[\s\S]*Renovações[\s\S]*Automáticas: \d+ · Manuais: \d+[\s\S]*Pendências operacionais/);
-    assert.match(await p.locator('.pc-barra-linha').innerText(), /Em gestão \(\d+\)[\s\S]*Histórico \(\d+\)/);
+    assert.match(await p.locator('.pc-barra-linha').innerText(), /Em gestão \(\d+\)[\s\S]*Histórico \/ Finalizados \(\d+\)/);
     const card = p.locator('.pc-card').first();
     await card.waitFor();
     assert.match(await card.innerText(), /PCT-\d{5}[\s\S]*Período[\s\S]*Carga:[\s\S]*Financeiro[\s\S]*Valor do pacote[\s\S]*Cobrança\/NF[\s\S]*Renovação/);
@@ -53,7 +54,7 @@ for (const largura of [1440, 390]) {
   });
 }
 
-t.teste('2.4 Tabela com 10 colunas na ordem; preferência salva; filtro persiste ao alternar; indicador filtra', async () => {
+t.teste('2.4 Tabela com 8 colunas na ordem (pacotes-2); preferência salva; filtro persiste ao alternar; indicador filtra', async () => {
   const p = await pagina(1440);
   await abrir(p);
   await p.locator('.pf-chip', { hasText: 'Tabela' }).click(); await pronto(p);
@@ -88,13 +89,13 @@ t.teste('01 menu: Pacotes no menu; retrátil com o nome na dica; preferência sa
 });
 
 for (const largura of [1440, 390]) {
-  t.teste(`03 página individual (${largura}): seções na ordem, programação com 8 colunas, dados pro contador, renovação, histórico recolhido`, async () => {
+  t.teste(`03 página individual (${largura}): seções na ordem (pacotes-3), programação com 7 colunas, dados pro contador, renovação, histórico recolhido`, async () => {
     const p = await pagina(largura);
     await abrir(p);
     await p.locator('.pc-card a', { hasText: /\S/ }).first().click();
     await p.waitForSelector('.pc-pagina'); await pronto(p);
     const txt = await p.locator('.pc-pagina').innerText();
-    assert.match(txt, /PCT-\d{5}[\s\S]*Período e Financeiro[\s\S]*Programação das diárias[\s\S]*Faturamento\/NF[\s\S]*Cobrança[\s\S]*Renovação[\s\S]*Histórico do pacote/);
+    assert.match(txt, /PCT-\d{5}[\s\S]*Período do pacote[\s\S]*Financeiro[\s\S]*Programação das diárias[\s\S]*Faturamento\/NF[\s\S]*Cobrança[\s\S]*Renovação[\s\S]*Histórico do pacote/);
     assert.deepEqual(await p.locator('.pc-sec[aria-label="Programação das diárias"] table thead th').allTextContents(), PROG);
     assert.match(await p.locator('.pc-contador').innerText(), /Dados para o contador[\s\S]*(Nome|Razão social):[\s\S]*Período:[\s\S]*Valor total: R\$/);
     assert.equal(await p.locator('details.pc-hist').getAttribute('open'), null, 'histórico recolhido');
@@ -108,7 +109,7 @@ t.teste('5.2 conferência: prévia só com rua, bairro, data, dia, horário e ca
   const p = await pagina(1440, 'prime_atendimento');
   await abrir(p);
   await p.locator('.pc-card a', { hasText: /\S/ }).first().click(); await p.waitForSelector('.pc-pagina'); await pronto(p);
-  await p.getByRole('button', { name: 'Enviar para conferência' }).click();
+  await p.getByRole('button', { name: 'Enviar para conferência (cliente)' }).click();
   const prev = await p.locator('.p-modal .pc-pre').innerText();
   assert.match(prev, /^Programação de atendimentos: [A-ZÇ][a-zç]+\/\d{4}/);
   assert.match(prev, /\d{2}\/\d{2} - (Segunda|Terça|Quarta|Quinta|Sexta)-feira|Sábado|Domingo/);

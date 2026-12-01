@@ -391,8 +391,8 @@ details.p-tabela-alt summary{cursor:pointer;color:var(--cor-texto-2)}
 .pc-busca input{border:0;background:transparent;min-width:min(320px,60vw);font:inherit;color:var(--cor-texto)}
 .pc-busca input:focus{outline:none}
 .pc-busca:focus-within{box-shadow:var(--anel-selecao)}
-.pc-inds{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media (max-width:1300px){.pc-inds{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pc-inds{grid-template-columns:repeat(7,minmax(0,1fr))} /* rodada 30/11: sete indicadores numa linha, como os seis da imagem pacotes-1 (+ Próximas cobranças) */
+@media (max-width:1300px){.pc-inds{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:700px){.pc-inds{grid-template-columns:minmax(0,1fr)}}
 .pc-ind-erro{border-color:var(--erro-texto)}
 .pc-ind-erro .cl-ind-txt b{color:var(--erro-texto)}
@@ -483,3 +483,9 @@ details.p-tabela-alt summary{cursor:pointer;color:var(--cor-texto-2)}
 .pv-tabela input{width:7rem}
 .pv-aviso{margin-top:var(--e-1)}
 .pv-hist li{font-size:var(--fs-14)}
+/* rodada 30/11 (pacotes-3): histórico com as três ações recentes à vista e "Ver histórico completo" */
+.pc-hist-recentes{display:flex;flex-wrap:wrap;gap:var(--e-2) var(--e-5);margin:var(--e-2) 0 0;padding:0;list-style:none;font-size:var(--fs-14)}
+.pc-hist-ver{margin-left:auto;font-size:var(--fs-14);text-decoration:underline}
+.pc-hist summary{display:flex;align-items:center;gap:var(--e-2)}
+/* rodada 30/11 (perfil-1 a 7 da Isa): nome, números e "Novo agendamento" na mesma linha; as abas embaixo */
+@media (min-width:1100px){.pf-cab{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:var(--e-5)}.pf-cab>.pf-abas{grid-column:1/-1}}

@@ -120,7 +120,8 @@ export async function secaoClientes(alvo, ctx) {
       seletor('Saldo do pacote', est.filtros.saldo, [['com', 'Com diárias no pacote'], ['sem', 'Sem saldo']], setF('saldo')),
       seletor('Restrições', est.filtros.restricao, [['qualquer', 'Com algum alerta'], ...Object.entries(TIPOS_ALERTA)], setF('restricao')),
       botao('Mais filtros', { ic: 'filtro', aoClicar: () => maisFiltros() }),
-      Object.keys(est.filtros).length || est.busca ? botao('Limpar filtros', { tom: 'discreto', aoClicar: () => { est.filtros = {}; est.busca = ''; est.pagina = 1; carregar(); } }) : null,
+      // clientes-1: Limpar filtros sempre à vista, como na imagem
+      botao('Limpar filtros', { tom: 'discreto', aoClicar: () => { est.filtros = {}; est.busca = ''; est.pagina = 1; carregar(); } }),
     ]);
     const linhas = r.itens.map((c) => el('tr', { class: 'p-lin', dataset: { cliente: c.id } }, [
       el('td', {}, [el('span', { class: 'cl-cliente' }, [el('span', { class: 'cl-ini', 'aria-hidden': 'true', text: iniciais(c.nome) }),

@@ -193,6 +193,7 @@ body.agendamento-v3::after{right:0;background-image:url("../../assets/agendament
 .sub-passo{margin:calc(-1 * var(--e-3)) 0 var(--e-5);color:var(--cor-texto-2)}
 .subtitulo-passo{margin:var(--e-5) 0 var(--e-3);font-family:var(--fonte-texto);font-size:var(--fs-18);line-height:var(--lh-18);color:var(--cor-texto)}
 .pergunta{display:block;margin:0 0 var(--e-3);font-weight:var(--peso-forte);color:var(--cor-texto)}
+.apoio-pergunta{margin:calc(-1 * var(--e-2)) 0 var(--e-3);font-size:var(--fs-14);color:var(--cor-texto-2)} /* rodada 30/11: "Selecione o ..." da layout-1 */
 .nota-discreta{margin:var(--e-3) 0 0;font-size:var(--fs-14);color:var(--cor-texto-2)}
 .selo-sugerida{align-self:center;margin-top:var(--e-1);padding:0 var(--e-2);border-radius:var(--r-campo);background:var(--dourado-50);border:1px solid var(--dourado-200);color:var(--dourado-800);font-size:var(--fs-12);font-weight:var(--peso-forte)}
 .cards-modalidade .selo-sugerida{align-self:flex-start}
