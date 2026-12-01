@@ -407,6 +407,9 @@ export function criarAdapterSupabase({ cliente, clientePara, provaHumana = async
     // rodada 30/11: Configurações da Prime > Prazos e valores
     prazosValores: (o) => rpc('prazos_valores', {}, o, LER),
     salvarPrazoValor: (chave, valor, o) => rpc('salvar_prazo_valor', { p_chave: String(chave), p_valor: valor ?? null }, o),
+    // rodada 30/11 (item 6): recebimento parcial (idempotente pela chave) e o histórico da cobrança
+    registrarRecebimentoParcial: (id, d, o = {}) => rpc('registrar_recebimento_parcial', { p_pagamento: uuid(id), p_dados: d || {}, p_chave: o.chave }, o),
+    recebimentosDaCobranca: (id, o) => rpc('recebimentos_da_cobranca', { p_pagamento: uuid(id) }, o, LER),
     // P5: certidões e repasse
     documentosVencimento: (dias, o) => rpc('documentos_vencimento', { p_dias: dias ?? 30 }, o),
     repasseMes: (mes, o) => rpc('repasse_mes', { p_mes: mes }, o),

@@ -61,6 +61,53 @@ t.teste('B celular: perfil e LGPD sem rolagem lateral em 320', async () => {
   }
 });
 
+t.teste('C cobranças dos pacotes: três grupos com contador e filtro próprios (Próximas, A cobrar = a enviar, Em atraso); cada cobrança num grupo só', async () => {
+  const p = await pagina('painel/?tela=pacotes');
+  await p.waitForSelector('.pc-inds');
+  const txt = await p.locator('.pc-inds').innerText();
+  assert.match(txt, /Próximas cobranças[\s\S]*próximos 7 dias[\s\S]*A cobrar[\s\S]*cobranças a enviar[\s\S]*Em atraso/);
+  await p.locator('.pc-inds button', { hasText: 'Próximas cobranças' }).click();
+  await p.waitForFunction(() => !document.querySelector('.esqueleto'));
+  const primeiro = p.locator('[data-pacote]').first();
+  await primeiro.waitFor(); // demonstração com ao menos uma próxima cobrança
+  await p.goto(`${base}painel/?tela=pacotes&pacote=${await primeiro.getAttribute('data-pacote')}`);
+  await p.waitForSelector('.pc-parcela');
+  const grupos = await p.locator('.pc-parcela [data-grupo]').evaluateAll((l) => l.map((x) => x.dataset.grupo));
+  assert.ok(grupos.includes('proximas'), JSON.stringify(grupos));
+  for (const li of await p.locator('.pc-parcela').all()) assert.ok((await li.locator('[data-grupo]').count()) <= 1, 'uma cobrança num grupo só');
+  assert.deepEqual(p.erros, []);
+});
+
+t.teste('C pagamento parcial: a administração registra valor menor; vira "Parcialmente paga" com saldo e histórico; o atendimento não tem a opção', async () => {
+  const p = await pagina('painel/?tela=clientes');
+  await p.waitForSelector('table.cl-tabela tbody tr');
+  await p.fill('.cl-barra input[type=search]', 'Marcos Vieira');
+  await p.waitForFunction(() => document.querySelectorAll('table.cl-tabela tbody tr').length === 1);
+  const id = await p.locator('table.cl-tabela tbody tr').getAttribute('data-cliente');
+  await p.goto(`${base}painel/?tela=clientes&cliente=${id}&sec=financeiro`); await p.waitForSelector('.fn-inds');
+  await p.waitForFunction(() => !document.querySelector('.esqueleto'));
+  await p.locator('.pf-chip', { hasText: 'Pendências' }).click(); await p.waitForFunction(() => !document.querySelector('.esqueleto'));
+  const linha = p.locator('table.cl-tabela tbody tr', { has: p.locator('.selo', { hasText: /Em aberto/ }) }).filter({ hasNotText: 'Multa' }).first();
+  await linha.waitFor();
+  const lid = await linha.getAttribute('data-lancamento');
+  await linha.locator('.ae-mais').click();
+  await p.locator('.p-modal').getByRole('button', { name: 'Registrar recebimento parcial' }).click();
+  await p.fill('#rp-parcial-valor', '50,00');
+  await p.locator('.p-modal').getByRole('button', { name: 'Registrar', exact: true }).click();
+  const nova = p.locator(`table.cl-tabela tbody tr[data-lancamento="${lid}"]`);
+  await p.waitForFunction((x) => /Parcialmente paga/.test(document.querySelector(`tr[data-lancamento="${x}"]`)?.textContent || ''), lid);
+  await nova.locator('.ae-mais').click();
+  await p.locator('.p-modal').getByRole('button', { name: 'Ver detalhes' }).click();
+  await p.waitForFunction(() => /Recebido \(parcial\)[\s\S]*R\$ 50,00[\s\S]*Saldo restante/.test(document.querySelector('.p-modal')?.textContent || ''));
+  await p.waitForSelector('[data-recebimentos] li:not(.p-sec)');
+  assert.match(await p.locator('[data-recebimentos]').innerText(), /R\$ 50,00 · registrado por Equipe Prime/);
+  const a = await pagina(`painel/?tela=clientes&cliente=${id}&sec=financeiro`, { papel: 'prime_atendimento' });
+  await a.waitForSelector('.fn-inds'); await a.waitForFunction(() => !document.querySelector('.esqueleto'));
+  await a.locator(`table.cl-tabela tbody tr[data-lancamento="${lid}"] .ae-mais`).click();
+  assert.equal(await a.locator('.p-modal').getByRole('button', { name: 'Registrar recebimento parcial' }).count(), 0);
+  assert.deepEqual(p.erros, []);
+});
+
 const falhas = await t.fim();
 await b.close(); await fechar();
 process.exit(falhas ? 1 : 0);

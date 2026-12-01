@@ -12,7 +12,7 @@ import { botao, esqueleto, modal, erroBloco, guardado, confirmar } from './compo
 import { indicador, paginacao, seletor, tabela, menuAcoes } from './clientes.js';
 import { blocoAnexos } from './anexos.js';
 
-const SIT = { pago: ['Pago', 'selo-sucesso', 'ok'], aberto: ['Em aberto', 'selo-atencao', 'relogio'], atraso: ['Em atraso', 'selo-erro', 'alerta'], futura: ['Cobrança futura', 'selo-info', 'calendario'],
+const SIT = { pago: ['Pago', 'selo-sucesso', 'ok'], aberto: ['Em aberto', 'selo-atencao', 'relogio'], parcial: ['Parcialmente paga', 'selo-atencao', 'dolar'], atraso: ['Em atraso', 'selo-erro', 'alerta'], futura: ['Cobrança futura', 'selo-info', 'calendario'],
   estornado: ['Estornado', '', 'troca'], cancelado: ['Cancelado', '', 'fechar'], a_faturar: ['A faturar', 'selo-info', 'documento'], credito: ['Crédito da cliente', 'selo-sucesso', 'dolar'], aplicado: ['Crédito aplicado', '', 'ok'] };
 const ENVIO = { nao_enviada: 'Não enviada', programada: 'Programada', automatica: 'Automático', manual: 'Manual', falha: 'Falha no envio' };
 const TIPO = { diaria: 'Diária avulsa', pacote: 'Pacote', parcela: 'Pacote', faturamento: 'Faturamento', hora_extra: 'Hora extra', multa: 'Multa', adicional: 'Adicional', diferenca_carga: 'Diferença de carga',
@@ -81,12 +81,14 @@ export async function financeiroDaCliente(alvo, clienteId, ctx) {
   }
 
   function acoesLinha(x) {
-    const cob = x.origem === 'cobranca'; const aberta = ['aberto', 'atraso'].includes(x.situacao);
+    const cob = x.origem === 'cobranca'; const aberta = ['aberto', 'atraso', 'parcial'].includes(x.situacao);
     return menuAcoes(descricao(x), [
       ['Ver detalhes', () => detalhar(x)],
       cob && aberta && x.brcode ? ['Copiar Pix', () => { copiar(x.brcode); }] : null,
       cob && aberta ? ['Enviar cobrança', () => registrarEnvio(x)] : null,
       cob && aberta ? ['Registrar pagamento', () => registrarPagamento(x)] : null,
+      // item 6 (resposta 5): registro administrativo excepcional de valor menor que a cobrança
+      cob && aberta && admin ? ['Registrar recebimento parcial', () => recebimentoParcial(x)] : null,
       x.origem === 'lancamento' && aberta ? ['Registrar pagamento', () => pagarLancamento(x)] : null,
       x.origem === 'lancamento' && x.situacao === 'credito' ? ['Aplicar crédito', () => executarAcao(null, (k) => api.acaoLancamentoFinanceiro(x.id, { acao: 'aplicar' }, { chave: k }), { sucesso: 'Crédito aplicado.', aoSucesso: carregar })] : null,
       x.origem === 'lancamento' && ['aberto', 'atraso', 'credito'].includes(x.situacao) && admin ? ['Cancelar lançamento', () => cancelarLancamento(x)] : null,
@@ -98,11 +100,34 @@ export async function financeiroDaCliente(alvo, clienteId, ctx) {
   function detalhar(x) {
     const [st] = SIT[x.situacao] || ['—'];
     const pares = [['Descrição', descricao(x)], ['Referência', x.referencia || '—'], ['Lançamento', x.lancadoEm ? formatarInstante(x.lancadoEm) : '—'], ['Vencimento', x.venceEm ? formatarData(x.venceEm) : '—'],
-      ['Valor', formatarBRL(x.valorCentavos)], ['Situação', st], ['Forma prevista', FORMA[x.formaPrevista] || '—'], ['Forma utilizada', x.formaEfetiva ? FORMA[x.formaEfetiva] : x.situacao === 'pago' ? 'Registrada pela equipe' : '—'],
+      ['Valor', formatarBRL(x.valorCentavos)], x.recebidoCentavos ? ['Recebido (parcial)', formatarBRL(x.recebidoCentavos)] : null, x.recebidoCentavos ? ['Saldo restante', formatarBRL(x.valorCentavos - x.recebidoCentavos)] : null, ['Situação', st], ['Forma prevista', FORMA[x.formaPrevista] || '—'], ['Forma utilizada', x.formaEfetiva ? FORMA[x.formaEfetiva] : x.situacao === 'pago' ? 'Registrada pela equipe' : '—'],
       ['Pago em', x.pagoEm ? formatarData(x.pagoEm) : '—'], ['Envio da cobrança', x.envio?.situacao ? `${ENVIO[x.envio.situacao]}${x.envio.em ? `, ${String(x.envio.em).length > 10 ? formatarInstante(x.envio.em) : formatarData(x.envio.em)}` : ''}${x.envio.canal ? ` (${x.envio.canal})` : ''}` : '—'],
       x.estorno ? ['Estorno', `${formatarBRL(x.estorno.valorCentavos || x.valorCentavos)}: ${x.estorno.motivo || ''}`] : null].filter(Boolean);
     modal({ titulo: descricao(x), corpo: el('div', { class: 'u-col' }, [el('dl', { class: 'p-numeros' }, pares.map(([k, v]) => el('div', {}, [el('dt', { text: k }), el('dd', { text: v })]))),
+      x.origem === 'cobranca' && x.recebidoCentavos ? historicoParcial(x) : null,
       x.origem === 'cobranca' ? el('div', { class: 'u-col' }, [el('b', { text: 'Comprovante' }), blocoAnexos({ contexto: 'comprovante', refId: x.id, aceita: 'ambos', rotulo: 'Anexar comprovante', max: 3 })]) : null]) });
+  }
+  function historicoParcial(x) {
+    const ul = el('ul', { class: 'p-lista', dataset: { recebimentos: '' } }, [el('li', { class: 'p-sec', text: 'Carregando…' })]);
+    api.recebimentosDaCobranca(x.id).then((r) => trocar(ul, ...r.recebimentos.map((y) => el('li', { text: `${formatarData(y.recebidoEm)}: ${formatarBRL(y.valorCentavos)} · registrado por ${y.por || '—'} em ${formatarInstante(y.em)}${y.observacao ? ` · ${y.observacao}` : ''}` }))))
+      .catch((e) => trocar(ul, el('li', { class: 'p-erro', text: mensagemErro(e) })));
+    return el('div', { class: 'u-col' }, [el('b', { text: 'Recebimentos parciais' }), ul]);
+  }
+  function recebimentoParcial(x) {
+    const saldo = x.valorCentavos - (x.recebidoCentavos || 0);
+    const valor = el('input', { inputmode: 'decimal', id: 'rp-parcial-valor' }); const data = el('input', { type: 'date', value: ctx.hoje || '' });
+    const obs = el('textarea', { rows: '2', maxlength: '500' });
+    const erro = el('p', { class: 'p-erro', role: 'alert', hidden: true });
+    const c = (r, i) => el('label', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: r }), i]);
+    const chave = crypto.randomUUID(); // a mesma chave em todas as tentativas desta janela: clicar duas vezes não duplica
+    modal({ titulo: `Recebimento parcial: ${descricao(x)}`, corpo: el('div', { class: 'u-col' }, [
+      el('p', { text: `Valor original: ${formatarBRL(x.valorCentavos)} · já recebido: ${formatarBRL(x.recebidoCentavos || 0)} · saldo: ${formatarBRL(saldo)}.` }),
+      el('p', { class: 'p-sec', text: 'Registro excepcional. A cobrança continua em aberto até o saldo zerar e o recebimento parcial não libera a diária.' }),
+      c('Valor recebido', valor), c('Data do recebimento', data), c('Observação', obs), erro]),
+    botoes: (fechar) => [botao('Cancelar', { aoClicar: () => fechar() }), botao('Registrar', { tom: 'primario', aoClicar: async () => {
+      erro.hidden = true;
+      try { await api.registrarRecebimentoParcial(x.id, { valorCentavos: centavos(valor.value), recebidoEm: data.value, observacao: obs.value }, { chave }); fechar(); carregar(); } catch (e) { erro.textContent = mensagemErro(e); erro.hidden = false; }
+    } })] });
   }
   function registrarEnvio(x) {
     const canal = el('select', {}, [['whatsapp', 'WhatsApp'], ['email', 'E-mail'], ['telefone', 'Telefone'], ['presencial', 'Presencial'], ['outro', 'Outro']].map(([v, t]) => el('option', { value: v, text: t })));

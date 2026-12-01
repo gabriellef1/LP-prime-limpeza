@@ -265,5 +265,13 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
   r.configPainel.push({ chave: 'agenda_escala', valor: { prazoSemRespostaMin: 120, verificacaoPagamento: { ligada: false, hora: null }, standbyAlertaMin: 60, canalAtivo: 'whatsapp', historicoCanal: [] } });
   for (const d of r.diaristas) delete d.notaDemo;
   for (const c of r.clientes) delete c.imovelDemo;
+  // rodada 30/11 (itens 5 e 6): os três grupos de cobrança e um recebimento parcial na demonstração
+  { const daqui = (n) => somarDias(hoje, n);
+    const ehPac = new Set(r.pedidos.filter((x) => x.modalidade === 'pacote').map((x) => x.id));
+    const pend = r.pagamentos.filter((g) => ehPac.has(g.pedidoId) && g.status === 'pendente' && g.venceEm >= hoje && g.venceEm <= daqui(7)).sort((x, y) => x.venceEm.localeCompare(y.venceEm));
+    pend.slice(0, 2).forEach((g) => { g.enviadoEm = agoraISO(-1440); }); // já enviadas e vencendo na janela: Próximas cobranças
+    const alvo = pend[2] || r.pagamentos.find((g) => g.status === 'pendente' && g.venceEm >= hoje);
+    r.recebimentosParciais = alvo ? [{ id: id('k'), pagamentoId: alvo.id, valorCentavos: Math.round(alvo.valorCentavos * 0.4), recebidoEm: hoje, observacao: 'Pagou parte no Pix (demonstração).',
+      por: 'Isa', chave: 'demo-parcial', criadoEm: agoraISO(-120) }] : []; }
   return { registros: r, dia: diaD };
 }
