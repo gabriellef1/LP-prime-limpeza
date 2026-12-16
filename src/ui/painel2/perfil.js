@@ -51,7 +51,7 @@ function cabecalho(c, aba) {
   };
   const finInd = f.situacao === 'atraso' ? ind('cartao', formatarBRL(f.vencidoCentavos), 'em atraso', 'financeiro', 'pf-erro')
     : f.situacao === 'pendente' ? ind('cartao', formatarBRL(f.pendenteCentavos), 'pendente no prazo', 'financeiro', 'pf-atencao') : ind('cartao', 'Em dia', 'financeiro', 'financeiro', 'pf-ok');
-  return el('header', { class: 'pf-cab p-bloco p-bloco-solto' }, [
+  return el('header', { class: 'pf-cab p-bloco p-bloco-solto' }, [el('div', { class: 'pf-cab-lin' }, [
     el('div', { class: 'pf-id' }, [
       el('span', { class: 'pf-avatar', 'aria-hidden': 'true', text: iniciais(c.nome) }),
       el('div', {}, [
@@ -67,7 +67,7 @@ function cabecalho(c, aba) {
         c.reclamacoesPendentes ? el('span', { class: 'pf-ind-extra', text: `${c.reclamacoesPendentes} pendente${c.reclamacoesPendentes > 1 ? 's' : ''}` }) : null),
       finInd,
       el('a', { class: 'btn btn-p btn-primario pf-novo', href: url('painel/', { tela: 'clientes', cliente: c.id, sec: 'agendar' }) }, [icone('mais_sinal', { pequeno: true }), ' Novo agendamento']),
-    ]),
+    ])]),
     el('nav', { class: 'abas pf-abas', 'aria-label': 'Abas do perfil' }, ABAS_PERFIL.map(([k, t, ic]) => el('a', { href: url('painel/', { tela: 'clientes', cliente: c.id, sec: k }), 'aria-current': k === aba ? 'page' : null },
       [icone(ic, { pequeno: true }), ` ${t}`]))),
   ]);
@@ -79,7 +79,8 @@ export async function perfilCliente(alvo, clienteId, ctx) {
   let r;
   try { r = await api.perfilCliente(clienteId); } catch (e) { trocar(alvo, erroBloco(e, () => perfilCliente(alvo, clienteId, ctx))); return; }
   const corpo = el('div', { class: 'u-col pf-corpo' });
-  trocar(alvo, el('p', { class: 'pf-trilha' }, [el('a', { class: 'p-link', href: url('painel/', { tela: 'clientes' }) }, [icone('voltar', { pequeno: true }), ' Clientes']), ` › ${r.cabecalho.nome}`]),
+  // perfil-1 a 7: seta de voltar num círculo, "Clientes > Ana Silva" com o nome em destaque
+  trocar(alvo, el('p', { class: 'pf-trilha' }, [el('a', { class: 'p-link', href: url('painel/', { tela: 'clientes' }) }, [icone('voltar', { pequeno: true }), ' Clientes']), el('span', { 'aria-hidden': 'true', text: '>' }), el('b', { text: r.cabecalho.nome })]),
     cabecalho(r.cabecalho, aba), corpo);
   const recarregar = () => perfilCliente(alvo, clienteId, ctx);
   if (aba === 'resumo') resumo(corpo, r, { ...ctx, recarregar });
@@ -137,35 +138,41 @@ function resumo(corpo, r, ctx) {
   ]), botao('Editar', { ic: 'editar', aoClicar: () => editarDados(r, ctx.recarregar) }));
   const cond = cm.condicao;
   const comercial = cartao('Perfil comercial', 'aperto', [
-    el('div', { class: `pf-perfil pf-perfil-${cm.tipo}` }, [el('b', { text: PERFIL[cm.tipo] }),
-      el('span', { class: 'p-sec', text: cm.tipo === 'parceira' ? 'Condições conforme acordo de parceria' : cm.tipo === 'recorrente' ? 'Pacote ou profissional fixa ativos' : 'Contrata por diária' })]),
+    el('div', { class: `pf-perfil pf-perfil-${cm.tipo}` }, [el('span', { class: 'pf-perfil-ic', 'aria-hidden': 'true' }, [icone('aperto')]), el('span', {}, [el('b', { text: PERFIL[cm.tipo] }),
+      el('span', { class: 'p-sec', text: cm.tipo === 'parceira' ? 'Condições conforme acordo de parceria' : cm.tipo === 'recorrente' ? 'Pacote ou profissional fixa ativos' : 'Contrata por diária' })])]),
     el('ul', { class: 'pf-dados' }, [
       linhaDado('dolar', cond ? `Condição: ${cond.tipo === 'percentual' ? `${cond.valor}% de desconto` : `${formatarBRL(cond.valor)} de desconto`}${cond.validade === 'periodo' && cond.valido_ate ? ` até ${formatarData(cond.valido_ate)}` : ''}${cond.acumula ? ', acumula' : ', não acumula'}` : 'Condição especial: nenhuma'),
     ]),
   ], botao('Condições e faturamento', { ic: 'editar', aoClicar: () => abrirFichaCliente(r.cabecalho.id, { admin }) }));
+  // perfil-1: cada item com o ícone à esquerda e o lápis à direita; o botão do cartão é "+ Adicionar" (o mesmo editor)
+  const lapis = (rot) => el('button', { type: 'button', class: 'pf-pref-lapis', 'aria-label': `Editar ${rot}`, on: { click: () => editarPreferencias(r, ctx.recarregar) } }, [icone('editar')]);
+  const icp = (n) => el('span', { class: 'pf-pref-ic', 'aria-hidden': 'true' }, [icone(n)]);
   const pref = cartao('Preferências e observações', 'estrela', [
     el('dl', { class: 'pf-pref' }, [
-      el('div', {}, [el('dt', { text: 'Preferências da cliente' }), el('dd', { text: [pr.profissionalPreferidaNome ? `Prefere ${pr.profissionalPreferidaNome} (sem garantia)` : null,
+      el('div', {}, [el('dt', {}, [icp('estrela'), 'Preferências da cliente', lapis('preferências da cliente')]), el('dd', { text: [pr.profissionalPreferidaNome ? `Prefere ${pr.profissionalPreferidaNome} (sem garantia)` : null,
         pr.diasPreferidos.length ? `Dias: ${pr.diasPreferidos.map((x) => DIAS.find(([k]) => k === x)?.[1]).join(', ')}` : null, pr.horarioPreferido, pr.texto].filter(Boolean).join(' · ') || '—' })]),
-      pr.profissionaisFixas.length ? el('div', {}, [el('dt', { text: 'Profissional fixa' }), el('dd', { text: pr.profissionaisFixas.join(', ') })]) : null,
-      el('div', {}, [el('dt', { text: 'Orientações às profissionais' }), el('dd', { text: o.gerais || '—' })]),
-      el('div', {}, [el('dt', {}, [icone('cadeado', { pequeno: true }), ' Observações internas']), el('dd', { text: o.internas || '—' })]),
+      pr.profissionaisFixas.length ? el('div', {}, [el('dt', {}, [icp('pessoa'), 'Profissional fixa', lapis('profissional fixa')]), el('dd', { text: pr.profissionaisFixas.join(', ') })]) : null,
+      el('div', {}, [el('dt', {}, [icp('prancheta'), 'Orientações às profissionais', lapis('orientações às profissionais')]), el('dd', { text: o.gerais || '—' })]),
+      el('div', {}, [el('dt', {}, [icp('cadeado'), 'Observações internas', lapis('observações internas')]), el('dd', { text: o.internas || '—' })]),
     ]),
     o.destaqueAgenda ? el('p', { class: 'p-sec' }, [icone('info', { pequeno: true }), ' Em destaque na Agenda e Escala']) : null,
     o.historico.length ? el('button', { type: 'button', class: 'p-link pf-hist', text: `Histórico de alterações (${o.historico.length})` }) : null,
-  ], botao('Editar', { ic: 'editar', aoClicar: () => editarPreferencias(r, ctx.recarregar) }));
+  ], botao('Adicionar', { ic: 'mais_sinal', aoClicar: () => editarPreferencias(r, ctx.recarregar) }));
   pref.querySelector('.pf-hist')?.addEventListener('click', () => modal({ titulo: 'Histórico de alterações', corpo: el('ul', { class: 'p-lista' }, [...o.historico].reverse().map((h) => el('li', {}, [
     el('b', { text: h.em ? formatarInstante(h.em) : '—' }), el('span', { text: [h.preferencias && `Preferências: ${h.preferencias}`, h.orientacoes && `Orientações: ${h.orientacoes}`, h.internas && `Internas: ${h.internas}`].filter(Boolean).join(' · ') || 'Sem texto' })]))) }));
   const p = r.proximo;
-  const prox = cartao('Próximo atendimento', 'agenda', p ? el('div', { class: 'pf-prox' }, [
+  // perfil-1: dados do atendimento numa linha; profissional embaixo à esquerda e a situação à direita
+  const prox = cartao('Próximo atendimento', 'agenda', p ? el('div', { class: 'u-col pf-prox-2' }, [el('div', { class: 'pf-prox' }, [
     el('span', {}, [icone('calendario', { pequeno: true }), ` ${formatarData(p.data)}`]), el('span', {}, [icone('relogio', { pequeno: true }), ` ${p.horaInicio || '—'} · ${horas(p.duracaoMinutos)}`]),
-    el('span', {}, [icone(ICONE_SERVICO[p.servico] || 'casa', { pequeno: true }), ` ${nomeServ(p.servico)}${p.modalidade === 'pacote' ? ' (pacote)' : ''}`]),
-    el('span', {}, [icone('local', { pequeno: true }), ` ${p.imovel || '—'}`]), el('span', {}, [icone('pessoa', { pequeno: true }), ` ${p.profissional || 'Sem profissional'}`]),
-    el('span', { class: `selo ${['confirmado', 'diarista_a_caminho', 'em_andamento'].includes(p.status) ? 'selo-sucesso' : 'selo-info'}`, text: p.status === 'agendado' ? 'Agendado' : 'Confirmado' }),
+    el('span', {}, [icone('casa', { pequeno: true }), ` ${p.imovel || '—'}`]),
+    el('span', {}, [icone(ICONE_SERVICO[p.servico] || 'casa', { pequeno: true }), ` ${nomeServ(p.servico)}${p.modalidade === 'pacote' ? ' (pacote)' : ''}`])]),
+    el('div', { class: 'pf-prox pf-prox-prof' }, [el('span', {}, [el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(p.profissional || '?') }), ` ${p.profissional || 'Sem profissional'}`]),
+    el('span', { class: `selo ${['confirmado', 'diarista_a_caminho', 'em_andamento'].includes(p.status) ? 'selo-sucesso' : 'selo-info'}`, text: p.status === 'agendado' ? 'Agendado' : 'Confirmado' })]),
   ]) : vazio('Nenhum atendimento futuro.'), el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'agenda' }) }, ['Ver agenda ', icone('externo', { pequeno: true })]));
   const e = r.imovelPrincipal;
-  const imovel = cartao('Imóvel principal', 'local', e ? el('div', { class: 'pf-imovel' }, [icone('casa'), el('div', {}, [el('b', { text: e.apelido || 'Endereço principal' }),
-    el('span', { class: 'p-sec', text: [[e.logradouro, e.numero].filter(Boolean).join(', '), e.bairro, [e.cidade, e.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ') })])])
+  const imovel = cartao('Imóvel principal', 'local', e ? el('div', { class: 'pf-imovel' }, [icone(r.cabecalho.tipo === 'empresa' ? 'predio' : 'casa'), el('div', {}, [el('b', { text: e.apelido || 'Endereço principal' }),
+    el('span', { class: 'p-sec', text: [[e.logradouro, e.numero].filter(Boolean).join(', '), e.bairro, [e.cidade, e.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ') })]),
+    el('span', { class: 'pf-imovel-tipo', text: r.cabecalho.tipo === 'empresa' ? 'Empresarial' : 'Residencial' })])
     : vazio('Sem endereço salvo.'), el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'clientes', cliente: r.cabecalho.id, sec: 'imoveis' }) }, ['Ver imóveis ', icone('externo', { pequeno: true })]));
   // 7.5: histórico (linha do tempo, mensagens, pagamentos e privacidade) por ação discreta, carregado só ao abrir
   const tl = el('div', { class: 'u-col' });
@@ -311,7 +318,7 @@ async function imoveis(corpo, clienteId, ctx) {
     return b;
   };
   const lista = el('div', { class: 'pf-imovel-lista' }, [
-    el('h3', { text: `Imóveis salvos (${salvos.length})` }), ...salvos.map(itemLista),
+    el('h3', { text: `Meus Imóveis (${salvos.length})` }), ...salvos.map(itemLista),
     el('h3', { text: 'Outros endereços' }),
     el('details', {}, [el('summary', { text: `Endereços eventuais (${eventuais.length})` }), el('p', { class: 'p-sec', text: 'Usados em atendimentos esporádicos. Não aparecem em Meus Endereços da cliente.' }), ...eventuais.map(itemLista)]),
     el('details', {}, [el('summary', { text: `Autorizações excepcionais (${autorizados.length})` }), el('p', { class: 'p-sec', text: 'Fora da cobertura, com liberação da Prime para um uso.' }), ...autorizados.map(itemLista)]),
@@ -358,8 +365,9 @@ async function imoveis(corpo, clienteId, ctx) {
   }
   mostrar();
   trocar(corpo, el('section', { class: 'p-bloco p-bloco-solto' }, [
-    el('div', { class: 'u-entre' }, [el('div', {}, [el('h2', {}, [icone('local'), ' Endereços e Imóveis']), el('p', { class: 'p-sec', text: 'Gerencie os endereços, as características dos imóveis e as orientações de cada local.' })]),
-      el('a', { class: 'btn btn-p btn-primario', href: url('autoagendamento/') }, [icone('mais_sinal', { pequeno: true }), ' Novo imóvel'])]),
+    // perfil-3: título com o ícone em círculo e a frase embaixo; botão "+ Adicionar imóvel" marinho
+    el('div', { class: 'u-entre pf-tit-sub' }, [el('h2', {}, [icone('local'), el('span', {}, ['Endereços e Imóveis', el('small', { class: 'p-sec', text: 'Gerencie os endereços, as características dos imóveis e as orientações de cada local.' })])]),
+      el('a', { class: 'btn btn-p btn-primario', href: url('autoagendamento/') }, [icone('mais_sinal', { pequeno: true }), ' Adicionar imóvel'])]),
     el('div', { class: 'pf-imoveis' }, [lista, detalhe]),
   ]));
 }

@@ -53,9 +53,10 @@ export async function criarAdapterMock({ nomeBanco } = {}) {
     const { montarSeedPainel } = await import('../../../scripts/fixtures/seed-painel.js');
     await casos.semearDemoPainel(montarSeedPainel(casos.hoje(), { agoraISO: (min = 0) => new Date(Date.parse(relogio.agora().toISOString()) + min * 60000).toISOString() }));
   }
-  if (SEED_DEMO === 'agenda') {
+  // 'visual' (rodada visual fiel, 03/12/2026): o seed da agenda mais as pessoas e os pacotes das imagens da cliente
+  if (SEED_DEMO === 'agenda' || SEED_DEMO === 'visual') {
     const { montarSeedAgenda } = await import('../../../scripts/fixtures/seed-agenda.js');
-    await casos.semearDemoAgenda(montarSeedAgenda(casos.hoje(), { agoraISO: (min = 0) => new Date(Date.parse(relogio.agora().toISOString()) + min * 60000).toISOString() }).registros);
+    await casos.semearDemoAgenda(montarSeedAgenda(casos.hoje(), { agoraISO: (min = 0) => new Date(Date.parse(relogio.agora().toISOString()) + min * 60000).toISOString(), visual: SEED_DEMO === 'visual' }).registros);
   }
   await motor.tique();
 

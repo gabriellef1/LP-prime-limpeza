@@ -137,7 +137,7 @@ t.teste('9 renovação manual: gera o próximo pacote como solicitação nova e 
   assert.match(await p.locator('.pc-pagina').innerText(), /Criado por renovação|A confirmar/);
   const cli = await p.locator('.pc-ident a', { hasText: 'Perfil da cliente' }).getAttribute('href');
   await p.goto(new URL(cli, base).href); await p.waitForSelector('.pf-cab'); await pronto(p);
-  assert.match(await p.locator('.pf-corpo').innerText(), /Pacotes ativos \(\d+\)/);
+  assert.match(await p.locator('.pf-corpo').innerText(), /Pacotes ativos \(\d+\)/i); // visual fiel (03/12): "Pacotes Ativos", como na perfil-4
   await foto(p, '04-perfil-pacotes');
   assert.deepEqual(p.erros, []);
 });

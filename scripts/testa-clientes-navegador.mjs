@@ -27,7 +27,8 @@ async function pagina(largura, papel = 'prime_admin') {
   return p;
 }
 const abrir = async (p, aba) => { await p.goto(`${base}painel/?tela=clientes&aba=${aba}`); await p.waitForSelector('.cl-inds'); await p.waitForFunction(() => !document.querySelector('.esqueleto')); };
-const cabecalhos = (p) => p.locator('table.cl-tabela thead th').allTextContents();
+// rodada visual fiel (03/12): o cabeçalho da lista geral mostra o total ao lado de "Cliente", como na imagem clientes-1
+const cabecalhos = async (p) => (await p.locator('table.cl-tabela thead th').allTextContents()).map((x) => x.replace(/\s*\(\d[\d.]*\)$/, '').trim());
 const semOverflow = async (p) => { const [w, v] = await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]); assert.ok(w <= v, `rolagem lateral em ${p.largura}: ${w} > ${v}`); };
 const foto = async (p, nome) => { if (SHOTS) await p.screenshot({ path: `${PASTA}/${nome}-${p.largura}.png`, fullPage: true }); };
 
