@@ -29,9 +29,11 @@ const fnv = (t) => { let h = 0x811c9dc5; for (const c of t) { h ^= c.codePointAt
 const copiar = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
 const irPacote = (id) => url('painel/', { tela: 'pacotes', pacote: id });
 
+// pacotes-1: selo de situação com ícone (relógio, cartão, check, calendário)
+const IC_SITU = { a_confirmar: 'calendario', contratado: 'calendario', em_andamento: 'ok', concluido: 'ok', cancelado: 'fechar' };
 function seloSitu(j) {
   const [t, c] = SITU[j.situacao] || ['—', ''];
-  return el('span', { class: `selo ${c}`, text: t });
+  return el('span', { class: `selo ${c}` }, [icone(IC_SITU[j.situacao] || 'ponto', { pequeno: true }), ` ${t}`]);
 }
 function progresso(j) {
   const p = j.periodo; const pct = p.contratadas ? Math.round((p.realizadas / p.contratadas) * 100) : 0;
@@ -87,9 +89,10 @@ export async function telaPacotes(alvo, ctx) {
   const corpo = el('div', { class: 'u-col' });
   const busca = el('input', { type: 'search', placeholder: 'Buscar por cliente, código do pacote, CPF/CNPJ ou imóvel', 'aria-label': 'Buscar pacotes', value: '' });
   let espera; busca.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(() => { est.busca = busca.value; est.pagina = 1; carregar(); }, 300); });
-  const novo = el('a', { class: 'btn btn-p btn-primario', href: url('autoagendamento/') }, [icone('mais_sinal', { pequeno: true }), ' Novo pacote']);
-  const relat = el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'gestao', sec: 'indicadores' }) }, [icone('grafico', { pequeno: true }), ' Relatórios']);
-  trocar(alvo, el('div', { class: 'p-cabecalho pc-cab' }, [el('h1', { text: 'Pacotes' }), el('div', { class: 'u-fila pc-cab-acoes' }, [el('label', { class: 'pc-busca' }, [icone('busca', { pequeno: true }), busca]), novo, relat])]), corpo);
+  const novo = el('a', { class: 'btn btn-p btn-primario pc-novo', href: url('autoagendamento/') }, [icone('mais_sinal', { pequeno: true }), ' Novo pacote']);
+  // pacotes-1: "Pacotes" com o traço dourado; Relatórios foi para as reticências do cabeçalho, como na imagem
+  const relat = menuAcoes('Página de pacotes', [['Relatórios', () => { location.href = url('painel/', { tela: 'gestao', sec: 'indicadores' }); }]]);
+  trocar(alvo, el('div', { class: 'p-cabecalho pc-cab' }, [el('h1', {}, ['Pacotes', el('span', { class: 'pc-risco', 'aria-hidden': 'true' })]), el('div', { class: 'u-fila pc-cab-acoes' }, [el('label', { class: 'pc-busca' }, [icone('busca', { pequeno: true }), busca]), novo, relat])]), corpo);
 
   async function carregar(mais = false) {
     if (!mais) { trocar(corpo, esqueleto(6)); est.itens = []; }
@@ -114,8 +117,17 @@ export async function telaPacotes(alvo, ctx) {
     const filtrosBtn = botao(`Filtros${Object.keys(est.filtros).length ? ` (${Object.keys(est.filtros).length})` : ''}`, { ic: 'filtro', aoClicar: () => abrirFiltros() });
     const ordem = seletor('Ordenar por', est.ordem, [['prioridade', 'Prioridade'], ['cliente', 'Cliente'], ['periodo', 'Período'], ['vencimento', 'Vencimento']], (v) => { est.ordem = v || 'prioridade'; est.pagina = 1; carregar(); });
     const ativos = Object.entries(est.filtros).map(([k, v]) => { const b = el('button', { type: 'button', class: 'selo pc-ativo', 'aria-label': `Remover filtro ${k}` }, [`${ROT_FILTRO[k] || k}: ${v}`, ' ', icone('fechar', { pequeno: true })]); b.addEventListener('click', () => { const f = { ...est.filtros }; delete f[k]; est.filtros = f; guardado.gravar('pacotes.filtros', JSON.stringify(f)); est.pagina = 1; carregar(); }); return b; });
-    const barra = el('div', { class: 'pc-barra-linha' }, [el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Abas' }, [aba('gestao', 'Em gestão', r.contagem.gestao), aba('historico', 'Histórico / Finalizados', r.contagem.historico)]),
-      el('div', { class: 'u-fila' }, [filtrosBtn, ordem, el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Visualização' }, [vista('cards', 'menu', 'Cards'), vista('tabela', 'documento', 'Tabela')])])]);
+    // pacotes-1: abas e Cards/Tabela numa linha; Filtros, os quatro seletores em pílula e "Ordenar por" na linha de baixo
+    const rapido = (k, rot, todos, ops) => { const sel = el('select', { 'aria-label': rot }, [el('option', { value: '', text: todos }), ...ops.map(([v, t]) => el('option', { value: v, selected: est.filtros[k] === v || null, text: t }))]);
+      sel.addEventListener('change', () => { if (sel.value) est.filtros[k] = sel.value; else delete est.filtros[k]; guardado.gravar('pacotes.filtros', JSON.stringify(est.filtros)); est.pagina = 1; carregar(); });
+      return el('label', { class: 'pc-sel' }, [el('span', { text: `${rot}:` }), sel, el('span', { class: 'pc-sel-seta', 'aria-hidden': 'true' }, [icone('abaixo', { pequeno: true })])]); };
+    const ordemSel = el('label', { class: 'pc-sel pc-ordem' }, [el('span', { text: 'Ordenar por:' }), ordem, el('span', { class: 'pc-sel-seta', 'aria-hidden': 'true' }, [icone('abaixo', { pequeno: true })])]);
+    const barra = el('div', { class: 'u-col pc-barras' }, [el('div', { class: 'pc-barra-linha' }, [el('div', { class: 'u-fila pc-abas', role: 'group', 'aria-label': 'Abas' }, [aba('gestao', 'Em gestão', r.contagem.gestao), aba('historico', 'Histórico / Finalizados', r.contagem.historico)]),
+      el('div', { class: 'u-fila pc-vistas', role: 'group', 'aria-label': 'Visualização' }, [vista('cards', 'menu', 'Cards'), vista('tabela', 'documento', 'Tabela')])]),
+      el('div', { class: 'pc-filtros' }, [el('div', { class: 'u-fila' }, [filtrosBtn, rapido('situacao', 'Situação', 'Todas', Object.entries(SITU).map(([k, [t]]) => [k, t])), rapido('servico', 'Serviço', 'Todos', Object.entries(SERVICOS).map(([k, v]) => [k, v.titulo])),
+        rapido('cobranca', 'Pagamento', 'Todos', Object.entries(COBRANCA_NF)), rapido('renovacao', 'Renovação', 'Todas', [['automatica', 'Automática'], ['manual', 'Manual']]),
+        rapido('profissionalModo', 'Profissional', 'Todas', Object.entries(MODO_PROF)),
+        el('button', { type: 'button', class: 'pc-limpar', on: { click: () => { est.filtros = {}; guardado.gravar('pacotes.filtros', null); est.pagina = 1; carregar(); } } }, [icone('fechar', { pequeno: true }), ' Limpar filtros'])]), ordemSel])]);
     const conteudo = est.aba === 'historico' ? tabelaHistorico(est.itens) : est.vista === 'tabela' ? tabelaPacotes(est.itens, carregar) : cardsPacotes(est.itens, carregar);
     const rodape = est.vista === 'tabela' || est.aba === 'historico'
       ? (r.total ? paginacao({ total: r.total, pagina: est.pagina, limite: 15, rotulo: 'pacotes', aoMudar: (m) => { est.pagina = m.pagina || 1; carregar(); } }) : null)
@@ -168,7 +180,7 @@ function cardsPacotes(itens, depois) {
       el('header', { class: 'pc-card-cab' }, [el('span', { class: 'pc-card-ic', 'aria-hidden': 'true' }, [icone(ICONE_SERVICO[j.servico] || 'casa')]),
         el('div', {}, [el('h3', {}, [el('a', { href: irPacote(j.id), text: j.cliente.razaoSocial || j.cliente.nome })]), el('p', { class: 'p-sec', text: `${j.codigo} · ${nomeServ(j.servico)} · ${j.imoveis} ${j.imoveis === 1 ? 'imóvel' : 'imóveis'}` }),
           j.cliente.alertas?.length ? alertasCliente(j.cliente.alertas, { soIcone: true }) : null]),
-        f.vencidoCentavos > 0 ? el('span', { class: 'selo selo-erro', text: 'Em atraso' }) : seloSitu(j), menuPacote(j, depois)]),
+        f.vencidoCentavos > 0 ? el('span', { class: 'selo selo-erro' }, [icone('relogio', { pequeno: true }), ' Em atraso']) : seloSitu(j), menuPacote(j, depois)]),
       el('div', { class: 'pc-card-corpo' }, [
         el('div', { class: 'pc-col' }, [el('b', {}, [icone('calendario', { pequeno: true }), ' Período']), el('span', { text: periodoTxt(p) }),
           el('span', { class: 'p-sec', text: `Carga: ${p.cargaMista ? 'carga mista' : horas(p.cargaMinutos)}` }), progresso(j),
