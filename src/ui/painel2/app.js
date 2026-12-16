@@ -15,6 +15,7 @@ import * as T from './telas.js';
 import { secaoClientes, secaoRecuperacao, secaoLgpd, secaoProspeccao, novoCliente, importarClientes } from './clientes.js';
 import { api } from '../../services/api.js';
 import { perfilCliente } from './perfil.js';
+import { icone } from './icones.js';
 import { telaPacotes, paginaPacote } from './pacotes.js';
 
 const REAL = ADAPTER === 'supabase';
@@ -67,6 +68,9 @@ async function iniciar() {
   const casca = montarCasca({ tela, sec, sessao, hoje, compacta: tela === 'agenda' });
   document.title = `${tela === 'gestao' ? (GESTAO.find(([k]) => k === sec)?.[1] || 'Gestão') : TELAS[tela].rotulo} | Painel da Prime`;
   const ctx = { sessao, hoje, casca, real: REAL };
+  // rodada visual fiel (03/12/2026): Clientes (lista, abas e perfil) e Pacotes com a pele medida nas imagens da cliente
+  if (tela === 'clientes') document.body.classList.add('vf-cl');
+  if (tela === 'pacotes') document.body.classList.add('vf-pc');
   if (tela === 'inicio') { await telaInicio(ctx); return; }
   if (tela === 'agenda') { await telaAgendaEscala(ctx); return; }
   // módulo Pacotes (fase F): página geral e página individual (?pacote=id)
@@ -101,15 +105,16 @@ async function telaComSecoes(chave, aba, ctx) {
   }))) : null;
   const semReal = !secoes.length ? el('p', { class: 'p-vazio', text: 'Esta parte do painel só existe com o backend real (homologação ou produção).' }) : null;
   // Clientes: + Novo cliente e importação no cabeçalho; contadores nas abas; Ocorrências e Relacionamento continuam por link
-  const acoesCab = tela === 'clientes' ? el('div', { class: 'cl-cab-acoes' }, [
+  // clientes-2: na aba Recuperação o cabeçalho tem só "Ver relatório" (posto pela própria aba)
+  const acoesCab = tela === 'clientes' && aba === 'recuperacao' ? el('div', { class: 'cl-cab-acoes', dataset: { aba: 'recuperacao' } }) : tela === 'clientes' ? el('div', { class: 'cl-cab-acoes' }, [
     el('button', { type: 'button', class: 'btn btn-p btn-secundario', text: 'Importar clientes', on: { click: () => importarClientes(() => location.reload()) } }),
-    el('button', { type: 'button', class: 'btn btn-p btn-primario', text: '+ Novo cliente', on: { click: () => novoCliente((r) => { location.href = url('painel/', { tela: 'clientes', cliente: r.id }); }) } }),
+    el('button', { type: 'button', class: 'btn btn-p btn-primario cl-novo', on: { click: () => novoCliente((r) => { location.href = url('painel/', { tela: 'clientes', cliente: r.id }); }) } }, [el('span', { class: 'cl-novo-mais', text: '+' }), ' Novo cliente']),
   ]) : null;
   const extrasCli = tela === 'clientes' ? el('p', { class: 'p-sec cl-extras' }, ['Também: ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'ocorrencias' }), text: 'Ocorrências' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'relacionamento' }), text: 'Relacionamento' }),
     // acesso da cliente (completar e-mail, bloquear, desbloquear) e a execução dos pedidos de dados: telas de antes, só no backend real
     ...(disp.has('clientes') ? [' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'acessos' }), text: 'Acessos e cadastros' }), ' · ', el('a', { href: url('painel/', { tela: 'clientes', aba: 'privacidade-legado' }), text: 'Execução de pedidos de dados' })] : [])]) : null;
   trocar(casca.conteudo,
-    el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', { text: titulo })]), acoesCab]),
+    el('div', { class: 'p-cabecalho' }, [el('div', {}, [el('h1', {}, [tela === 'clientes' ? el('span', { class: 'cl-tit-ic', 'aria-hidden': 'true' }, [icone('equipe')]) : null, titulo])]), acoesCab]),
     // sem as abas na tela (o submenu navega), o nome da seção aparece logo abaixo do título
     SUBMENUS[tela] && tela !== 'gestao' && secoes.length > 1 ? el('h2', { class: 'p-secao-titulo', text: secoes.find(([k]) => k === atual)?.[1] || '' }) : null,
     abas, semReal, alvo, extrasCli);

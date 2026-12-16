@@ -19,20 +19,28 @@ const ha = (iso, agora = Date.now()) => { const d = Math.floor((agora - Date.par
 const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
 const IC_ALERTA = { atencao: 'aviso', ocorrencia_grave: 'alerta', nao_prospectar: 'calendario_x' };
 const TOM_ALERTA = { atencao: 'aviso', ocorrencia_grave: 'erro', nao_prospectar: 'neutro' };
+// clientes-2: ícone de cada etapa e de cada situação (selo em pílula com ícone)
+const IC_ETAPA = { servico: 'pacote', identificacao: 'pessoa', cadastro: 'documento', endereco: 'local', local: 'casa', modalidade: 'pacote', datas: 'calendario', configuracao: 'calendario_ok', revisao: 'documento' };
+const IC_SIT = { em_preenchimento: 'editar', disponivel: 'relogio', contatado: 'conversa', retorno_programado: 'calendario', sem_interesse: 'erro', recuperado: 'ok', arquivado: 'caixa' };
 const TOM_SIT = { em_preenchimento: 'info', disponivel: 'aviso', contatado: 'ok', retorno_programado: 'info', sem_interesse: 'neutro', recuperado: 'ok', arquivado: 'neutro' };
 
 /** Alertas por escrito (lista geral, 14.1) ou só ícone com o motivo no title (Recuperação, 3.3). */
-export function alertasCliente(alertas = [], { soIcone = false } = {}) {
+export function alertasCliente(alertas = [], { soIcone = false, curto = false } = {}) {
+  // clientes-1: na lista geral o selo de atenção diz só "Atenção" (o motivo fica no title)
+  const rot = (t) => (curto && t === 'atencao' ? 'Atenção' : TIPOS_ALERTA[t]);
   if (!alertas.length) return el('span', { class: 'p-sec', 'aria-label': 'Sem alertas', text: '—' });
   return el('span', { class: 'cl-alertas' }, alertas.map((a) => (soIcone
     ? el('span', { class: `cl-alerta-ic cl-tom-${a.tipo}`, title: `${TIPOS_ALERTA[a.tipo]}: ${a.motivo}`, role: 'img', 'aria-label': `${TIPOS_ALERTA[a.tipo]}: ${a.motivo}` }, [icone(IC_ALERTA[a.tipo], { pequeno: true })])
-    : el('span', { class: `selo ${TOM_ALERTA[a.tipo] === 'erro' ? 'selo-erro' : TOM_ALERTA[a.tipo] === 'aviso' ? 'selo-atencao' : ''} cl-alerta`, title: a.motivo }, [icone(IC_ALERTA[a.tipo], { pequeno: true }), ` ${TIPOS_ALERTA[a.tipo]}`]))));
+    : el('span', { class: `selo ${TOM_ALERTA[a.tipo] === 'erro' ? 'selo-erro' : TOM_ALERTA[a.tipo] === 'aviso' ? 'selo-atencao' : ''} cl-alerta`, title: a.motivo }, [icone(IC_ALERTA[a.tipo], { pequeno: true }), ` ${rot(a.tipo)}`]))));
 }
 
-export function indicador({ ic, titulo, valor, unidade, sub, ativo, aoClicar, tom = '' }) {
+export function indicador({ ic, titulo, valor, unidade, sub, ativo, aoClicar, tom = '', tendencia = null }) {
+  // clientes-1: a variação do mês fica ao lado do número (seta e percentual em verde ou vermelho, "vs. mês anterior" embaixo)
+  const tend = tendencia === null || tendencia === undefined ? null : el('span', { class: `cl-ind-tend ${tendencia < 0 ? 'cl-ind-queda' : ''}` }, [
+    el('b', { text: `${tendencia < 0 ? '▼' : '▲'} ${tendencia >= 0 ? '+' : ''}${tendencia}%` }), el('small', { text: 'vs. mês anterior' })]);
   const b = el('button', { type: 'button', class: `cl-ind ${tom}`, 'aria-pressed': String(!!ativo), dataset: { indicador: titulo } }, [
     el('span', { class: 'cl-ind-ic', 'aria-hidden': 'true' }, [icone(ic)]),
-    el('span', { class: 'cl-ind-txt' }, [el('span', { class: 'cl-ind-tit', text: titulo }), el('b', {}, [String(valor), unidade ? el('small', { text: ` ${unidade}` }) : null]), sub ? el('span', { class: 'cl-ind-sub', text: sub }) : null]),
+    el('span', { class: 'cl-ind-txt' }, [el('span', { class: 'cl-ind-tit', text: titulo }), el('span', { class: 'cl-ind-linha' }, [el('b', {}, [String(valor), unidade ? el('small', { text: ` ${unidade}` }) : null]), tend]), sub ? el('span', { class: 'cl-ind-sub', title: sub, text: sub }) : null]),
     el('span', { class: 'cl-ind-seta', 'aria-hidden': 'true' }, [icone('direita', { pequeno: true })]),
   ]);
   b.addEventListener('click', aoClicar);
@@ -54,16 +62,17 @@ export function paginacao({ total, pagina, limite, rotulo, aoMudar }) {
   ]);
 }
 
-export function seletor(rotulo, valor, opcoes, aoMudar) {
+export function seletor(rotulo, valor, opcoes, aoMudar, { ic } = {}) {
   const s = el('select', { class: 'cl-filtro', 'aria-label': rotulo }, [el('option', { value: '', text: rotulo }), ...opcoes.map(([v, t]) => el('option', { value: v, selected: v === valor || null, text: t }))]);
   s.addEventListener('change', () => aoMudar(s.value));
-  return s;
+  // clientes-1: filtro em pílula, com o ícone do assunto à esquerda e a seta à direita
+  return ic ? el('span', { class: 'cl-sel' }, [el('span', { class: 'cl-sel-ic', 'aria-hidden': 'true' }, [icone(ic, { pequeno: true })]), s, el('span', { class: 'cl-sel-seta', 'aria-hidden': 'true' }, [icone('abaixo', { pequeno: true })])]) : s;
 }
 
 export function tabela(colunas, linhas, { rotulo, vazioTexto }) {
   if (!linhas.length) return vazio(vazioTexto);
   return el('div', { class: 'p-tabela-wrap' }, [el('table', { class: 'p-tabela cl-tabela', 'aria-label': rotulo }, [
-    el('thead', {}, [el('tr', {}, colunas.map((c) => el('th', { scope: 'col', text: c })))]),
+    el('thead', {}, [el('tr', {}, colunas.map((c) => el('th', { scope: 'col' }, Array.isArray(c) ? c : [c])))]),
     el('tbody', {}, linhas),
   ])]);
 }
@@ -96,43 +105,44 @@ export async function secaoClientes(alvo, ctx) {
     const novos = pct(i.novos, i.novosAnterior); const atend = pct(i.atendidos, i.atendidosAnterior);
     const filtrarPor = (k, v) => { est.filtros = est.filtros[k] === v ? {} : { [k]: v }; est.pagina = 1; carregar(); };
     const inds = el('section', { class: 'cl-inds', 'aria-label': 'Indicadores de clientes' }, [
-      indicador({ ic: 'clientes', titulo: 'Total de clientes', valor: i.total, ativo: !Object.keys(est.filtros).length, aoClicar: () => { est.filtros = {}; est.pagina = 1; carregar(); } }),
-      indicador({ ic: 'usuario_mais', titulo: 'Novos neste mês', valor: i.novos, sub: novos === null ? '' : `${novos >= 0 ? '+' : ''}${novos}% vs. mês anterior`, ativo: est.filtros.indicador === 'novos', aoClicar: () => filtrarPor('indicador', 'novos') }),
-      indicador({ ic: 'calendario_ok', titulo: 'Atendidos neste mês', valor: i.atendidos, sub: atend === null ? '' : `${atend >= 0 ? '+' : ''}${atend}% vs. mês anterior`, ativo: est.filtros.indicador === 'atendidos', aoClicar: () => filtrarPor('indicador', 'atendidos') }),
+      indicador({ ic: 'equipe', titulo: 'Total de clientes', valor: i.total, ativo: !Object.keys(est.filtros).length, aoClicar: () => { est.filtros = {}; est.pagina = 1; carregar(); } }),
+      indicador({ ic: 'usuario_mais', titulo: 'Novos neste mês', valor: i.novos, tendencia: novos, ativo: est.filtros.indicador === 'novos', aoClicar: () => filtrarPor('indicador', 'novos') }),
+      indicador({ ic: 'calendario_ok', titulo: 'Atendidos neste mês', valor: i.atendidos, tendencia: atend, ativo: est.filtros.indicador === 'atendidos', aoClicar: () => filtrarPor('indicador', 'atendidos') }),
       indicador({ ic: 'pacote', titulo: 'Clientes com pacote ativo', valor: i.pacote, ativo: est.filtros.indicador === 'pacote', aoClicar: () => filtrarPor('indicador', 'pacote') }),
     ]);
     // 2.3: reativação pela última solicitação enviada, sem quem nunca enviou e sem "Não prospectar"
-    const faixa = (k, rot) => { const b = el('button', { type: 'button', class: 'cl-reat-item', 'aria-pressed': String(est.filtros.reativacao === k), dataset: { reativacao: k } }, [icone('calendario', { pequeno: true }), el('span', {}, [el('b', { text: `${r.reativacao[k]} clientes` }), el('br'), rot])]); b.addEventListener('click', () => filtrarPor('reativacao', k)); return b; };
+    const faixa = (k, rot) => { const b = el('button', { type: 'button', class: 'cl-reat-item', 'aria-pressed': String(est.filtros.reativacao === k), dataset: { reativacao: k } }, [el('span', { class: 'cl-reat-cal', 'aria-hidden': 'true' }, [icone('calendario_ok')]), el('span', {}, [el('span', { class: 'cl-reat-num' }, [el('b', { text: String(r.reativacao[k]) }), ' clientes']), el('br'), rot])]); b.addEventListener('click', () => filtrarPor('reativacao', k)); return b; };
     const reat = el('section', { class: 'cl-reat', 'aria-label': 'Clientes para reativação' }, [
-      el('div', { class: 'cl-reat-tit' }, [icone('recarregar'), el('div', {}, [el('h2', { text: 'Clientes para reativação' }), el('p', { class: 'p-sec', text: 'Sem nova solicitação de atendimento.' })])]),
+      el('div', { class: 'cl-reat-tit' }, [el('span', { class: 'cl-reat-ic', 'aria-hidden': 'true' }, [icone('recarregar')]), el('div', {}, [el('h2', { text: 'Clientes para reativação' }), el('p', { class: 'p-sec', text: 'Sem nova solicitação de atendimento.' })])]),
       faixa('30-59', 'Há 30 a 59 dias'), faixa('60-89', 'Há 60 a 89 dias'), faixa('90+', 'Há 90 dias ou mais'),
-      el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'clientes', aba: 'prospeccao' }), text: 'Acessar prospecção' }),
+      el('a', { class: 'btn btn-p btn-secundario cl-reat-btn', href: url('painel/', { tela: 'clientes', aba: 'prospeccao' }) }, ['Acessar prospecção ', el('span', { 'aria-hidden': 'true' }, [icone('seta', { pequeno: true })])]),
     ]);
     // 2.4: busca em todos os endereços, sem depender de formatação; filtros rápidos e Mais filtros
-    const busca = el('input', { type: 'search', 'aria-label': 'Buscar clientes', placeholder: 'Buscar por nome, CPF/CNPJ, telefone, e-mail ou endereço', value: est.busca });
+    const busca = el('input', { type: 'search', 'aria-label': 'Buscar clientes (nome, CPF/CNPJ, telefone, e-mail ou endereço)', placeholder: 'Buscar por nome, CPF/CNPJ ou telefone...', value: est.busca });
     busca.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(() => { est.busca = busca.value; est.pagina = 1; carregar(); }, 350); });
     const setF = (k) => (v) => { if (v) est.filtros[k] = v; else delete est.filtros[k]; est.pagina = 1; carregar(); };
     const cidades = [...new Set(r.itens.map((x) => x.endereco.cidade).filter(Boolean))].sort();
-    const barra = el('div', { class: 'ae-barra cl-barra' }, [
+    const barra = el('div', { class: 'ae-barra cl-barra', dataset: { barra: 'clientes' } }, [
       el('label', { class: 'ae-busca' }, [icone('busca', { pequeno: true }), busca]),
-      seletor('Cidade / Região', est.filtros.cidade, (est.filtros.cidade && !cidades.includes(est.filtros.cidade) ? [est.filtros.cidade, ...cidades] : cidades).map((c) => [c, c]), setF('cidade')),
-      seletor('Serviços', est.filtros.servico, Object.keys(ICONE_SERVICO).filter((k) => SERVICOS[k]).map((k) => [k, SERVICOS[k].nome]), setF('servico')),
-      seletor('Saldo do pacote', est.filtros.saldo, [['com', 'Com diárias no pacote'], ['sem', 'Sem saldo']], setF('saldo')),
-      seletor('Restrições', est.filtros.restricao, [['qualquer', 'Com algum alerta'], ...Object.entries(TIPOS_ALERTA)], setF('restricao')),
-      botao('Mais filtros', { ic: 'filtro', aoClicar: () => maisFiltros() }),
+      seletor('Cidade / Região', est.filtros.cidade, (est.filtros.cidade && !cidades.includes(est.filtros.cidade) ? [est.filtros.cidade, ...cidades] : cidades).map((c) => [c, c]), setF('cidade'), { ic: 'local' }),
+      seletor('Serviços', est.filtros.servico, Object.keys(ICONE_SERVICO).filter((k) => SERVICOS[k]).map((k) => [k, SERVICOS[k].nome]), setF('servico'), { ic: 'pacote' }),
+      seletor('Saldo do pacote', est.filtros.saldo, [['com', 'Com diárias no pacote'], ['sem', 'Sem saldo']], setF('saldo'), { ic: 'pacote' }),
+      seletor('Restrições', est.filtros.restricao, [['qualquer', 'Com algum alerta'], ...Object.entries(TIPOS_ALERTA)], setF('restricao'), { ic: 'escudo' }),
+      el('button', { type: 'button', class: 'btn cl-mais-filtros', on: { click: () => maisFiltros() } }, [icone('funil', { pequeno: true }), ' Mais filtros ', el('span', { class: 'cl-sel-seta', 'aria-hidden': 'true' }, [icone('abaixo', { pequeno: true })])]),
       // clientes-1: Limpar filtros sempre à vista, como na imagem
-      botao('Limpar filtros', { tom: 'discreto', aoClicar: () => { est.filtros = {}; est.busca = ''; est.pagina = 1; carregar(); } }),
+      el('button', { type: 'button', class: 'cl-limpar', text: 'Limpar filtros', on: { click: () => { est.filtros = {}; est.busca = ''; est.pagina = 1; carregar(); } } }),
     ]);
     const linhas = r.itens.map((c) => el('tr', { class: 'p-lin', dataset: { cliente: c.id } }, [
       el('td', {}, [el('span', { class: 'cl-cliente' }, [el('span', { class: 'cl-ini', 'aria-hidden': 'true', text: iniciais(c.nome) }),
         el('span', {}, [el('a', { class: 'cl-nome', href: url('painel/', { tela: 'clientes', cliente: c.id }), text: c.nome }),
           c.parceria || c.tipoDocumento === 'cnpj' ? el('span', { class: 'p-sec cl-ident', text: [c.parceria ? 'Parceira' : '', c.tipoDocumento === 'cnpj' ? 'Pessoa jurídica' : ''].filter(Boolean).join(' · ') }) : null])])]),
-      el('td', {}, [alertasCliente(c.alertas)]),
+      el('td', {}, [alertasCliente(c.alertas, { curto: true })]),
       el('td', {}, [el('span', { class: 'cl-contato' }, [zap(c.telefone, c.nome), el('span', { text: tel(c.telefone) })])]),
-      el('td', {}, [c.endereco.rua || c.endereco.bairro ? el('span', { class: 'cl-end' }, [el('span', { text: c.endereco.rua || '' }), el('span', { class: 'p-sec', text: [[c.endereco.bairro, c.endereco.cidade].filter(Boolean).join(', '), c.endereco.metragem ? `${c.endereco.metragem} m²` : ''].filter(Boolean).join(' · ') }),
-        c.endereco.adicionais ? el('b', { class: 'cl-mais-imovel', text: `+ ${c.endereco.adicionais} ${c.endereco.adicionais === 1 ? 'imóvel' : 'imóveis'}` }) : null]) : el('span', { class: 'p-sec', text: '—' })]),
+      el('td', {}, [c.endereco.rua || c.endereco.bairro ? el('span', { class: 'cl-end-cel' }, [el('span', { class: 'cl-pino', 'aria-hidden': 'true' }, [icone('local', { pequeno: true })]), el('span', { class: 'cl-end' }, [el('span', { text: c.endereco.rua || '' }),
+        el('span', {}, [[c.endereco.bairro, c.endereco.cidade].filter(Boolean).join(', '), c.endereco.metragem ? el('b', { text: ` – ${c.endereco.metragem} m²` }) : null]),
+        c.endereco.adicionais ? el('b', { class: 'cl-mais-imovel', text: `+ ${c.endereco.adicionais} ${c.endereco.adicionais === 1 ? 'imóvel' : 'imóveis'}` }) : null])]) : el('span', { class: 'p-sec', text: '—' })]),
       el('td', {}, [c.servicos.length ? el('span', { class: 'cl-servicos' }, c.servicos.filter((s) => ICONE_SERVICO[s]).map((s) => el('span', { title: SERVICOS[s]?.nome || s, role: 'img', 'aria-label': SERVICOS[s]?.nome || s }, [icone(ICONE_SERVICO[s], { pequeno: true })]))) : el('span', { class: 'p-sec', text: '—' })]),
-      el('td', {}, [c.saldo ? el('a', { class: 'selo selo-sucesso', href: url('painel/', { tela: 'clientes', cliente: c.id, sec: 'pacotes' }), text: `${c.saldo} ${c.saldo === 1 ? 'diária' : 'diárias'}` }) : el('span', { class: 'p-sec', text: '—' })]),
+      el('td', {}, [c.saldo ? el('a', { class: 'selo selo-sucesso cl-saldo', href: url('painel/', { tela: 'clientes', cliente: c.id, sec: 'pacotes' }) }, [icone('pacote', { pequeno: true }), ` ${c.saldo} ${c.saldo === 1 ? 'diária' : 'diárias'}`]) : el('span', { class: 'p-sec', text: '—' })]),
       el('td', { class: 'p-dinheiro', text: String(c.realizadas) }),
       el('td', {}, [c.ultimo ? el('span', { class: 'cl-data' }, [el('span', { text: formatarData(c.ultimo) }), el('span', { class: 'p-sec', text: ha(`${c.ultimo}T12:00:00Z`) })]) : el('span', { class: 'p-sec', text: '—' })]),
       el('td', { text: c.proximo ? formatarData(c.proximo) : '—' }),
@@ -142,7 +152,11 @@ export async function secaoClientes(alvo, ctx) {
         ['Alertas e restrições', () => gerirAlertas(c, ctx, carregar)],
       ])]),
     ]));
-    trocar(corpo, inds, reat, barra, filtrosAtivos(), tabela(['Cliente', 'Alertas e restrições', 'Contato', 'Endereço principal (área)', 'Serviços', 'Saldo do pacote', 'Diárias realizadas', 'Último atendimento', 'Próximo atendimento', 'Ações'],
+    // clientes-1: total ao lado de "Cliente" e o (i) com a explicação em Alertas e Saldo
+    const dica = (t) => el('span', { class: 'cl-th-info', title: t, role: 'img', 'aria-label': t }, [icone('info', { pequeno: true })]);
+    trocar(corpo, inds, reat, barra, filtrosAtivos(), tabela([['Cliente', el('span', { class: 'cl-th-total', text: ` (${r.total.toLocaleString('pt-BR')})` })],
+      ['Alertas e restrições ', dica('Atenção, ocorrência grave e "Não prospectar" ativos na cliente.')], 'Contato', 'Endereço principal (área)', 'Serviços',
+      ['Saldo do pacote ', dica('Diárias do pacote ativo ainda não realizadas.')], 'Diárias realizadas', 'Último atendimento', 'Próximo atendimento', 'Ações'],
       linhas, { rotulo: `Clientes (${r.total})`, vazioTexto: 'Nenhuma cliente com essa busca ou esses filtros.' }),
     paginacao({ total: r.total, pagina: r.pagina, limite: r.limite, rotulo: 'clientes', aoMudar: (m) => { Object.assign(est, m); if (m.limite) guardado.gravar('clientes.limite', String(m.limite)); carregar(); } }));
   }
@@ -262,15 +276,19 @@ export async function secaoRecuperacao(alvo, ctx) {
     ]);
     const setF = (k) => (v) => { if (v) est.filtros[k] = v; else delete est.filtros[k]; est.pagina = 1; carregar(); };
     const de = el('input', { type: 'date', 'aria-label': 'Período: início desde', value: est.filtros.de || '' }); de.addEventListener('change', () => setF('de')(de.value));
-    const barra = el('div', { class: 'ae-barra cl-barra' }, [
-      seletor('Todos os históricos', est.filtros.tipo, [['cadastros', 'Cadastros incompletos'], ['solicitacoes', 'Solicitações incompletas']], setF('tipo')),
-      seletor('Região / Cidade', est.filtros.cidade, [...new Set(r.itens.map((x) => x.cidade).filter(Boolean))].sort().map((c) => [c, c]), setF('cidade')),
-      seletor('Etapa', est.filtros.etapa, Object.entries(NOMES_ETAPA), setF('etapa')),
-      seletor('Situação', est.filtros.situacao, Object.entries(SITUACOES_RECUPERACAO), setF('situacao')),
-      el('label', { class: 'cl-periodo' }, ['Período ', de]),
-      seletor('Restrições', est.filtros.restricoes, [['com', 'Com alerta'], ['sem', 'Sem alerta']], setF('restricoes')),
-      Object.keys(est.filtros).length ? botao('Limpar filtros', { tom: 'discreto', aoClicar: () => { est.filtros = {}; est.pagina = 1; carregar(); } }) : null,
-      botao('Ver relatório', { ic: 'grafico', aoClicar: () => relatorio(i, r) }),
+    // clientes-2: filtros em pílula com ícone; "Limpar filtros" sempre à vista; "Ver relatório" no cabeçalho da página
+    const rel = el('button', { type: 'button', class: 'btn cl-relatorio', on: { click: () => relatorio(i, r) } }, [icone('grafico'), ' Ver relatório']);
+    const cab = document.querySelector('.cl-cab-acoes[data-aba=recuperacao]');
+    if (cab) trocar(cab, rel);
+    const barra = el('div', { class: 'ae-barra cl-barra', dataset: { barra: 'recuperacao' } }, [
+      seletor('Todos os históricos', est.filtros.tipo, [['cadastros', 'Cadastros incompletos'], ['solicitacoes', 'Solicitações incompletas']], setF('tipo'), { ic: 'busca' }),
+      seletor('Região / Cidade', est.filtros.cidade, [...new Set(r.itens.map((x) => x.cidade).filter(Boolean))].sort().map((c) => [c, c]), setF('cidade'), { ic: 'local' }),
+      seletor('Etapa', est.filtros.etapa, Object.entries(NOMES_ETAPA), setF('etapa'), { ic: 'pacote' }),
+      seletor('Situação', est.filtros.situacao, Object.entries(SITUACOES_RECUPERACAO), setF('situacao'), { ic: 'documento' }),
+      el('label', { class: 'cl-sel cl-periodo' }, [el('span', { class: 'cl-sel-ic', 'aria-hidden': 'true' }, [icone('calendario', { pequeno: true })]), el('span', { class: 'cl-periodo-rot', text: 'Período' }), de]),
+      seletor('Restrições', est.filtros.restricoes, [['com', 'Com alerta'], ['sem', 'Sem alerta']], setF('restricoes'), { ic: 'calendario_x' }),
+      el('button', { type: 'button', class: 'cl-limpar', text: 'Limpar filtros', on: { click: () => { est.filtros = {}; est.pagina = 1; carregar(); } } }),
+      cab ? null : rel,
     ]);
     const HIST = { primeiro: ['Primeiro cadastro', 'Novo potencial cliente', 'usuario_mais'], cadastrado: ['Cliente cadastrado', '0 diárias realizadas', 'pacote'], atendido: ['Cliente já atendido', '', 'ok'] };
     const linhas = r.itens.map((x) => {
@@ -278,17 +296,19 @@ export async function secaoRecuperacao(alvo, ctx) {
       const prog = progressoEtapa(x.etapa, { clienteJaCadastrado: x.historico !== 'primeiro', modalidade: x.modalidade });
       const restr = x.restricao;
       return el('tr', { class: 'p-lin', dataset: { rascunho: x.id, situacao: x.situacao } }, [
-        el('td', {}, [el('button', { type: 'button', class: 'cl-nome ae-link', text: x.nome, on: { click: () => detalhe(x) } }), el('span', { class: 'cl-contato' }, [zap(x.telefone, x.nome), el('span', { class: 'p-sec', text: tel(x.telefone) })])]),
+        el('td', {}, [el('span', { class: 'cl-cliente' }, [el('span', { class: 'cl-ini', 'aria-hidden': 'true', text: iniciais(x.nome) }), el('span', { class: 'cl-col' }, [
+          el('button', { type: 'button', class: 'cl-nome ae-link', text: x.nome, on: { click: () => detalhe(x) } }), el('span', { class: 'cl-contato' }, [zap(x.telefone, x.nome), el('span', { class: 'p-sec', text: tel(x.telefone) })])])])]),
         el('td', {}, [alertasCliente(x.alertas, { soIcone: true })]),
         el('td', {}, [el('span', { class: 'cl-hist' }, [icone(hic, { pequeno: true }), el('span', {}, [el('b', { text: h1 }), el('br'),
           x.historico === 'atendido' ? `${x.realizadas} ${x.realizadas === 1 ? 'diária realizada' : 'diárias realizadas'}` : h2,
           x.ultimaContratacao ? el('span', { class: 'p-sec', title: formatarInstante(x.ultimaContratacao) }, [el('br'), `Última contratação: ${ha(x.ultimaContratacao, agora).toLowerCase()}`]) : null])])]),
-        el('td', { text: [x.bairro, x.cidade].filter(Boolean).join(', ') || '—' }),
-        el('td', {}, [el('span', { class: 'cl-etapa' }, [el('span', { text: NOMES_ETAPA[x.etapa] || x.etapa }), el('span', { class: 'p-sec', text: `${prog}% concluído` }),
+        el('td', {}, [x.bairro || x.cidade ? el('span', { class: 'cl-end-cel' }, [el('span', { class: 'cl-pino', 'aria-hidden': 'true' }, [icone('local', { pequeno: true })]), el('span', { class: 'cl-col' }, [x.bairro || '', x.bairro && x.cidade ? el('br') : null, x.cidade || ''])]) : '—']),
+        el('td', {}, [el('span', { class: 'cl-etapa' }, [el('span', { class: 'cl-etapa-lin' }, [el('span', { class: 'cl-etapa-ic', 'aria-hidden': 'true' }, [icone(IC_ETAPA[x.etapa] || 'documento', { pequeno: true })]),
+          el('span', {}, [el('span', { text: NOMES_ETAPA[x.etapa] || x.etapa }), el('br'), el('span', { class: 'cl-etapa-pct', text: `(${prog}% concluído)` })])]),
           el('span', { class: 'cl-barra-prog', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(prog), 'aria-label': `${prog}% concluído` }, [el('span', { style: `width:${prog}%` })])])]),
-        el('td', {}, [el('span', { class: 'cl-data' }, [el('span', { class: 'p-sec', text: `Início: ${formatarInstante(x.iniciadoEm)}` }), el('span', { class: 'p-sec', text: `Atualização: ${formatarInstante(x.atualizadoEm)}` }), el('span', { text: `Sem interação ${ha(x.atualizadoEm, agora).toLowerCase()}` })])]),
-        el('td', { text: x.ultimoContatoEm ? formatarInstante(x.ultimoContatoEm) : '—' }),
-        el('td', {}, [selo(x.situacao === 'retorno_programado' && x.retornoEm ? `Retorno programado ${formatarData(x.retornoEm.slice(0, 10))}` : SITUACOES_RECUPERACAO[x.situacao], TOM_SIT[x.situacao])]),
+        el('td', {}, [el('span', { class: 'cl-ic-cel' }, [el('span', { class: 'cl-cal', 'aria-hidden': 'true' }, [icone('calendario', { pequeno: true })]), el('span', { class: 'cl-preench' }, [el('span', { text: `Início: ${formatarInstante(x.iniciadoEm)}` }), el('span', { text: `Atualização: ${formatarInstante(x.atualizadoEm)}` }), el('b', { text: `Sem interação ${ha(x.atualizadoEm, agora).toLowerCase()}` })])])]),
+        el('td', {}, [x.ultimoContatoEm ? el('span', { class: 'cl-ic-cel' }, [el('span', { class: 'cl-cal', 'aria-hidden': 'true' }, [icone('calendario', { pequeno: true })]), el('span', { class: 'cl-col', text: formatarInstante(x.ultimoContatoEm) })]) : '—']),
+        el('td', {}, [el('span', { class: `cl-sit cl-sit-${x.situacao}` }, [icone(IC_SIT[x.situacao] || 'ponto', { pequeno: true }), el('span', { text: x.situacao === 'retorno_programado' && x.retornoEm ? `Retorno programado ${formatarData(x.retornoEm.slice(0, 10))}` : SITUACOES_RECUPERACAO[x.situacao] })])]),
         el('td', { class: 'p-acoes-cel' }, [menuAcoes(x.nome, [
           ['Abrir WhatsApp', () => { const a = zap(x.telefone, x.nome); if (a) window.open(a.href, '_blank', 'noopener'); }, !dig(x.telefone) || restr],
           ['Visualizar preenchimento', () => detalhe(x)],

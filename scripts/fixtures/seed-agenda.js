@@ -9,6 +9,7 @@
 //   motivos de cancelamento e regiões têm o que mostrar; e cadastros novos sem solicitação.
 // O mock renova tudo quando o dia muda (src/services/adapters/mock.js). Prazo de "sem resposta" de 2 horas só na demonstração.
 import { somarDias, diaDaSemana } from '../../src/domain/calendario.js';
+import { camadaVisual } from './seed-visual.js';
 
 const PROF = [
   // nome, nota, habilidades, regiões
@@ -74,7 +75,7 @@ const CONTAGEM_SEMANA = { 1: 8, 2: 10, 3: 11, 4: 9, 5: 7, 6: 5, 0: 0 }; // Seg..
 const HORAS = ['08:00', '09:00', '10:00', '12:00', '13:00', '14:00', '16:00', '08:30', '11:00', '15:00'];
 
 /** Registros prontos por store (mock). */
-export function montarSeedAgenda(hoje, { agoraISO }) {
+export function montarSeedAgenda(hoje, { agoraISO, visual = false }) {
   let n = 0;
   const id = (p) => `00000000-0000-4000-9100-${p}${String(++n).padStart(12 - p.length, '0')}`;
   const iso = (d, h = '09:00') => new Date(`${d}T${h}:00-03:00`).toISOString();
@@ -263,6 +264,8 @@ export function montarSeedAgenda(hoje, { agoraISO }) {
   r.standbyDecisoes.push({ chave: `${dias[3].id}:${diaD}`, diaristaId: dias[3].id, data: diaD, estado: 'confirmada', horaInicio: '10:00', duracaoMinutos: 360, regiao: 'Contagem/BH',
     decidirAte: iso(diaD, '09:00'), atendimentoId: null, motivo: null, decididoPor: 'seed', em: agoraISO(-600), historico: [{ estado: 'reservada', em: agoraISO(-700), por: 'Isa' }, { estado: 'confirmada', em: agoraISO(-600), por: 'Isa' }] });
   r.configPainel.push({ chave: 'agenda_escala', valor: { prazoSemRespostaMin: 120, verificacaoPagamento: { ligada: false, hora: null }, standbyAlertaMin: 60, canalAtivo: 'whatsapp', historicoCanal: [] } });
+  // rodada visual fiel (03/12): SEED_DEMO=visual acrescenta as pessoas e os pacotes das imagens da cliente (nada hoje nem amanhã)
+  if (visual) camadaVisual({ r, pedido, id, iso, hoje, agoraISO, dias });
   for (const d of r.diaristas) delete d.notaDemo;
   for (const c of r.clientes) delete c.imovelDemo;
   // rodada 30/11 (itens 5 e 6): os três grupos de cobrança e um recebimento parcial na demonstração

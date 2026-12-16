@@ -136,3 +136,95 @@
   --pn-ae-aberta:#eaf0fd;          /* linha com o detalhe aberto */
   --pn-ae-sombra:0 1px 2px rgba(20,30,80,.06),0 2px 8px rgba(20,30,80,.05);
 }
+
+/* ---------- Clientes igual às imagens clientes-1/2 e perfil-1 a 7 da cliente (rodada visual fiel, 03/12/2026).
+   Medido com scripts/design/visual-fiel.mjs e o conta-gotas (fundo = moda da área; tinta = média dos pixels mais distantes),
+   na escala do menu (nosso 178 px sobre o da imagem: 1,27 na clientes-1). Valor medido no comentário; azul-marinho próximo
+   vira o da Prime (recado 29/11); texto pequeno escurecido até 4,5:1 quando a cor da imagem não passa (anotado). */
+:root{
+  --clientes-pagina:#f8f8fc;        /* fundo da tela (medido #f8f8fc) */
+  --clientes-cartao:#fcfcfe;        /* cartão (medido #fcfcfe) */
+  --clientes-cartao-borda:#ebecf4;  /* contorno quase invisível do cartão */
+  --clientes-sombra:0 1px 2px rgba(16,24,64,.06),0 4px 7px rgba(16,24,64,.13); /* sombra azulada embaixo do cartão (revisão: 0 3px 5px #10184026 na escala da imagem) */
+  --clientes-fundo-degrade:linear-gradient(180deg,#ffffff 0,#f5f6ff 100%); /* fundo branco que vai pro lilás (revisão do GPT) */
+  --clientes-titulo:#141236;        /* "Clientes", números e nomes (medido #060733; marinho-900 da Prime) */
+  --clientes-texto:#1f2147;         /* texto das linhas (medido #232446) */
+  --clientes-texto-2:#4a4c66;       /* apoio: "vs. mês anterior", "Há 7 dias" (medido #626371, escurecido pra 4,5:1) */
+  --clientes-aba:#1f1f2d;           /* aba sem escolha (medido #1f1f2d) */
+  --clientes-aba-linha:#1835d8;     /* sublinhado da aba escolhida (medido #092bba; revisão #1835d8) */
+  --clientes-cont:#f6d896;          /* pílula do contador da aba (medido #f4d08c a #f4d898) */
+  --clientes-ouro:#c5830c;          /* ícones dourados do título, indicadores e reativação (medido #c5830c a #cc8911) */
+  --clientes-ic-fundo:#f7f4ec;      /* círculo creme atrás do ícone do indicador (revisão #f7f4ec) */
+  --clientes-verde:#13820f;         /* "▲ +12%" (medido #0f9b0f; escurecido pra 4,5:1) */
+  --clientes-vermelho:#c62828;      /* queda no mês */
+  --clientes-reat:#fff8e9;          /* faixa de reativação (medido #fcf4e4; revisão #fff8e9) */
+  --clientes-reat-borda:#f3e3c4;
+  --clientes-reat-btn:#824000;      /* "Acessar prospecção" (medido #90572f; revisão #824000) */
+  --clientes-reat-btn-borda:#d38900;
+  --clientes-botao:#1d1a4a;         /* "+ Novo cliente", página escolhida (medido #011839 e #043268; marinho-800 da Prime) */
+  --clientes-filtro-borda:#dcdfea;  /* contorno das pílulas de filtro */
+  --clientes-filtro-texto:#2b2d45;  /* (medido #4a4c5e no traço fino; escurecido) */
+  --clientes-link:#2456e8;          /* "Limpar filtros" e o texto da busca (medido #2e5ffa e #5177ec; escurecido pra 4,5:1) */
+  --clientes-cab:#ececf4;           /* faixa do cabeçalho da tabela (medido #ececf4) */
+  --clientes-linha:#ececf2;         /* separador das linhas */
+  --clientes-avatar:#fde9c8;        /* iniciais (medido #fde9c8) */
+  --clientes-avatar-texto:#693313;  /* (medido #693313) */
+  --clientes-zap:#1a9c1c;           /* WhatsApp (medido #1eb120) */
+  --clientes-pino:#f08a14;          /* alfinete do endereço (medido #f98f1b) */
+  --clientes-servico:#e98a10;       /* casa e prédio (medido #ed9110) */
+  --clientes-saldo:#e7f8e0;         /* selo do saldo (medido #e9fae1) */
+  --clientes-saldo-texto:#1f7a1d;   /* (medido #278624; escurecido pra 4,5:1) */
+  --clientes-atencao:#fdf2d8;  --clientes-atencao-texto:#8f5a1c; /* "Atenção" (medido #fdf2d8 / #ae702d) */
+  --clientes-grave:#fde0e1;    --clientes-grave-texto:#c3262a;   /* "Ocorrência grave" (medido #fde0e1 / #e33437) */
+  --clientes-np:#f0edeb;       --clientes-np-texto:#49413a;      /* "Não prospectar" (medido #f0edeb / #49413a) */
+  --clientes-pag-borda:#e3e5ee;
+  /* Recuperação (clientes-2, escala 1,36) */
+  --clientes-rec-circ:#fef1dc;      --clientes-rec-ic:#e3901f;      /* círculo pêssego e ícone laranja (medido #fef1dc / #f3ac4f) */
+  --clientes-rec-circ-ok:#dff9da;   --clientes-rec-ic-ok:#279526;   /* "Recuperados neste mês" (medido #dff9da / #279526) */
+  --clientes-rec-aba:#fb9209;       /* sublinhado da aba Recuperação (medido #fb9209) */
+  --clientes-rec-barra:#1f5fe0;     /* progresso da etapa (medido #016efc; puxado pro azul da Prime e 3:1 no trilho) */
+  --clientes-rec-trilho:#d3d7e2;    /* (medido #cdd1dd) */
+  --clientes-sit-disp:#fdf2df;  --clientes-sit-disp-texto:#7c4430; --clientes-sit-disp-ic:#e3901f;  /* (medido #fdf2df / #7c4430) */
+  --clientes-sit-cont:#e0f8dd;  --clientes-sit-cont-texto:#2a6e29; --clientes-sit-cont-ic:#2e9a2d;  /* (medido #e0f8dd / #499448, escurecido) */
+  --clientes-sit-sem:#eaecf3;   --clientes-sit-sem-texto:#3f434b;                                    /* (medido #eaecf3 / #4d5159) */
+  --clientes-sit-ret:#e4dafc;   --clientes-sit-ret-texto:#2b2993;                                    /* (medido #e4dafc / #2b2993) */
+  --clientes-rel-borda:#e0a64a;     /* "Ver relatório": contorno dourado */
+  /* perfil (perfil-1 a 7; escala 1,28 a 1,60 pelo menu: a imagem do perfil é mais "aproximada", texto maior) */
+  --clientes-pf-pagina:#ebeefd;     /* fundo da tela do perfil (medido #ebeefd) */
+  --clientes-pf-avatar:#dbe0fc;  --clientes-pf-avatar-texto:#3d407d; /* (medido #dbe0fc / #3d407d) */
+  --clientes-pf-voltar:#e0e4fd;     /* círculo da seta de voltar (medido #e0e4fd) */
+  --clientes-pf-ic:#e0e4fc;      --clientes-pf-ic-texto:#22266e;     /* círculo do ícone do cartão (medido #e0e4fc / #22266e) */
+  --clientes-pf-linha-ic:#3a4d6e;   /* ícones das linhas de dados (medido #3a4d6e) */
+  --clientes-pf-sep:#dfe3ee;        /* separadores (medido #dfe3ee) */
+  --clientes-pf-azul:#e5e9fb;    --clientes-pf-azul-ic:#1b3efa;      /* indicador de atendimentos (medido #e5e9fb / #1b3efa) */
+  --clientes-pf-verde:#e8f8ea;   --clientes-pf-verde-ic:#2f9c4f;     /* pacote ativo (medido #e8f8ea / #2f9c4f) */
+  --clientes-pf-ambar:#fcf2ea;   --clientes-pf-ambar-ic:#e8891c;     /* reclamações pendentes (medido #fcf2ea; triângulo #f5a623) */
+  --clientes-pf-vermelho:#fce5e5; --clientes-pf-vermelho-texto:#c01c1c; /* em atraso (medido #fce5e5 / #c61c1c) */
+  --clientes-pf-pendente:#fbe7bd;   /* "1 pendente" (pílula âmbar dentro do indicador) */
+  --clientes-pf-aba:#fde9c4;     --clientes-pf-aba-linha:#e0a64a;    /* aba escolhida: pílula creme com filete dourado (medido #fef3de / #9d6822) */
+  --clientes-pf-parc:#feebcb;    --clientes-pf-parc-texto:#6c3b08;  --clientes-pf-parc-ic:#fce2b2; /* "Parceira" (medido) */
+  --clientes-pf-conf:#d3f8d1;    --clientes-pf-conf-texto:#1f5820;   /* "Confirmado" (medido #d3f8d1 / #1f5820) */
+  --clientes-pf-resid:#ece3d5;   --clientes-pf-resid-texto:#5f4733;  /* "Residencial" (medido #ece3d5 / #6b513b, escurecido) */
+  --clientes-fs-pf-nome:26px; --clientes-fs-pf-trilha:20px; --clientes-fs-pf-num:25px; --clientes-fs-pf-rot:13px; --clientes-fs-pf-aba:18px; --clientes-fs-pf-tit:26px;
+  --clientes-fs-pf-texto:19.5px; --clientes-fs-pf-botao:17px; --clientes-fs-pf-novo:18px; --clientes-fs-pf-sub:22px;
+  --clientes-raio-pf:16px;
+  --clientes-pf-tit-ic:#fde9c4;  --clientes-pf-tit-ic-texto:#b06f0a; /* círculo do ícone do título da aba (medido #fbe3b8 / #c5830c) */
+  --clientes-pf-chip-ativo:#fbdca6; /* chip escolhido "Todos (24)" (medido #fbd9a2) */
+  --clientes-pf-cab:#eef0f8;        /* faixa do cabeçalho das tabelas do perfil (medido #eceef6) */
+  --clientes-ok:#e3f6e4;  --clientes-ok-texto:#1d6b2a;    /* Pago / Concluído (medido #e2f6e3 / #2c8a3a, escurecido) */
+  --clientes-aberto:#fdf1dc; --clientes-aberto-texto:#8a5410; /* Em aberto / Pacote em aberto (medido #fdf0d9) */
+  --clientes-atraso:#fde6e6; --clientes-atraso-texto:#b3261e; /* Em atraso (medido #fde4e4 / #d1302c) */
+  --clientes-info:#e3ebfd;  --clientes-info-texto:#1f4fb8;    /* Agendado / Via pacote (medido #e1e9fc / #2b5bd0) */
+  --clientes-neutro:#eff0f4; --clientes-neutro-texto:#3c3f4f; /* A faturar, estornado */
+  --clientes-pf-item-ativo:#fdebc7; --clientes-pf-item-borda:#f2c46e; /* imóvel escolhido na lista (medido #fdeac6 / borda #f3c46a) */
+  --clientes-pf-cob:#e9edf8;        /* quadro da condição de atendimento (medido #e8ecf7) */
+  --clientes-pf-animal:#fde7c4;     /* chips dos animais (medido #fde5c0) */
+  --clientes-fs-pf-aba-tit:28px; --clientes-fs-pf-tab:14.5px; --clientes-fs-pf-th:13.5px; --clientes-fs-pf-chip:16px;
+  --clientes-fs-rec-num:36px; --clientes-fs-rec-un:21px; --clientes-fs-rec-tit:15.5px;
+  /* medidas na escala do painel (px da imagem x 1,27) */
+  --clientes-fs-titulo:35px; --clientes-fs-aba:17px; --clientes-fs-botao:21px; --clientes-fs-ind-tit:14.5px; --clientes-fs-ind-valor:35px;
+  --clientes-fs-tend:16px; --clientes-fs-mini:11px; --clientes-fs-reat-tit:25px; --clientes-fs-reat-num:28px; --clientes-fs-reat-un:19px;
+  --clientes-fs-end:11.5px; --clientes-fs-td:15px; --clientes-fs-th:12.5px; --clientes-fs-nome:15px; --clientes-fs-chip:13.5px; --clientes-fs-15:15px; --clientes-fs-14:14px; --clientes-fs-13:13px; --clientes-fs-12:12px; --clientes-fs-16:16px;
+  --clientes-raio:14px; --clientes-raio-pilula:18px; --clientes-raio-botao:14px;
+  --clientes-e1:3px; --clientes-e2:5px; --clientes-e3:8px; --clientes-e4:10px; --clientes-e5:13px; --clientes-e6:15px; --clientes-e7:19px; --clientes-e8:22px;
+}

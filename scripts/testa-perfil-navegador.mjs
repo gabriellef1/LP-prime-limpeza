@@ -59,7 +59,8 @@ for (const largura of [1440, 390]) {
 t.teste('07: editar preferências e observações internas; edição de dados barra telefone de outra cliente', async () => {
   const p = await pagina(1440, 'prime_atendimento');
   await abrir(p, ID);
-  await p.locator('.pf-cartao', { hasText: 'Preferências e observações' }).getByRole('button', { name: 'Editar' }).click();
+  // rodada visual fiel (03/12): o botão do cartão virou "Adicionar" (imagem perfil-1); abre o mesmo editor
+  await p.locator('.pf-cartao', { hasText: 'Preferências e observações' }).getByRole('button', { name: 'Adicionar' }).click();
   const m = p.locator('.p-modal');
   await m.locator('textarea').nth(1).fill('Atenção especial com objetos decorativos.');
   await m.locator('textarea').nth(2).fill('Possível interesse em renovar o pacote.');
@@ -110,7 +111,7 @@ for (const largura of [1440, 390]) {
     await abrir(p, ID, 'imoveis');
     await p.waitForSelector('.pf-imovel-det');
     const lista = await p.locator('.pf-imovel-lista').innerText();
-    assert.match(lista, /Imóveis salvos \(\d+\)/); assert.match(lista, /Endereços eventuais/); assert.match(lista, /Autorizações excepcionais/);
+    assert.match(lista, /Meus Imóveis \(\d+\)/); /* rodada visual fiel (03/12): texto da imagem perfil-3 */ assert.match(lista, /Endereços eventuais/); assert.match(lista, /Autorizações excepcionais/);
     const det = await p.locator('.pf-imovel-det').innerText();
     for (const x of ['Área aprox.', 'Quartos', 'Banheiros', 'Animais no local', 'Tipo de imóvel', 'Elevador', 'Andar', 'Condição de atendimento deste endereço', 'Referência de acesso', 'Orientações de limpeza', 'Observações do imóvel']) assert.ok(det.includes(x), x);
     await foto(p, '03-imoveis');
