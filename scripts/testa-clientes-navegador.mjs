@@ -50,7 +50,7 @@ for (const largura of [1440, 390]) {
     assert.match(await larissa.locator('td').nth(1).innerText(), /Ocorrência grave[\s\S]*Não prospectar/);
     assert.equal((await p.locator('tr', { hasText: 'Beatriz Andrade' }).locator('td').nth(1).innerText()).trim(), '—');
     await foto(p, '01-clientes');
-    if (largura === 390) await semOverflow(p);
+    await semOverflow(p); // visual fiel (16/12): também em 1440 (os filtros da Recuperação rolavam de lado no ar)
     assert.deepEqual(p.erros, []);
   });
 }
@@ -114,7 +114,7 @@ for (const largura of [1440, 390]) {
     assert.ok(!sits.some((x) => ['recuperado', 'arquivado', 'sem_interesse'].includes(x)), 'fora da lista padrão');
     assert.equal(sits[0], 'retorno_programado', 'retorno atrasado primeiro');
     await foto(p, '03-recuperacao');
-    if (largura === 390) await semOverflow(p);
+    await semOverflow(p); // visual fiel (16/12): também em 1440 (os filtros da Recuperação rolavam de lado no ar)
     assert.deepEqual(p.erros, []);
   });
 }

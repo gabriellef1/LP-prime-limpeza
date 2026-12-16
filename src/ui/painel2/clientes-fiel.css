@@ -458,3 +458,5 @@ body.p-app.vf-cl:has(.pf){background:var(--clientes-pf-pagina)}
 .vf-cl .pf-pref-ic{position:absolute;left:0;top:var(--clientes-e5)}
 .vf-cl .pf-pref-lapis{position:absolute;right:0;top:var(--clientes-e5)}
 .vf-cl .cl-contato .p-zap{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px}
+/* filtros da Recuperação: numa linha só de 1500 px pra cima; abaixo quebram (sem rolagem lateral em 1440, achado no ar em 16/12) */
+@media (max-width:1499px){.vf-cl [data-barra=recuperacao]{flex-wrap:wrap}}
