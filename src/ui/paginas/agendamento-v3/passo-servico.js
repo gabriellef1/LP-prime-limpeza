@@ -2,7 +2,8 @@
 // e os cards de serviço, cada um com o próprio "Ver mais" (só as restrições daquele serviço; a lista completa fica nos
 // Termos e Condições do atendimento).
 import { el, trocar, cardsEscolha, abrirPainel, moldura } from './ui.js';
-import { ICONE_CASA, ICONE_PREDIO } from '../../icones.js';
+import { svg } from '../../dom.js';
+import { ICONE_CASA, ICONE_PREDIO, ICONE_SERVICO_AG, ICONE_INFO } from '../../icones.js';
 import { CONFIG_PRECOS as CFG } from '../../../config/precos.js';
 import { ONDE, SERVICOS_AGENDAMENTO as SERVICOS } from '../../../config/agendamento.js';
 import { T3 } from '../../../config/agendamento-v3.js';
@@ -36,12 +37,14 @@ export function passoServico(ctx) {
     grupoServico = cardsEscolha({
       nome: 'servico', legenda: T3.perguntaServico, apoio: T3.apoioServico, valor: r.servico, colunas: 2, classe: 'cards-servico',
       opcoes: lista.map((k) => ({
-        valor: k, titulo: SERVICOS[k].nome, sub: SERVICOS[k].descricao,
+        valor: k, titulo: SERVICOS[k].nome, sub: SERVICOS[k].descricao, icone: ICONE_SERVICO_AG[k],
         extra: el('button', { type: 'button', class: 'btn-terciario ver-mais', dataset: { verMais: k }, 'aria-label': `${T3.verMais}: ${SERVICOS[k].nome}`, text: T3.verMais, on: { click: () => abrirVerMais(k, ctx.conteudo) } }),
       })),
       aoMudar: (v) => { if (r.servico !== v) { r.servico = v; ctx.servicoMudou(); } salvar(); },
     });
-    trocar(servicos, grupoServico.raiz, el('p', { class: 'nota-discreta', text: T3.posObra }));
+    // layout-1: a nota com o (i) dourado e um traço antes do texto
+    const info = el('span', { class: 'nota-ic', 'aria-hidden': 'true' }, [svg(ICONE_INFO)]);
+    trocar(servicos, grupoServico.raiz, el('p', { class: 'nota-discreta nota-info' }, [info, el('span', { text: T3.posObra })]));
   };
   const onde = cardsEscolha({
     nome: 'segmento', legenda: T3.perguntaOnde, legendaVisivel: false, apoio: T3.apoioOnde, valor: r.segmento, colunas: 2,

@@ -30,7 +30,7 @@ const resultado = [];
 for (const t of lista) {
   const ref = sharp(t.ref); const meta = await ref.metadata();
   const [ax, ay, aw, ah] = t.area || [0, 0, meta.width, meta.height];
-  const ctx = await b.newContext({ viewport: { width: 1536, height: 1000 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  const ctx = await b.newContext({ viewport: { width: t.vw || 1536, height: 1000 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   await ctx.route('https://viacep.com.br/**', (r) => r.fulfill({ json: { logradouro: 'Rua Fictícia', bairro: 'Savassi', localidade: 'Belo Horizonte', uf: 'MG' } }));
   await ctx.route('**/src/config/prime.js', (r) => r.fulfill({ path: 'src/config/prime.teste.js', contentType: 'text/javascript' }));
   const p = await ctx.newPage(); const erros = []; p.on('pageerror', (e) => erros.push(e.message));
@@ -39,13 +39,13 @@ for (const t of lista) {
   const caixa = await p.evaluate((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? { x: r.left, y: r.top, w: r.width } : null; }, t.ancora);
   const ehPainel = !!(t.menuImg || t.painel);
   const menu = ehPainel ? await p.evaluate(() => document.querySelector('.p-menu-col')?.getBoundingClientRect().width || 0) : 0;
-  const s = t.escala || (t.menuImg ? menu / t.menuImg : caixa.w / aw);
-  const vw = Math.round(ehPainel ? menu + aw * s + (t.folgaDir || 0) * s : Math.max(t.vw || 1440, caixa.w));
-  const vh = Math.round(((t.topoImg ?? ay) * s) + ah * s);
+  const s = t.escala || (t.menuImg ? menu / t.menuImg : caixa.w / (t.larguraImg || aw));
+  const vw = Math.round(ehPainel ? menu + aw * s + (t.folgaDir || 0) * s : (t.vw || 1440));
+  const vh = ehPainel ? Math.round(((t.topoImg ?? ay) * s) + ah * s) : 1600;
   await p.setViewportSize({ width: vw, height: Math.max(vh, 400) });
   await p.waitForTimeout(400); await p.evaluate(() => document.fonts.ready);
   if (t.depois) await t.depois(p);
-  const a2 = await p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; e.scrollIntoView({ block: 'start' }); const r = e.getBoundingClientRect(); return { x: r.left, y: r.top }; }, t.ancora);
+  const a2 = await p.evaluate(([sel, rolar]) => { const e = document.querySelector(sel); if (!e) return null; if (rolar) e.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); const r = e.getBoundingClientRect(); return { x: r.left, y: r.top }; }, [t.ancora, ehPainel]);
   if (!a2) { resultado.push({ tela: t.nome, erro: `âncora ausente ${t.ancora}` }); await ctx.close(); continue; }
   await p.waitForTimeout(200);
   const a3 = await p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left, y: r.top }; }, t.ancora);

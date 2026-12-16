@@ -43,6 +43,8 @@ const raiz = el('div', { class: 'fluxo-agendamento fluxo-v3' });
 montarPagina(raiz, { ctaDiscreto: true, cabecalhoEscuro: true });
 document.body.classList.add('pagina-agendamento', 'agendamento-v3');
 // a abertura entra já na carga (antes das chamadas à API): sem ela o conteúdo desce depois (CLS) e o LCP atrasa
+// rodada visual fiel (03/12/2026): pele medida nas imagens da cliente (src/ui/agendamento-fiel.css)
+document.body.classList.add('vf-ag');
 definirAbertura({ rotulo: 'Agendamento', titulo: T3.titulo, lead: T3.lead });
 
 const ctx = {

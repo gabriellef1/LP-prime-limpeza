@@ -1,0 +1,105 @@
+/* Autoagendamento igual às imagens da cliente (rodada visual fiel, 03/12/2026). Só vale com body.vf-ag (página de
+   agendamento). Cabeçalho e rodapé do site ficam como os aprovados; o resto segue referencia-azul-celular.png e layout-*. */
+body.vf-ag{background:var(--agendamento-pagina)}
+.vf-ag main{background:var(--agendamento-pagina)}
+
+/* ---------- abertura: faixa creme, "AGENDAMENTO" em dourado com o calendário, título serifado marinho e a foto à direita */
+.vf-ag .abertura{position:relative;overflow:hidden;background:var(--agendamento-abertura);border-bottom:0;padding:var(--e-6) var(--gutter) var(--e-6)}
+.vf-ag .abertura::after{content:"";position:absolute;top:0;right:0;bottom:0;width:38%;background:url(../../assets/home/topo-640.webp) center / cover no-repeat;opacity:.95;pointer-events:none}
+.vf-ag .abertura .miolo{position:relative;z-index:1;max-width:var(--largura-site)}
+.vf-ag .abertura .rotulo{display:inline-flex;align-items:center;gap:var(--e-2);font-size:var(--agendamento-fs-rotulo);font-weight:var(--peso-forte);text-transform:uppercase;letter-spacing:.12em;color:var(--agendamento-rotulo)}
+.vf-ag .abertura h1{font-family:var(--fonte-titulo);font-size:var(--agendamento-fs-titulo);line-height:1.12;font-weight:var(--peso-forte);color:var(--agendamento-titulo);max-width:16ch}
+.vf-ag .abertura .lead{color:var(--agendamento-texto-2);max-width:46ch}
+
+/* ---------- etapas: cartão branco com sombra; etapa atual em marinho */
+.vf-ag .progresso-circulos{border:1px solid var(--agendamento-borda);border-radius:var(--agendamento-raio);background:var(--agendamento-cartao);box-shadow:var(--agendamento-sombra);padding:var(--e-4) var(--e-5)}
+.vf-ag .progresso-circulos .progresso-rotulo{font-family:var(--fonte-titulo);font-size:var(--fs-16);color:var(--agendamento-titulo)}
+.vf-ag .progresso-circulos .progresso-etapa.atual::before{background:var(--agendamento-acao);border-color:var(--agendamento-acao)}
+.vf-ag .progresso-circulos .progresso-etapa.atual{color:var(--agendamento-titulo);font-weight:var(--peso-forte)}
+
+/* ---------- cartão da etapa e perguntas */
+.vf-ag .passo-fluxo{border:1px solid var(--agendamento-borda);border-radius:var(--agendamento-raio);background:var(--agendamento-cartao);box-shadow:var(--agendamento-sombra)}
+.vf-ag .titulo-passo,.vf-ag .passo-fluxo legend,.vf-ag .passo-fluxo h3{font-family:var(--fonte-titulo);color:var(--agendamento-titulo)}
+.vf-ag .apoio-pergunta{color:var(--agendamento-texto-2)}
+.vf-ag .card-corpo{border-color:var(--agendamento-borda);border-radius:var(--agendamento-raio-opcao);background:var(--agendamento-cartao);box-shadow:var(--sombra-1)}
+.vf-ag .card-icone{color:var(--agendamento-ouro)}
+.vf-ag .card-textos strong{color:var(--agendamento-titulo)}
+.vf-ag .card-check{border-color:var(--agendamento-radio)}
+.vf-ag .card-escolha input:checked + .card-corpo{border-color:var(--agendamento-escolhido-borda);background:var(--agendamento-escolhido);box-shadow:var(--agendamento-sombra)}
+.vf-ag .card-escolha input:checked + .card-corpo .card-check{background:var(--agendamento-check);border-color:var(--agendamento-check);color:var(--neutro-0)}
+.vf-ag .nota-discreta{display:flex;align-items:center;gap:var(--e-3);color:var(--agendamento-texto-2)}
+
+/* ---------- Continuar: pílula marinho com a seta; Voltar contornado */
+.vf-ag .barra-acoes .btn-primario{min-height:52px;min-width:220px;border-radius:var(--r-pilula);background:var(--agendamento-acao);border-color:var(--agendamento-acao);font-size:var(--fs-18)}
+.vf-ag .barra-acoes .btn-primario::after{content:"\2192" / "";margin-left:var(--e-3)} /* "/ \"\"": a seta não entra no nome acessível (os testes e o leitor de tela ouvem só "Continuar") */
+.vf-ag .barra-acoes .btn-secundario{min-height:52px;border-radius:var(--r-pilula);border-color:var(--agendamento-escolhido-borda);color:var(--agendamento-titulo);background:var(--agendamento-cartao)}
+
+@media (max-width:760px){
+  .vf-ag .abertura::after{width:42%;opacity:.55}
+  .vf-ag .abertura h1{font-size:var(--agendamento-fs-titulo-cel)}
+  .vf-ag .barra-acoes .btn-primario{min-width:0}
+}
+
+/* ---------- celular como a referencia-azul-celular: "Onde" e "Qual serviço" em duas colunas, cartões compactos */
+@media (max-width:699px){
+  .vf-ag .passo-fluxo[data-passo=servico] .cards-escolha.col-2 .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e-2)}
+  .vf-ag .passo-fluxo[data-passo=servico] .card-corpo{min-height:0;padding:var(--e-2) var(--e-2);gap:var(--e-2)}
+  .vf-ag .passo-fluxo[data-passo=servico] .card-textos strong{font-size:var(--fs-14);line-height:var(--lh-14)}
+  .vf-ag .passo-fluxo[data-passo=servico] .card-textos small{font-size:var(--fs-12);line-height:var(--lh-12)}
+  .vf-ag .passo-fluxo[data-passo=servico] .card-icone svg{width:20px;height:20px}
+  .vf-ag .passo-fluxo{padding:var(--e-4) var(--e-3)}
+  .vf-ag .titulo-passo{font-size:var(--fs-18);line-height:var(--lh-18);margin-bottom:var(--e-1)}
+  .vf-ag .progresso-circulos{padding:var(--e-2) var(--e-3)}
+  .vf-ag .abertura{padding:var(--e-4) var(--gutter)}
+  .vf-ag .abertura .lead{font-size:var(--fs-14);line-height:var(--lh-14)}
+}
+/* layout-1: "Qual serviço?" do mesmo tamanho de "Onde será o atendimento?"; cartão com menos respiro em cima; nota com o (i) */
+.vf-ag .passo-fluxo{padding-top:var(--e-5)}
+.vf-ag .passo-fluxo legend,.vf-ag .cards-escolha legend{font-family:var(--fonte-titulo);font-size:var(--fs-22);line-height:var(--lh-22);color:var(--agendamento-titulo);font-weight:var(--peso-forte)}
+.vf-ag .nota-info{gap:var(--e-3)}
+.vf-ag .nota-ic{display:inline-flex;color:var(--agendamento-ouro);padding-right:var(--e-3);border-right:2px solid var(--agendamento-escolhido-borda)}
+
+/* ---------- campos (layout-2b e layout-3): rótulo marinho em negrito, campo branco arredondado, contorno claro */
+.vf-ag .campo label,.vf-ag .grupo legend,.vf-ag .rotulo-campo{color:var(--agendamento-titulo);font-weight:var(--peso-forte)}
+.vf-ag .campo input,.vf-ag .campo select,.vf-ag .campo textarea{border-color:var(--agendamento-borda);border-radius:var(--agendamento-raio-opcao);background:var(--agendamento-cartao);box-shadow:var(--sombra-1)}
+.vf-ag .campo-ok,.vf-ag .alerta-sucesso{border-radius:var(--agendamento-raio-opcao)}
+/* Voltar contornado em dourado com a seta (o texto acessível continua "Voltar") */
+.vf-ag .barra-acoes .btn-secundario::before{content:"\2190" / "";margin-right:var(--e-3);color:var(--agendamento-ouro)}
+
+/* ---------- calendário (layout-5b): mês com o calendário dourado, setas em círculo dourado, dia escolhido marinho */
+.vf-ag .calendario{padding:var(--e-4);border:1px solid var(--agendamento-borda);border-radius:var(--agendamento-raio);background:var(--agendamento-cartao);box-shadow:var(--agendamento-sombra)}
+.vf-ag .cal-mes{font-family:var(--fonte-titulo);color:var(--agendamento-titulo)}
+.vf-ag .cal-nav{border-radius:var(--r-pilula);border-color:var(--agendamento-escolhido-borda);color:var(--agendamento-ouro)}
+.vf-ag .cal-dia{color:var(--agendamento-titulo);font-weight:var(--peso-forte)}
+.vf-ag .chip-diaria{border-color:var(--agendamento-escolhido-borda);background:var(--agendamento-escolhido);color:var(--agendamento-titulo);border-radius:var(--agendamento-raio-opcao)}
+/* título da etapa com o ícone num quadrado claro e o filete dourado */
+.vf-ag .titulo-passo-linha{display:flex;align-items:center;gap:var(--e-4);margin-bottom:var(--e-4)}
+.vf-ag .titulo-passo-linha .titulo-passo{margin:0}
+.vf-ag .titulo-passo-ic{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;flex:0 0 auto;border-radius:var(--agendamento-raio-opcao);background:var(--agendamento-escolhido);color:var(--agendamento-ouro);box-shadow:var(--sombra-1)}
+.vf-ag .titulo-passo-linha.com-icone > div{padding-left:var(--e-4);border-left:2px solid var(--agendamento-escolhido-borda)}
+@media (max-width:699px){.vf-ag .titulo-passo-ic{width:44px;height:44px}}
+
+/* ---------- revisão do GPT (autoagendamento): títulos das etapas sem serifa como nas imagens, campos e contadores compactos */
+.vf-ag .titulo-passo,.vf-ag .passo-fluxo legend,.vf-ag .cards-escolha legend,.vf-ag .passo-fluxo h3{font-family:var(--fonte-texto)}
+.vf-ag .titulo-passo-ic{width:48px;height:48px}
+.vf-ag .alerta-ok[data-regiao=atendida]{border:0;border-radius:var(--agendamento-raio-opcao);background:var(--agendamento-ok);color:var(--agendamento-ok-texto);font-weight:var(--peso-forte)}
+@media (min-width:700px){
+  .vf-ag .campo input,.vf-ag .campo select{min-height:var(--agendamento-campo-alt);padding-top:var(--e-1);padding-bottom:var(--e-1);font-size:var(--fs-14);box-shadow:none}
+  .vf-ag .campo{margin-bottom:var(--e-3)}
+  .vf-ag [data-passo=local] .contadores{grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+  .vf-ag [data-passo=local] .contadores > .contador{flex-direction:column;align-items:center;text-align:center;padding:0 var(--e-2)}
+  .vf-ag [data-passo=local] .contadores > .contador + .contador{border-left:1px solid var(--agendamento-divisoria)}
+  .vf-ag .passo-fluxo{padding:var(--e-5) var(--e-5)}
+  .vf-ag .card-corpo{padding:var(--e-3)}
+}
+@media (max-width:699px){
+  .vf-ag .passo-fluxo[data-passo=servico]{border:0;background:none;box-shadow:none;padding:0}
+  .vf-ag .calendario{padding:var(--e-2)}
+}
+@media (min-width:700px){
+  .vf-ag [data-passo=local] .contadores .contador{border-bottom:0;gap:var(--e-1)}
+  .vf-ag [data-passo=local] .contadores .contador-rotulo{font-size:var(--fs-14);color:var(--agendamento-titulo)}
+  .vf-ag [data-passo=local] .contadores .contador-controles{gap:var(--e-1)}
+  .vf-ag [data-passo=local] .contadores .contador-btn{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--r-pilula)}
+  .vf-ag [data-passo=local] .contadores .contador-valor{min-width:24px;font-size:var(--fs-14)}
+}
