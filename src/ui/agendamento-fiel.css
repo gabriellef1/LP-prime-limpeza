@@ -35,8 +35,9 @@ body.vf-ag{background:var(--agendamento-pagina)}
 .vf-ag .barra-acoes .btn-secundario{min-height:52px;border-radius:var(--r-pilula);border-color:var(--agendamento-escolhido-borda);color:var(--agendamento-titulo);background:var(--agendamento-cartao)}
 
 @media (max-width:760px){
-  .vf-ag .abertura::after{width:42%;opacity:.55}
-  .vf-ag .abertura h1{font-size:var(--agendamento-fs-titulo-cel)}
+  .vf-ag .abertura::after{width:34%;opacity:1}
+  .vf-ag .abertura h1{font-size:var(--agendamento-fs-titulo-cel);max-width:62%}
+  .vf-ag .abertura .lead{max-width:62%}
   .vf-ag .barra-acoes .btn-primario{min-width:0}
 }
 
