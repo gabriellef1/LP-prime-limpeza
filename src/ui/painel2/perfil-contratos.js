@@ -54,7 +54,7 @@ export async function contratosDaCliente(alvo, clienteId, ctx) {
       ]);
     });
     trocar(alvo, el('section', { class: 'p-bloco p-bloco-solto u-col' }, [
-      el('div', { class: 'u-entre' }, [el('h2', {}, [icone('documento'), ' Contratos e Aceites']), admin ? botao('+ Contrato personalizado', { tom: 'primario', aoClicar: () => novoContrato() }) : null]),
+      el('div', { class: 'u-entre pf-tit-sub' }, [el('h2', {}, [icone('documento'), el('span', {}, ['Contratos e Aceites', el('small', { class: 'p-sec', text: 'Gestão do termo de contratação e de contratos personalizados da cliente.' })])]), admin ? botao('+ Contrato personalizado', { tom: 'primario', aoClicar: () => novoContrato() }) : null]),
       el('div', { class: 'pc-barra-linha' }, [
         el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Situação' }, [chip('situacao', '', 'Todos', c.todos), chip('situacao', 'aceitos', 'Aceitos', c.aceitos), chip('situacao', 'pendentes', 'Pendentes', c.pendentes)]),
         el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Tipo' }, [chip('tipo', '', 'Todos', c.todos), chip('tipo', 'termo', 'Termos de Contratação', c.termos), chip('tipo', 'personalizado', 'Contratos personalizados', c.personalizados)])]),
@@ -122,12 +122,14 @@ export async function reclamacoesDaCliente(alvo, clienteId, ctx) {
         el('td', {}, x.profissionais.length ? x.profissionais.map((d) => el('span', { class: 'pf-prof' }, [d.foto ? el('img', { class: 'pf-mini pf-foto', src: fotoUrl(d.foto), alt: '', width: '28', height: '28' }) : el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(d.nome) }), ` ${d.nome}`])) : [el('span', { class: 'p-sec', text: '—' })]),
         el('td', { text: ORIGEM_R[x.origem] || x.origem }),
         el('td', {}, [el('span', { class: `selo ${sc} rc-situ`, text: st }), x.situacao === 'encerrada' ? el('small', { class: 'cl-ident p-sec', text: `${RESULTADOS[x.resultado] || '—'} · ${RESOLUCOES[x.resolucao] || '—'}` }) : null]),
-        el('td', { text: prazo.texto }),
+        // perfil-7: prazo em pílula (verde dentro, vermelho fora) com o detalhe embaixo
+        el('td', {}, [(() => { const [cab, ...resto] = prazo.texto.split(': '); const dentro = /^(Dentro|Antes|Após a liberação)/.test(prazo.texto); return el('span', { class: 'rc-prazo' }, [
+          el('span', { class: `rc-prazo-selo ${dentro ? 'rc-dentro' : prazo.codigo === 'a_verificar' ? '' : 'rc-fora'}` }, [icone(dentro ? 'ok' : 'relogio', { pequeno: true }), ` ${resto.length ? cab : prazo.texto}`]), resto.length ? el('small', { class: 'p-sec', text: resto.join(': ') }) : null]); })()]),
         el('td', {}, [botao('Ver', { ic: 'olho', aoClicar: () => detalhe(x, prazo) })]),
       ]);
     });
     trocar(alvo, el('section', { class: 'p-bloco p-bloco-solto u-col' }, [
-      el('div', { class: 'u-entre' }, [el('h2', {}, [icone('aviso'), ' Reclamações']), botao('+ Registrar reclamação', { tom: 'primario', aoClicar: () => registrar() })]),
+      el('div', { class: 'u-entre pf-tit-sub' }, [el('h2', {}, [icone('aviso'), el('span', {}, ['Reclamações', el('small', { class: 'p-sec', text: 'Registro, acompanhamento e resolução das reclamações da cliente.' })])]), botao('+ Registrar reclamação', { tom: 'primario', aoClicar: () => registrar() })]),
       el('div', { class: 'pc-barra-linha' }, [el('div', { class: 'u-fila', role: 'group', 'aria-label': 'Situação' }, [chip('', 'Todas', c.todas), chip('aberto', 'Em aberto', c.aberto), chip('em_analise', 'Em análise', c.em_analise), chip('encerrada', 'Encerradas', c.encerrada)]),
         el('div', { class: 'u-fila' }, [seletor('Motivo', est.f.motivo, Object.entries(MOTIVOS_RECLAMACAO), (v) => { est.f.motivo = v || undefined; carregar(); }), seletor('Origem', est.f.origem, Object.entries(ORIGEM_R), (v) => { est.f.origem = v || undefined; carregar(); }),
           seletor('Resultado', est.f.resultado, Object.entries(RESULTADOS), (v) => { est.f.resultado = v || undefined; carregar(); })])]),

@@ -98,7 +98,7 @@ export function camadaVisual({ r, pedido, id, iso, hoje, agoraISO, dias }) {
   // reclamações (4): em aberto, em análise e duas encerradas
   const realizados = [...h1, ...h2, ...h3].sort((a, b) => b.data.localeCompare(a.data));
   const rec = (a, motivo, estado, extra = {}) => r.ocorrencias.push({ id: id('o'), atendimentoId: a.id, clienteId: as.id, motivo, descricao: 'Registro fictício da demonstração.', estado,
-    origem: extra.origem || 'portal', canal: 'whatsapp', recebidoEm: iso(a.data, '14:32'), criadoEm: iso(a.data, '14:40'), profissionais: a.diaristaId ? [a.diaristaId] : [], fotos: extra.fotos || 0,
+    origem: extra.origem || 'portal', canal: 'whatsapp', recebidoEm: iso(a.data, '11:32'), criadoEm: iso(a.data, '11:40'), profissionais: a.diaristaId ? [a.diaristaId] : [], fotos: extra.fotos || 0,
     historico: [{ para: 'aberto', em: iso(a.data, '14:40') }], notasInternas: [], registradoPorNome: 'Isa', ...extra });
   rec(realizados[0], 'qualidade', 'aberto', { fotos: 3 });
   rec(realizados[3], 'atraso', 'em_analise', { origem: 'interno' });
@@ -106,7 +106,8 @@ export function camadaVisual({ r, pedido, id, iso, hoje, agoraISO, dias }) {
   rec(realizados[10], 'conduta', 'resolvido', { origem: 'retorno', resultado: 'nao_procedente', resolucao: 'encerrada', encerradoEm: iso(realizados[10].data, '18:00') });
   // contratos: aceites dos termos (autoagendamento) e dois contratos personalizados
   r.aceitesSolicitacao = r.aceitesSolicitacao || [];
-  for (const pe of [pac1.p, pac2.p, atr.p]) r.aceitesSolicitacao.push({ pedidoId: pe.id, aceitoEm: pe.criadoEm, nome: as.nome, documento: as.cpf, versaoCondicoes: '2026-11-30', versaoTermosUso: '2026-10-01', versaoPrivacidade: '2026-10-01', hashAceite: 'demo' });
+  // perfil-6: quase todos os termos aceitos (um pendente: o pacote empresarial)
+  for (const pe of r.pedidos.filter((x) => x.clienteId === as.id && x.id !== pac2.p.id)) r.aceitesSolicitacao.push({ pedidoId: pe.id, aceitoEm: pe.criadoEm, nome: as.nome, documento: as.cpf, versaoCondicoes: '2026-11-30', versaoTermosUso: '2026-10-01', versaoPrivacidade: '2026-10-01', hashAceite: 'demo' });
   r.contratosPersonalizados = [
     { id: id('k'), clienteId: as.id, pedidoId: pac2.p.id, titulo: 'Contrato Personalizado', relacao: 'complementa', vigenciaInicio: somarDias(hoje, -30), vigenciaFim: somarDias(hoje, 150), observacoes: 'Contrato empresarial', situacao: 'pendente', enviadoEm: agoraISO(-1440 * 29), criadoPorNome: 'Isa', criadoEm: agoraISO(-1440 * 30), historico: [] },
     { id: id('k'), clienteId: as.id, pedidoId: null, titulo: 'Contrato Personalizado', relacao: 'complementa', vigenciaInicio: somarDias(hoje, -36), vigenciaFim: somarDias(hoje, -36), observacoes: 'Serviço corporativo', situacao: 'aceito', enviadoEm: agoraISO(-1440 * 36), aceitoEm: agoraISO(-1440 * 36 + 7), criadoPorNome: 'Isa', criadoEm: agoraISO(-1440 * 37), historico: [] },

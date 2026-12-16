@@ -66,6 +66,10 @@ for (const t of lista) {
   const dif = Buffer.alloc(W * H * 4);
   const n = pixelmatch(ela, nossa, dif, W, H, { threshold: 0.2, includeAA: false, alpha: 0.2 });
   const pct = (100 * n) / (W * H);
+  // medida de bloco e cor: as duas reduzidas a 1/4 (o texto vira mancha), diferença média de cor em % (0 = igual)
+  const q = async (buf) => sharp(buf, { raw: { width: W, height: H, channels: 4 } }).resize(Math.round(W / 4), Math.round(H / 4)).removeAlpha().raw().toBuffer();
+  const [qa, qb] = [await q(ela), await q(nossa)]; let soma = 0; for (let i = 0; i < qa.length; i++) soma += Math.abs(qa[i] - qb[i]);
+  const bloco = (100 * soma) / qa.length / 255;
   const png = (buf) => sharp(buf, { raw: { width: W, height: H, channels: 4 } }).png();
   const overlay = Buffer.alloc(W * H * 4); for (let i = 0; i < overlay.length; i++) overlay[i] = (i % 4 === 3) ? 255 : Math.round((ela[i] + nossa[i]) / 2);
   const nome = `${t.nome}${SUF}`;
@@ -74,9 +78,9 @@ for (const t of lista) {
   await sharp(full).resize(Math.round(vw / s)).png().toFile(join(SAIDA, `${nome}-nossa-inteira.png`));
   await png(overlay).toFile(join(SAIDA, `${nome}-overlay.png`));
   await png(dif).toFile(join(SAIDA, `${nome}-diff.png`));
-  resultado.push({ tela: t.nome, escala: +s.toFixed(3), viewport: `${vw}x${vh}`, pagina: pagH, diferenca: `${pct.toFixed(1)}%`, erros: erros.length ? erros : undefined });
+  resultado.push({ tela: t.nome, escala: +s.toFixed(3), viewport: `${vw}x${vh}`, pagina: pagH, diferenca: `${pct.toFixed(1)}%`, bloco: `${bloco.toFixed(1)}%`, erros: erros.length ? erros : undefined });
   await ctx.close();
 }
 writeFileSync(join(SAIDA, `relatorio${SUF}.json`), JSON.stringify(resultado, null, 2));
-console.table(resultado.map((r) => ({ tela: r.tela, escala: r.escala, viewport: r.viewport, diferenca: r.diferenca, erro: r.erro || (r.erros || []).join(' | ') })));
+console.table(resultado.map((r) => ({ tela: r.tela, escala: r.escala, viewport: r.viewport, diferenca: r.diferenca, bloco: r.bloco, erro: r.erro || (r.erros || []).join(' | ') })));
 await b.close(); await fechar();

@@ -149,11 +149,11 @@ function resumo(corpo, r, ctx) {
   const icp = (n) => el('span', { class: 'pf-pref-ic', 'aria-hidden': 'true' }, [icone(n)]);
   const pref = cartao('Preferências e observações', 'estrela', [
     el('dl', { class: 'pf-pref' }, [
-      el('div', {}, [icp('estrela'), el('dt', { text: 'Preferências da cliente' }), lapis('preferências da cliente'), el('dd', { text: [pr.profissionalPreferidaNome ? `Prefere ${pr.profissionalPreferidaNome} (sem garantia)` : null,
+      el('div', {}, [el('dt', {}, [icp('estrela'), 'Preferências da cliente', lapis('preferências da cliente')]), el('dd', { text: [pr.profissionalPreferidaNome ? `Prefere ${pr.profissionalPreferidaNome} (sem garantia)` : null,
         pr.diasPreferidos.length ? `Dias: ${pr.diasPreferidos.map((x) => DIAS.find(([k]) => k === x)?.[1]).join(', ')}` : null, pr.horarioPreferido, pr.texto].filter(Boolean).join(' · ') || '—' })]),
-      pr.profissionaisFixas.length ? el('div', {}, [icp('pessoa'), el('dt', { text: 'Profissional fixa' }), lapis('profissional fixa'), el('dd', { text: pr.profissionaisFixas.join(', ') })]) : null,
-      el('div', {}, [icp('prancheta'), el('dt', { text: 'Orientações às profissionais' }), lapis('orientações às profissionais'), el('dd', { text: o.gerais || '—' })]),
-      el('div', {}, [icp('cadeado'), el('dt', { text: 'Observações internas' }), lapis('observações internas'), el('dd', { text: o.internas || '—' })]),
+      pr.profissionaisFixas.length ? el('div', {}, [el('dt', {}, [icp('pessoa'), 'Profissional fixa', lapis('profissional fixa')]), el('dd', { text: pr.profissionaisFixas.join(', ') })]) : null,
+      el('div', {}, [el('dt', {}, [icp('prancheta'), 'Orientações às profissionais', lapis('orientações às profissionais')]), el('dd', { text: o.gerais || '—' })]),
+      el('div', {}, [el('dt', {}, [icp('cadeado'), 'Observações internas', lapis('observações internas')]), el('dd', { text: o.internas || '—' })]),
     ]),
     o.destaqueAgenda ? el('p', { class: 'p-sec' }, [icone('info', { pequeno: true }), ' Em destaque na Agenda e Escala']) : null,
     o.historico.length ? el('button', { type: 'button', class: 'p-link pf-hist', text: `Histórico de alterações (${o.historico.length})` }) : null,
@@ -161,11 +161,13 @@ function resumo(corpo, r, ctx) {
   pref.querySelector('.pf-hist')?.addEventListener('click', () => modal({ titulo: 'Histórico de alterações', corpo: el('ul', { class: 'p-lista' }, [...o.historico].reverse().map((h) => el('li', {}, [
     el('b', { text: h.em ? formatarInstante(h.em) : '—' }), el('span', { text: [h.preferencias && `Preferências: ${h.preferencias}`, h.orientacoes && `Orientações: ${h.orientacoes}`, h.internas && `Internas: ${h.internas}`].filter(Boolean).join(' · ') || 'Sem texto' })]))) }));
   const p = r.proximo;
-  const prox = cartao('Próximo atendimento', 'agenda', p ? el('div', { class: 'pf-prox' }, [
+  // perfil-1: dados do atendimento numa linha; profissional embaixo à esquerda e a situação à direita
+  const prox = cartao('Próximo atendimento', 'agenda', p ? el('div', { class: 'u-col pf-prox-2' }, [el('div', { class: 'pf-prox' }, [
     el('span', {}, [icone('calendario', { pequeno: true }), ` ${formatarData(p.data)}`]), el('span', {}, [icone('relogio', { pequeno: true }), ` ${p.horaInicio || '—'} · ${horas(p.duracaoMinutos)}`]),
-    el('span', {}, [icone(ICONE_SERVICO[p.servico] || 'casa', { pequeno: true }), ` ${nomeServ(p.servico)}${p.modalidade === 'pacote' ? ' (pacote)' : ''}`]),
-    el('span', {}, [icone('local', { pequeno: true }), ` ${p.imovel || '—'}`]), el('span', {}, [icone('pessoa', { pequeno: true }), ` ${p.profissional || 'Sem profissional'}`]),
-    el('span', { class: `selo ${['confirmado', 'diarista_a_caminho', 'em_andamento'].includes(p.status) ? 'selo-sucesso' : 'selo-info'}`, text: p.status === 'agendado' ? 'Agendado' : 'Confirmado' }),
+    el('span', {}, [icone('casa', { pequeno: true }), ` ${p.imovel || '—'}`]),
+    el('span', {}, [icone(ICONE_SERVICO[p.servico] || 'casa', { pequeno: true }), ` ${nomeServ(p.servico)}${p.modalidade === 'pacote' ? ' (pacote)' : ''}`])]),
+    el('div', { class: 'pf-prox pf-prox-prof' }, [el('span', {}, [el('span', { class: 'pf-mini', 'aria-hidden': 'true', text: iniciais(p.profissional || '?') }), ` ${p.profissional || 'Sem profissional'}`]),
+    el('span', { class: `selo ${['confirmado', 'diarista_a_caminho', 'em_andamento'].includes(p.status) ? 'selo-sucesso' : 'selo-info'}`, text: p.status === 'agendado' ? 'Agendado' : 'Confirmado' })]),
   ]) : vazio('Nenhum atendimento futuro.'), el('a', { class: 'btn btn-p btn-secundario', href: url('painel/', { tela: 'agenda' }) }, ['Ver agenda ', icone('externo', { pequeno: true })]));
   const e = r.imovelPrincipal;
   const imovel = cartao('Imóvel principal', 'local', e ? el('div', { class: 'pf-imovel' }, [icone(r.cabecalho.tipo === 'empresa' ? 'predio' : 'casa'), el('div', {}, [el('b', { text: e.apelido || 'Endereço principal' }),

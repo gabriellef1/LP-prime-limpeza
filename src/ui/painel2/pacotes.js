@@ -186,6 +186,41 @@ function cardsPacotes(itens, depois) {
   }));
 }
 
+/** perfil-4: pacote ativo da cliente em faixa larga (identificação, diárias, profissional, financeiro e faixa de cobrança embaixo). */
+function cardPacoteCliente(j, depois) {
+  const f = j.financeiro; const p = j.periodo;
+  const pct = p.contratadas ? Math.round((p.realizadas / p.contratadas) * 100) : 0;
+  const parcela = f.parcelas.find((x) => x.status === 'pendente');
+  const num = (rot, v) => el('div', { class: 'pcc-num' }, [el('small', { text: rot }), el('b', { text: String(v) })]);
+  const data = (rot, v) => el('div', { class: 'pcc-data' }, [icone('calendario', { pequeno: true }), el('span', {}, [el('small', { text: rot }), el('b', { text: v })])]);
+  const val = (rot, v, cls = '') => el('div', { class: `pcc-val ${cls}` }, [el('span', { text: rot }), el('b', { text: v })]);
+  const fixa = j.profissional.modo === 'fixa';
+  return el('article', { class: 'pcc', dataset: { pacote: j.id } }, [
+    el('div', { class: 'pcc-corpo' }, [
+      el('div', { class: 'pcc-id' }, [el('span', { class: 'pcc-ic', 'aria-hidden': 'true' }, [icone('pacote')]), el('div', {}, [
+        el('small', { text: j.codigo }), el('h4', {}, [el('a', { href: irPacote(j.id), text: `Pacote de ${p.contratadas} ${p.contratadas === 1 ? 'diária' : 'diárias'}` })]),
+        el('span', {}, [icone(ICONE_SERVICO[j.servico] || 'casa', { pequeno: true }), ` ${nomeServ(j.servico)}`]),
+        el('span', {}, [icone('relogio', { pequeno: true }), ` ${p.cargaMista ? 'Carga mista' : horas(p.cargaMinutos)}`]),
+        el('span', { class: 'pcc-cond' }, [icone(f.condicao === 'faturamento' ? 'documento' : 'cartao', { pequeno: true }), ` ${f.condicao === 'duas_etapas' ? 'Parcelado • 2x' : CONDICAO[f.condicao] || f.condicao}`])])]),
+      el('div', { class: 'pcc-diarias' }, [el('div', { class: 'pcc-nums' }, [num('Contratadas', p.contratadas), num('Realizadas', p.realizadas), num('Restantes', p.restantes)]),
+        el('div', { class: 'pc-barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(p.contratadas), 'aria-valuenow': String(p.realizadas), 'aria-label': 'Diárias realizadas' }, [el('span', { style: `width:${pct}%` })]),
+        el('span', { class: 'pcc-pct', text: `${pct}% realizado` }),
+        el('div', { class: 'pcc-datas' }, [data('Primeira diária', p.inicio ? formatarData(p.inicio) : '—'), data('Próxima diária', p.proxima ? formatarData(p.proxima.data) : '—'), data('Última diária prevista', p.fim ? formatarData(p.fim) : 'A definir')])]),
+      el('div', { class: 'pcc-prof' }, [el('span', { class: 'pcc-prof-ic', 'aria-hidden': 'true' }, [icone('pessoa')]), el('div', {}, [el('small', { text: fixa ? 'Profissional fixa' : 'Profissional' }),
+        el('b', { text: j.profissional.nome || MODO_PROF[j.profissional.modo] })])]),
+      el('div', { class: 'pcc-fin' }, [val('Valor bruto', formatarBRL(f.brutoCentavos ?? f.totalCentavos)), val('Descontos', f.descontoCentavos ? `– ${formatarBRL(f.descontoCentavos)}` : '—', 'pcc-desc'),
+        val('Valor total', formatarBRL(f.totalCentavos), 'pcc-total'), val('Pago', formatarBRL(f.pagoCentavos)), val(f.saldoCentavos ? 'Saldo a pagar' : 'Saldo', formatarBRL(f.saldoCentavos))]),
+      menuPacote(j, depois),
+    ]),
+    el('div', { class: 'pcc-faixa' }, [
+      el('span', { class: `pcc-parcela ${f.vencidoCentavos ? 'pcc-atraso' : ''}` }, [icone('relogio', { pequeno: true }), el('span', {}, [el('b', { text: parcela ? `${PARCELA[parcela.parcela] || 'Parcela'} · ${f.vencidoCentavos ? 'Em atraso' : 'Em aberto'}` : f.saldoCentavos ? 'Cobrança em aberto' : 'Quitado' }),
+        parcela?.venceEm ? el('small', { text: ` Vencimento: ${formatarData(parcela.venceEm)}` }) : null])]),
+      el('span', { class: 'pcc-envio' }, [icone('ok', { pequeno: true }), el('span', { text: cobrancaTxt(j) })]),
+      el('span', { class: 'pcc-acoes' }, acoesRapidas(j, depois)),
+    ]),
+  ]);
+}
+
 function menuPacote(j, depois) {
   const f = j.financeiro;
   return menuAcoes(`Pacote ${j.codigo}`, [
@@ -423,8 +458,9 @@ export async function pacotesDaCliente(alvo, clienteId) {
   try { r = await api.pacotesLista({ cliente: clienteId, aba: 'todas', tamanho: 50 }); } catch (e) { trocar(alvo, erroBloco(e, () => pacotesDaCliente(alvo, clienteId))); return; }
   const ativos = r.itens.filter((j) => j.emGestao); const outros = r.itens.filter((j) => !j.emGestao);
   trocar(alvo, el('section', { class: 'p-bloco p-bloco-solto' }, [
-    el('div', { class: 'u-entre' }, [el('h2', {}, [icone('pacote'), ' Pacotes']), el('a', { class: 'btn btn-p btn-primario', href: url('painel/', { tela: 'clientes', cliente: clienteId, sec: 'agendar' }) }, [icone('mais_sinal', { pequeno: true }), ' Novo pacote'])]),
-    el('h3', { text: `Pacotes ativos (${ativos.length})` }), ativos.length ? cardsPacotes(ativos, () => pacotesDaCliente(alvo, clienteId)) : vazio('Nenhum pacote ativo.'),
-    outros.length ? el('details', {}, [el('summary', { text: `Pacotes encerrados (${outros.length})` }), tabelaHistorico(outros)]) : null,
+    // perfil-4: "Pacotes da Cliente", pacotes ativos em faixas largas e os encerrados numa tabela aberta
+    el('div', { class: 'u-entre' }, [el('h2', {}, [icone('pacote'), ' Pacotes da Cliente']), el('a', { class: 'btn btn-p btn-secundario pcc-novo', href: url('painel/', { tela: 'clientes', cliente: clienteId, sec: 'agendar' }) }, [icone('mais_sinal', { pequeno: true }), ' Novo pacote'])]),
+    el('h3', { class: 'pcc-tit' }, [icone('pacote', { pequeno: true }), ` Pacotes Ativos (${ativos.length})`]), ativos.length ? el('div', { class: 'pcc-lista' }, ativos.map((j) => cardPacoteCliente(j, () => pacotesDaCliente(alvo, clienteId)))) : vazio('Nenhum pacote ativo.'),
+    outros.length ? el('details', { class: 'pcc-enc', open: true }, [el('summary', {}, [icone('pacote', { pequeno: true }), ` Pacotes Encerrados (${outros.length})`]), tabelaHistorico(outros)]) : null,
   ]));
 }
