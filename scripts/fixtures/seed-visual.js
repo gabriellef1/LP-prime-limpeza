@@ -11,13 +11,24 @@ export function camadaVisual({ r, pedido, id, iso, hoje, agoraISO, dias }) {
   const longe = (n) => { let d = util(somarDias(hoje, n)); if (d <= somarDias(hoje, 1)) d = util(somarDias(hoje, 2)); return d; };
   const antes = (n) => util(somarDias(hoje, -n));
   // profissionais das imagens que o seed da agenda não tem (avatares ilustrados fictícios)
-  const novaProf = (nome, i, habilidades = ['residencial', 'empresarial', 'pre_pos_evento']) => {
+  const novaProf = (nome, i, habilidades = ['residencial', 'empresarial', 'pre_pos_evento']) => { // eslint-disable-line
     const d = { id: id('d'), nome, cpf: `200000000${i}`.slice(-11), telefone: `3198${String(7200000 + i * 1171).slice(0, 7)}`, email: `visual.prof${i}@exemplo.com`, dataNascimento: '1988-05-02',
       status: 'aprovada', identidade: 'rg', documentos: [], habilidades, disponibilidade: { dias: [1, 2, 3, 4, 5, 6], turnos: ['integral'], regioes: ['BH - Centro-Sul', 'Nova Lima'] },
       criadoEm: iso(somarDias(hoje, -400)), notaDemo: 5, foto: `assets/painel/avatar-${(i % 6) + 1}.svg` };
     r.diaristas.push(d); dias.push(d); return dias.length - 1;
   };
   const JUL = novaProf('Juliana Martins', 1); const PAT = novaProf('Patrícia Santos', 2); const CAR = novaProf('Carla Ribeiro', 3); const MAR = novaProf('Maria Souza', 4);
+  // Profissionais (prof-01): região, data de início, perfil de execução, restrições e situação cadastral das imagens
+  const prof = (i, extra) => Object.assign(dias[i], extra);
+  prof(JUL, { endereco: { bairro: 'Vera Cruz', cidade: 'Belo Horizonte' }, dataInicio: '2025-03-10', perfilExecucao: 'agil', restricoes: { alergiaGatos: true }, habilidades: ['residencial', 'empresarial', 'passadoria'] });
+  prof(PAT, { endereco: { bairro: 'Baronesa', cidade: 'Santa Luzia' }, dataInicio: '2024-10-01', perfilExecucao: 'equilibrada', restricoes: { medoCaes: true }, habilidades: ['residencial', 'empresarial'] });
+  prof(CAR, { endereco: { bairro: 'Industrial', cidade: 'Contagem' }, dataInicio: '2024-08-05', perfilExecucao: 'muito_agil', restricoes: { alergiaGatos: true }, habilidades: ['residencial', 'passadoria'] });
+  prof(MAR, { endereco: { bairro: 'Eldorado', cidade: 'Contagem' }, dataInicio: '2025-01-15', perfilExecucao: 'detalhista', restricoes: { alergiaGatos: true, alergiaCaes: true }, habilidades: ['residencial', 'empresarial', 'passadoria'] });
+  const RS = novaProf('Renata Santos', 5, ['residencial']); prof(RS, { endereco: { bairro: 'Venda Nova', cidade: 'Belo Horizonte' }, disponibilidade: { dias: [], turnos: [], regioes: [] }, restricoes: { produtos: 'Cloro' } });
+  const AFA = novaProf('Sônia Afastada Fictícia', 6, ['residencial']); prof(AFA, { endereco: { bairro: 'Centro', cidade: 'Betim' }, situacaoCadastral: 'afastada', dataInicio: '2024-02-01' });
+  const INA = novaProf('Vera Inativa Fictícia', 7, ['residencial']); prof(INA, { endereco: { bairro: 'Glória', cidade: 'Contagem' }, situacaoCadastral: 'inativa', dataInicio: '2023-05-01' });
+  r.diaristas.push({ id: id('d'), nome: 'Bruna Candidata Fictícia', cpf: '20000000099', telefone: '31987009999', email: 'visual.candidata@exemplo.com', dataNascimento: '1995-01-01', status: 'pendente', identidade: 'rg', documentos: [], habilidades: ['residencial'],
+    disponibilidade: { dias: [1, 3, 5], turnos: ['integral'], regioes: ['Contagem'] }, endereco: { bairro: 'Riacho', cidade: 'Contagem' }, criadoEm: agoraISO(-2880) });
 
   const cliente = (nome, { tipo = 'residencial', telefone, end, metragem, comodos = 5, parceria = false, criadoDias = 300, email, cpf, cnpj, razaoSocial }) => {
     const c = { id: id('c'), tipo, nome, parceria, telefone, email: email || `visual.${nome.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}@exemplo.com`,

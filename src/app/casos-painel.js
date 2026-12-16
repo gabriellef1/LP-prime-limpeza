@@ -2,6 +2,7 @@
 // Mesmas formas de resposta dos dois lados; o que só existe no banco real (horas extras, ocorrências, falhas do worker)
 // aqui volta vazio.
 import { ErroNegocio } from '../domain/modelo.js';
+import { situacaoCadastral, casaBusca } from '../domain/profissionais.js';
 import { REGRAS } from '../automacoes/catalogo.js';
 import { semRespostaNoPrazo, CONFIG_AGENDA_PADRAO } from '../domain/escala.js';
 import { situacaoPrazoLgpd, limiteLgpd } from '../domain/prazos-valores.js';
@@ -348,17 +349,29 @@ export function criarCasosPainel({ repo, idem, agoraISO, hojeSP, gerarId, regist
     },
     async painelProfissionais(filtro = {}, { sessao } = {}) {
       exigirPrime(sessao);
-      const hoje = hojeSP(); const busca = String(filtro.busca || '').trim().toLowerCase();
+      const hoje = hojeSP();
       return repo.leitura(TODOS, async (tx) => {
-        const ats = await tx.todos('atendimentos'); const avs = await tx.todos('avaliacoes');
-        const itens = (await tx.todos('diaristas')).filter((d) => d.status !== 'rascunho' && (!filtro.status || d.status === filtro.status) && (!busca || d.nome.toLowerCase().includes(busca))).map((d) => {
+        const ats = await tx.todos('atendimentos'); const avs = await tx.todos('avaliacoes'); const ocs = await tx.todos('ocorrencias');
+        const REALIZ = ['finalizado', 'avaliado'];
+        const todas = (await tx.todos('diaristas')).filter((d) => d.status !== 'rascunho').map((d) => {
           const minhas = ats.filter((a) => a.diaristaId === d.id); const notas = avs.filter((v) => minhas.some((a) => a.id === v.atendimentoId)).map((v) => Number(v.notaFinal)).filter(Number.isFinite);
+          const realizadas = minhas.filter((a) => REALIZ.includes(a.status));
+          const situacao = situacaoCadastral(d, realizadas.length);
           return { id: d.id, nome: d.nome, telefone: d.telefone, chavePix: d.chavePix || null, status: d.status, habilidades: d.habilidades || [], disponibilidade: d.disponibilidade || null, ordem: d.status === 'pendente' ? '0' : d.status === 'aprovada' ? '1' : '2',
+            foto: d.foto || null, situacao, cidade: d.endereco?.cidade || null, bairro: d.endereco?.bairro || null, perfilExecucao: d.perfilExecucao || null, restricoes: d.restricoes || {},
+            dataInicio: d.dataInicio || realizadas.map((a) => a.data).sort()[0] || null, diariasRealizadas: realizadas.length, acessoPortal: !!d.usuarioId || !!d.email,
+            ocorrenciasAbertas: ocs.filter((o) => (o.profissionais || []).includes(d.id) && !['resolvido', 'encerrada', 'arquivado'].includes(o.estado)).length,
             diariasSemana: minhas.filter((a) => a.status !== 'cancelado' && a.data >= hoje && a.data <= somar(hoje, 6)).length,
             hojeStandby: d.status === 'aprovada' && (d.disponibilidade?.dias || []).includes(dow(hoje)) && !minhas.some((a) => a.data === hoje && a.status !== 'cancelado'), bloqueadaHoje: false, documentosVencidos: 0,
-            mediaAvaliacoes: notas.length ? Math.round((notas.reduce((t, n) => t + n, 0) / notas.length) * 10) / 10 : null, avaliacoes: notas.length };
-        }).sort((a, b) => a.ordem.localeCompare(b.ordem) || a.nome.localeCompare(b.nome));
-        return { itens };
+            mediaAvaliacoes: notas.length ? Math.round((notas.reduce((t, n) => t + n, 0) / notas.length) * 10) / 10 : null, avaliacoes: notas.length, _d: d };
+        });
+        // 4.3: busca por nome, CPF, telefone, cidade e bairro; contagens das situações antes do filtro de situação
+        const achadas = todas.filter((x) => casaBusca(x._d, filtro.busca) && (!filtro.status || x.status === filtro.status));
+        const contagens = { todas: achadas.length };
+        for (const x of achadas) contagens[x.situacao] = (contagens[x.situacao] || 0) + 1;
+        const itens = achadas.filter((x) => !filtro.situacao || x.situacao === filtro.situacao).map(({ _d, ...x }) => x)
+          .sort((a, b) => a.ordem.localeCompare(b.ordem) || a.nome.localeCompare(b.nome));
+        return { itens, contagens };
       });
     },
     /** Demonstração do painel (build SEED_DEMO=painel): grava os registros prontos do seed rico, só com o banco vazio de pedidos extras. */

@@ -36,7 +36,8 @@ const SECOES = {
   // módulo Clientes (spec-modulo-clientes 02): três abas; "Cadastros sem solicitação" virou Recuperação
   clientes: [['clientes', 'Clientes', secaoClientes], ['recuperacao', 'Recuperação', secaoRecuperacao], ['privacidade', 'Pedidos de dados (LGPD)', secaoLgpd]],
   // a antiga agenda por profissional (disponibilidade, férias e folgas) mora em Profissionais; a escala é a Agenda e Escala
-  profissionais: [['equipe', 'Equipe', T.secaoEquipe], ['agenda', 'Disponibilidade e folgas'], ['cadastros', 'Cadastros e documentos'], ['avaliacoes', 'Avaliações']],
+  // spec de Profissionais (Isa, 03/12/2026, seção 03): só três abas; o desempenho fica no perfil individual (sem aba geral)
+  profissionais: [['equipe', 'Equipe', T.secaoEquipe], ['cadastros', 'Processo seletivo'], ['agenda', 'Disponibilidade']],
   financeiro: [['pagamentos', 'Pagamentos'], ['adiantamentos', 'Adiantamentos e reembolsos', T.secaoAdiantamentos]],
   'gestao:indicadores': [['visao', 'Indicadores']],
   'gestao:automacoes': [['notificacoes', 'Automações']],
@@ -71,6 +72,7 @@ async function iniciar() {
   // rodada visual fiel (03/12/2026): Clientes (lista, abas e perfil) e Pacotes com a pele medida nas imagens da cliente
   if (tela === 'clientes') document.body.classList.add('vf-cl');
   if (tela === 'pacotes') document.body.classList.add('vf-pc');
+  if (tela === 'profissionais') document.body.classList.add('vf-pf');
   if (tela === 'inicio') { await telaInicio(ctx); return; }
   if (tela === 'agenda') { await telaAgendaEscala(ctx); return; }
   // módulo Pacotes (fase F): página geral e página individual (?pacote=id)
@@ -106,7 +108,9 @@ async function telaComSecoes(chave, aba, ctx) {
   const semReal = !secoes.length ? el('p', { class: 'p-vazio', text: 'Esta parte do painel só existe com o backend real (homologação ou produção).' }) : null;
   // Clientes: + Novo cliente e importação no cabeçalho; contadores nas abas; Ocorrências e Relacionamento continuam por link
   // clientes-2: na aba Recuperação o cabeçalho tem só "Ver relatório" (posto pela própria aba)
-  const acoesCab = tela === 'clientes' && aba === 'recuperacao' ? el('div', { class: 'cl-cab-acoes', dataset: { aba: 'recuperacao' } }) : tela === 'clientes' ? el('div', { class: 'cl-cab-acoes' }, [
+  // prof-01: "+ Nova profissional" no cabeçalho de Profissionais abre o autocadastro (o mesmo formulário da candidata)
+  const acoesProf = tela === 'profissionais' ? el('div', { class: 'cl-cab-acoes' }, [el('a', { class: 'btn btn-p btn-primario cl-novo', href: url('diarista/cadastro/') }, [el('span', { class: 'cl-novo-mais', text: '+' }), ' Nova profissional'])]) : null;
+  const acoesCab = tela === 'profissionais' ? acoesProf : tela === 'clientes' && aba === 'recuperacao' ? el('div', { class: 'cl-cab-acoes', dataset: { aba: 'recuperacao' } }) : tela === 'clientes' ? el('div', { class: 'cl-cab-acoes' }, [
     el('button', { type: 'button', class: 'btn btn-p btn-secundario', text: 'Importar clientes', on: { click: () => importarClientes(() => location.reload()) } }),
     el('button', { type: 'button', class: 'btn btn-p btn-primario cl-novo', on: { click: () => novoCliente((r) => { location.href = url('painel/', { tela: 'clientes', cliente: r.id }); }) } }, [el('span', { class: 'cl-novo-mais', text: '+' }), ' Novo cliente']),
   ]) : null;

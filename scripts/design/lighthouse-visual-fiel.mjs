@@ -30,6 +30,8 @@ if (modulo === 'clientes') {
   await prep.goto(`${base}painel/?tela=pacotes`); await prep.waitForSelector('[data-pacote]', { timeout: 20000 });
   const id = await prep.locator('[data-pacote]').first().getAttribute('data-pacote');
   alvos = [['pacotes cards', 'tela=pacotes', { 'prime.painel.pacotes.vista': 'cards' }], ['pacotes tabela', 'tela=pacotes', { 'prime.painel.pacotes.vista': 'tabela' }], ['pacote detalhe', `tela=pacotes&pacote=${id}`]];
+} else if (modulo === 'profissionais') {
+  alvos = [['profissionais equipe', 'tela=profissionais']];
 }
 await prep.close();
 let pior = 100;
