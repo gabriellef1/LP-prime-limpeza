@@ -2,7 +2,7 @@
 // check e contorno, não só cor), contador − N +, painel lateral/folha inferior, diálogo de confirmação, seletor compacto
 // Hora | Minutos e a moldura de cada tela. Tudo por textContent (nada de innerHTML com dado).
 import { anexar, el, svg, trocar } from '../../dom.js';
-import { ICONE_CHECK, ICONE_MENOS, ICONE_MAIS, ICONE_FECHAR } from '../../icones.js';
+import { ICONE_CHECK, ICONE_MENOS, ICONE_MAIS, ICONE_FECHAR, ICONE_PASSO } from '../../icones.js';
 
 /**
  * Cards de escolha (radio). opcoes: [{valor, titulo, sub, linhas, rodape, icone, selo, desabilitado, extra}] (extra fica fora
@@ -162,7 +162,9 @@ export function moldura({ passo, titulo, sub, corpo, validar, aoAvancar, aoVolta
   const erroGeral = el('p', { class: 'alerta alerta-erro', role: 'alert', hidden: true, tabindex: -1 });
   const avancarBtn = semAvancar ? null : el('button', { class: 'btn btn-primario', type: 'submit', text: rotuloAvancar });
   const voltarBtn = aoVoltar ? el('button', { class: 'btn btn-secundario', type: 'button', text: 'Voltar', on: { click: aoVoltar } }) : null;
-  anexar(form, el('h2', { id: 'titulo-passo', class: 'titulo-passo', text: titulo, tabindex: -1 }), sub ? el('p', { class: 'sub-passo', text: sub }) : null,
+  // layout-2b a 6: o título de cada etapa tem o ícone num quadrado claro, à esquerda (decorativo)
+  const icTitulo = ICONE_PASSO[passo] ? el('span', { class: 'titulo-passo-ic', 'aria-hidden': 'true' }, [svg(ICONE_PASSO[passo])]) : null;
+  anexar(form, el('div', { class: `titulo-passo-linha${icTitulo ? ' com-icone' : ''}` }, [icTitulo, el('div', {}, [el('h2', { id: 'titulo-passo', class: 'titulo-passo', text: titulo, tabindex: -1 }), sub ? el('p', { class: 'sub-passo', text: sub }) : null])]),
     ...[].concat(corpo), erroGeral, el('div', { class: 'barra-acoes' }, [voltarBtn, el('span', { class: 'espaco' }), avancarBtn]));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();

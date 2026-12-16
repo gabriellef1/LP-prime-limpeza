@@ -57,6 +57,12 @@ export const TELAS = {
         await p.goto(`${base}painel/?tela=pacotes&pacote=${id}`); await p.waitForSelector('.pc-parcela, [data-detalhe-pacote]');
       } },
   ],
-  auto: [],
+  // autoagendamento: tela pública (sem menu); a escala vem da largura do cartão de etapas (nosso / da imagem)
+  auto: [
+    { nome: 'layout-1-etapa1-servico', ref: `${AUTO}/layout-1-etapa1-servico.png`, vw: 1440, area: [40, 55, 500, 505], ancora: '.progresso-circulos', ancoraImg: [50, 142], larguraImg: 475,
+      preparar: async (p, base) => { await p.goto(`${base}autoagendamento/`); await p.waitForSelector('[data-passo=servico]'); await V3.marcar(p, 'segmento', 'residencial'); await V3.marcar(p, 'servico', 'pre_pos_mudanca'); } },
+    { nome: 'referencia-azul-celular', ref: `${AUTO}/referencia-azul-celular.png`, vw: 390, area: [30, 80, 350, 500], ancora: '.progresso-circulos', ancoraImg: [52, 196], larguraImg: 300,
+      preparar: async (p, base) => { await p.goto(`${base}autoagendamento/`); await p.waitForSelector('[data-passo=servico]'); await V3.marcar(p, 'segmento', 'residencial'); await V3.marcar(p, 'servico', 'pre_pos_mudanca'); } },
+  ],
 };
 export { V3, AUTO };

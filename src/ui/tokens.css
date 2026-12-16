@@ -99,4 +99,26 @@
   --pad-cartao:var(--e-4); --pad-campo-y:var(--e-2); --pad-campo-x:var(--e-3);
   --secao:var(--e-6);
 }
+/* ---------- autoagendamento igual às imagens da cliente (rodada visual fiel, 03/12/2026): referencia-azul-celular.png manda
+   nas cores (recado da Isa 29/11: marinho no cabeçalho, na etapa atual e no Continuar; dourado só em detalhe e na opção
+   escolhida; fundo claro); layout-* e visual-* mandam no resto. Medido com o conta-gotas; texto escurecido até 4,5:1. */
+:root{
+  --agendamento-pagina:#fbf8f6;        /* fundo da tela (medido #fbf8f9) */
+  --agendamento-abertura:#f9f1eb;      /* faixa do título (medido #f9f1eb) */
+  --agendamento-titulo:#1f1d4a;        /* "Seu atendimento começa aqui." (medido #1f253c; marinho da Prime) */
+  --agendamento-rotulo:#80622a;        /* "AGENDAMENTO" (medido #a8864b; escurecido pra 4,5:1 na faixa) */
+  --agendamento-ouro:#b0862f;          /* ícones dourados (medido #b69656 a #bc9c60) */
+  --agendamento-cartao:#ffffff;
+  --agendamento-borda:#ece4dc;         /* contorno dos cartões (medido #e8e0d8) */
+  --agendamento-sombra:0 1px 2px rgba(60,40,20,.06),0 6px 18px rgba(60,40,20,.08);
+  --agendamento-escolhido:#fdf1df;     /* opção escolhida (medido #fdf1df) */
+  --agendamento-escolhido-borda:#d9b57a; /* (medido #ddcdb2 a #d2b37c) */
+  --agendamento-check:#a8761a;         /* check dourado (medido #b07d18) */
+  --agendamento-radio:#cfc7c0;         /* círculo da opção sem escolha (medido #d2c9c2) */
+  --agendamento-texto-2:#5f6170;       /* apoio (medido #747780; escurecido pra 4,5:1) */
+  --agendamento-acao:#1d1a4a;          /* Continuar e etapa atual (medido #012041 / #051b39; marinho-800 da Prime) */
+  --agendamento-etapa:#7c7c80;         /* número das etapas futuras (medido #7c7c80) */
+  --agendamento-fs-titulo:44px; --agendamento-fs-titulo-cel:30px; --agendamento-fs-rotulo:13px; --agendamento-fs-pergunta:26px;
+  --agendamento-raio:16px; --agendamento-raio-opcao:12px;
+}
 @media (prefers-reduced-motion:reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --escalona:0ms; } }
