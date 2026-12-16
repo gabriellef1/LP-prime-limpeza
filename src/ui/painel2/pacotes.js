@@ -125,7 +125,9 @@ export async function telaPacotes(alvo, ctx) {
     const barra = el('div', { class: 'u-col pc-barras' }, [el('div', { class: 'pc-barra-linha' }, [el('div', { class: 'u-fila pc-abas', role: 'group', 'aria-label': 'Abas' }, [aba('gestao', 'Em gestão', r.contagem.gestao), aba('historico', 'Histórico / Finalizados', r.contagem.historico)]),
       el('div', { class: 'u-fila pc-vistas', role: 'group', 'aria-label': 'Visualização' }, [vista('cards', 'menu', 'Cards'), vista('tabela', 'documento', 'Tabela')])]),
       el('div', { class: 'pc-filtros' }, [el('div', { class: 'u-fila' }, [filtrosBtn, rapido('situacao', 'Situação', 'Todas', Object.entries(SITU).map(([k, [t]]) => [k, t])), rapido('servico', 'Serviço', 'Todos', Object.entries(SERVICOS).map(([k, v]) => [k, v.titulo])),
-        rapido('cobranca', 'Pagamento', 'Todos', Object.entries(COBRANCA_NF)), rapido('profissionalModo', 'Profissional', 'Todas', Object.entries(MODO_PROF))]), ordemSel])]);
+        rapido('cobranca', 'Pagamento', 'Todos', Object.entries(COBRANCA_NF)), rapido('renovacao', 'Renovação', 'Todas', [['automatica', 'Automática'], ['manual', 'Manual']]),
+        rapido('profissionalModo', 'Profissional', 'Todas', Object.entries(MODO_PROF)),
+        el('button', { type: 'button', class: 'pc-limpar', on: { click: () => { est.filtros = {}; guardado.gravar('pacotes.filtros', null); est.pagina = 1; carregar(); } } }, [icone('fechar', { pequeno: true }), ' Limpar filtros'])]), ordemSel])]);
     const conteudo = est.aba === 'historico' ? tabelaHistorico(est.itens) : est.vista === 'tabela' ? tabelaPacotes(est.itens, carregar) : cardsPacotes(est.itens, carregar);
     const rodape = est.vista === 'tabela' || est.aba === 'historico'
       ? (r.total ? paginacao({ total: r.total, pagina: est.pagina, limite: 15, rotulo: 'pacotes', aoMudar: (m) => { est.pagina = m.pagina || 1; carregar(); } }) : null)

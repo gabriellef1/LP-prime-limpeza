@@ -239,6 +239,7 @@
   --pacotes-risco:#c67008;           /* traço dourado ao lado do título (medido #c67008) */
   --pacotes-novo:#a25d00;            /* "+ Novo pacote" (medido #cb7903; escurecido pra 4,5:1 com o branco) */
   --pacotes-ic:#c26c12;              /* ícones laranja (medido #c26c12 a #c47116) */
+  --pacotes-ic-fundo:#fff3df;        /* círculo creme atrás do ícone (revisão do GPT #fff3df) */
   --pacotes-ind-azul:#edf3fd;        /* Em gestão, Renovações (medido #edf3fd / #edf3fc) */
   --pacotes-ind-creme:#fdfaf8;       /* A receber, Faturamento (medido #fdfaf8 / #fdf8f4) */
   --pacotes-ind-rosa:#feebee;        /* Em atraso (medido #feebee) */
@@ -259,7 +260,7 @@
   --pacotes-barra:#0234b8;  --pacotes-trilho:#d2d9e9;   /* progresso (medido #0234b8 / #d2d9e9) */
   --pacotes-ok-ic:#2f9a30;  --pacotes-renov-ic:#c97d22; /* check verde e setas da renovação (medido #3aac3b / #d5913f) */
   --pacotes-botao:#1d1a4a;           /* "Registrar pagamento" (medido #031337; marinho-800) */
-  --pacotes-fs-titulo:40px; --pacotes-fs-ind-tit:14px; --pacotes-fs-ind-num:28px; --pacotes-fs-ind-sub:13px; --pacotes-fs-aba:17px; --pacotes-fs-card-tit:22px;
+  --pacotes-fs-titulo:40px; --pacotes-fs-ind-tit:14px; --pacotes-fs-ind-num:28px; --pacotes-fs-ind-sub:13px; --pacotes-fs-aba:17px; --pacotes-fs-card-tit:20px;
   --pacotes-fs-14:14px; --pacotes-fs-13:13px; --pacotes-fs-15:15px; --pacotes-fs-16:16px;
   --pacotes-raio:10px; --pacotes-raio-card:13px;
   --pacotes-e1:3px; --pacotes-e2:5px; --pacotes-e3:8px; --pacotes-e4:10px; --pacotes-e5:13px; --pacotes-e6:16px; --pacotes-e7:20px;
