@@ -15,7 +15,7 @@ const DIST = join(RAIZ, 'dist');
 export const PERMITIDO = /^(index\.html|404\.html|sitemap\.xml|robots\.txt|_redirects|_dev\/design-system\/.+|_dev\/inicio-maquete\/.+|(assets|src|vendor|acompanhamento|aceite|autoagendamento|avaliacao|diarista|entrar|minha-conta|pagamento|painel|painel-proposta|privacidade|termos|condicoes)\/.+)$/;
 export const EXTENSOES = /(\.(html|js|mjs|css|svg|png|jpe?g|webp|avif|ico|mp4|woff2?|pdf|webmanifest|wasm|tflite)|^(_redirects|sitemap\.xml|robots\.txt))$/i; // xml/txt só esses da raiz
 // O mock (demonstração) lê o seed em runtime: é o único arquivo de scripts/ que vai pro site.
-const EXTRA = ['scripts/fixtures/seed.js', 'scripts/fixtures/seed-painel.js', 'scripts/fixtures/seed-agenda.js', 'scripts/fixtures/inicio-referencia.js'];
+const EXTRA = ['scripts/fixtures/seed.js', 'scripts/fixtures/seed-painel.js', 'scripts/fixtures/seed-agenda.js', 'scripts/fixtures/seed-visual.js', 'scripts/fixtures/inicio-referencia.js'];
 // Páginas de sistema: noindex também em produção.
 export const SISTEMA = ['/entrar/*', '/minha-conta/*', '/painel/*', '/painel-proposta/*', '/_dev/*', '/diarista/entrar/*', '/diarista/agenda/*', '/pagamento/*', '/acompanhamento/*', '/aceite/*', '/avaliacao/*', '/404.html'];
 
@@ -144,6 +144,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (f.endsWith('.html')) { const h = hashesInline(readFileSync(join(RAIZ, f), 'utf8')); scripts.push(...h.scripts); handlers.push(...h.handlers); }
   }
   writeFileSync(join(DIST, 'src/config/ambiente.js'), ambiente);
+  // trava (16/12/2026): todo import relativo dos seeds tem de existir no dist; um seed novo fora da lista EXTRA deixou a demo vazia
+  for (const f of EXTRA) for (const m of readFileSync(join(RAIZ, f), 'utf8').matchAll(/(?:^|[;\s])import\s+(?:[^'"]*?\sfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/g)) {
+    const alvo = join(dirname(join(DIST, f)), m[1]);
+    if (!existsSync(alvo)) throw new Error(`monta-dist: ${f} importa ${m[1]}, que não foi para o dist (inclua em EXTRA)`);
+  }
   const otim = otimizarPaginas(DIST);
   console.log(`dist/: ${otim.paginas} páginas com CSS num arquivo só e ${otim.preloads} modulepreload no total`);
   writeFileSync(join(DIST, '_headers'), montarHeaders({ ref: env.SUPABASE_PROJECT_REF, scripts, handlers, analytics: !!env.WEB_ANALYTICS_TOKEN }));
