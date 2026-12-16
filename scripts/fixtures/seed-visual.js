@@ -112,5 +112,33 @@ export function camadaVisual({ r, pedido, id, iso, hoje, agoraISO, dias }) {
     { id: id('k'), clienteId: as.id, pedidoId: pac2.p.id, titulo: 'Contrato Personalizado', relacao: 'complementa', vigenciaInicio: somarDias(hoje, -30), vigenciaFim: somarDias(hoje, 150), observacoes: 'Contrato empresarial', situacao: 'pendente', enviadoEm: agoraISO(-1440 * 29), criadoPorNome: 'Isa', criadoEm: agoraISO(-1440 * 30), historico: [] },
     { id: id('k'), clienteId: as.id, pedidoId: null, titulo: 'Contrato Personalizado', relacao: 'complementa', vigenciaInicio: somarDias(hoje, -36), vigenciaFim: somarDias(hoje, -36), observacoes: 'Serviço corporativo', situacao: 'aceito', enviadoEm: agoraISO(-1440 * 36), aceitoEm: agoraISO(-1440 * 36 + 7), criadoPorNome: 'Isa', criadoEm: agoraISO(-1440 * 37), historico: [] },
   ];
-  for (const c of [am, cs, rf, lp, rs, as]) delete c.imovelDemo;
+  // ---------------------------------------------------------------- página de Pacotes (pacotes-1 a 3)
+  const pacCli = (nome, tipo, end, metragem, imoveis) => {
+    const c = cliente(nome, { tipo, telefone: `3199${String(6100000 + nome.length * 977).slice(0, 7)}`, end, metragem, criadoDias: 200 });
+    for (let k = 0; k < imoveis; k++) endereco(c, { ...end, num: String(Number(end.num) + k * 10), principal: k === 0, apelido: k === 0 ? 'Sede' : `Unidade ${k + 1}`, tipo: tipo === 'empresa' ? 'Escritório' : 'Casa' });
+    return c;
+  };
+  const novaEra = pacCli('Escritório Nova Era', 'empresa', { rua: 'Av. do Contorno', num: '2100', bairro: 'Funcionários', cidade: 'Belo Horizonte' }, 120, 2);
+  const carvalho = pacCli('Família Carvalho', 'residencial', { rua: 'Rua Pium-í', num: '300', bairro: 'Anchieta', cidade: 'Belo Horizonte' }, 90, 1);
+  const almeida = pacCli('Empresa Almeida', 'empresa', { rua: 'Rua dos Aimorés', num: '500', bairro: 'Centro', cidade: 'Belo Horizonte' }, 200, 4);
+  const martins = pacCli('Residência Martins', 'residencial', { rua: 'Rua Pernambuco', num: '700', bairro: 'Savassi', cidade: 'Belo Horizonte' }, 80, 1);
+  const vivere = pacCli('Condomínio Vívere', 'empresa', { rua: 'Rua Ouro Preto', num: '1000', bairro: 'Santo Agostinho', cidade: 'Belo Horizonte' }, 300, 1);
+  const serie = (n, feitas, passo = 3) => Array.from({ length: n }, (_, k) => (k < feitas ? antes(3 + (feitas - 1 - k) * passo) : longe(2 + (k - feitas) * passo)));
+  const pac = (c, servico, n, feitas, horas, prof, extra = {}) => {
+    const pe = pedido(c, servico, serie(n, feitas).map((data) => ({ data, hora: '08:00', horas, prof, pago: data < hoje || extra.quitado, escala: 'confirmada' })), { pacote: true });
+    Object.assign(pe.p, extra.pedido || {});
+    return pe;
+  };
+  const pNova = pac(novaEra, 'empresarial', 8, 8, 8, PAT);
+  for (const g of r.pagamentos.filter((x) => x.pedidoId === pNova.p.id).slice(-2)) { g.status = 'pendente'; g.confirmadoEm = null; g.venceEm = antes(4); }
+  const pCarv = pac(carvalho, 'residencial', 4, 2, 6, MAR, { pedido: { pagamentoPacote: 'duas_etapas' } });
+  r.vinculosFixos.push({ id: id('f'), pedidoId: pCarv.p.id, diaSemana: diaDaSemana(pCarv.ats[0].data), diaristaId: dias[MAR].id, vigenteDesde: agoraISO(-30 * 1440), encerradoEm: null, criadoEm: agoraISO(-30 * 1440) });
+  const pAlm = pac(almeida, 'empresarial', 15, 8, 6, CAR, { quitado: true, pedido: { faturamento: true } });
+  r.pacotesGestao.push({ pedidoId: pAlm.p.id, renovacaoModo: 'automatica', nf: { numero: '001276', emitidaEm: antes(10), valorCentavos: pAlm.p.pacote.totalCentavos, registradaEm: agoraISO(-14000) }, conferencia: {} });
+  const pMart = pac(martins, 'residencial', 6, 2, 6, JUL);
+  r.pacotesGestao.push({ pedidoId: pMart.p.id, renovacaoModo: 'automatica', nf: {}, conferencia: {} });
+  pac(vivere, 'condominial', 5, 3, 8, PAT);
+  r.pacotesGestao.push({ pedidoId: pNova.p.id, renovacaoModo: 'manual', nf: { numero: '001245', emitidaEm: antes(20), valorCentavos: pNova.p.pacote.totalCentavos, registradaEm: agoraISO(-30000) }, conferencia: {} });
+  r.pacotesGestao.push({ pedidoId: pCarv.p.id, renovacaoModo: 'manual', renovacaoSituacao: 'aguardando', nf: {}, conferencia: {} });
+  for (const c of [am, cs, rf, lp, rs, as, novaEra, carvalho, almeida, martins, vivere]) delete c.imovelDemo;
 }

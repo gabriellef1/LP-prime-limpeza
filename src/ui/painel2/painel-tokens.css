@@ -228,3 +228,39 @@
   --clientes-raio:14px; --clientes-raio-pilula:18px; --clientes-raio-botao:14px;
   --clientes-e1:3px; --clientes-e2:5px; --clientes-e3:8px; --clientes-e4:10px; --clientes-e5:13px; --clientes-e6:15px; --clientes-e7:19px; --clientes-e8:22px;
 }
+
+/* ---------- Pacotes igual às imagens pacotes-1 a 3 da cliente (rodada visual fiel, 03/12/2026; escala 1,27).
+   Mesmo método do módulo Clientes. Cor da imagem que não passa 4,5:1 em texto foi escurecida (anotado). */
+:root{
+  --pacotes-pagina:#fafbfd;          /* fundo (medido #fafbfd) */
+  --pacotes-titulo:#141236;          /* "Pacotes" e números (medido #050530; marinho-900) */
+  --pacotes-texto:#121229;           /* rótulos (medido #121229) */
+  --pacotes-texto-2:#36385c;         /* código e apoio (medido #36385c) */
+  --pacotes-risco:#c67008;           /* traço dourado ao lado do título (medido #c67008) */
+  --pacotes-novo:#a25d00;            /* "+ Novo pacote" (medido #cb7903; escurecido pra 4,5:1 com o branco) */
+  --pacotes-ic:#c26c12;              /* ícones laranja (medido #c26c12 a #c47116) */
+  --pacotes-ind-azul:#edf3fd;        /* Em gestão, Renovações (medido #edf3fd / #edf3fc) */
+  --pacotes-ind-creme:#fdfaf8;       /* A receber, Faturamento (medido #fdfaf8 / #fdf8f4) */
+  --pacotes-ind-rosa:#feebee;        /* Em atraso (medido #feebee) */
+  --pacotes-ind-rosa-ic:#e01818;     /* relógio do atraso (medido #fd1818) */
+  --pacotes-ind-borda:#e2e7f2;
+  --pacotes-aba:#fde8c2;  --pacotes-aba-texto:#793f0f;  --pacotes-aba-linha:#d89a3a; /* "Em gestão (74)" (medido #fde8c2 / #793f0f) */
+  --pacotes-vista:#1d1a4a;           /* "Cards" escolhido (medido #011840; marinho-800 da Prime) */
+  --pacotes-cartao:#fcfcfd;          /* (medido #fcfcfd) */
+  --pacotes-borda:#e3e6ee;
+  --pacotes-sombra:0 1px 2px rgba(16,24,64,.06),0 3px 8px rgba(16,24,64,.10);
+  --pacotes-faixa-erro:#e81c1c;  --pacotes-faixa-atencao:#cf7b04;  --pacotes-faixa-ok:#0b9b0c;  --pacotes-faixa-info:#1d5fe0; /* borda esquerda (medido #f50b0c, #cf7b04, #0b9b0c, #055ffa) */
+  --pacotes-chip-erro:#fee9e9;   --pacotes-chip-erro-texto:#c81e1e;   /* "Em atraso" (medido #fee9e9 / #fd2222, escurecido) */
+  --pacotes-chip-atencao:#fef0d8; --pacotes-chip-atencao-texto:#8f4f12; /* "Parcela 2/2" (medido #fef0d8 / #bb6d1f, escurecido) */
+  --pacotes-chip-ok:#dffdd9;     --pacotes-chip-ok-texto:#1f7a1d;     /* "Quitado", "Saldo" (medido #dffdd9 / #2e9c2d, escurecido) */
+  --pacotes-chip-info:#e3edfd;   --pacotes-chip-info-texto:#1d4fc0;   /* "A vencer" */
+  --pacotes-aberto:#fee4e4;      --pacotes-aberto-texto:#c62828;      /* "Em aberto: R$ ..." (medido #fee4e4 / #ec3737, escurecido) */
+  --pacotes-fixa:#fdeac4;        /* chip "Fixa" (medido #fdeac4) */
+  --pacotes-barra:#0234b8;  --pacotes-trilho:#d2d9e9;   /* progresso (medido #0234b8 / #d2d9e9) */
+  --pacotes-ok-ic:#2f9a30;  --pacotes-renov-ic:#c97d22; /* check verde e setas da renovação (medido #3aac3b / #d5913f) */
+  --pacotes-botao:#1d1a4a;           /* "Registrar pagamento" (medido #031337; marinho-800) */
+  --pacotes-fs-titulo:40px; --pacotes-fs-ind-tit:14px; --pacotes-fs-ind-num:28px; --pacotes-fs-ind-sub:13px; --pacotes-fs-aba:17px; --pacotes-fs-card-tit:22px;
+  --pacotes-fs-14:14px; --pacotes-fs-13:13px; --pacotes-fs-15:15px; --pacotes-fs-16:16px;
+  --pacotes-raio:10px; --pacotes-raio-card:13px;
+  --pacotes-e1:3px; --pacotes-e2:5px; --pacotes-e3:8px; --pacotes-e4:10px; --pacotes-e5:13px; --pacotes-e6:16px; --pacotes-e7:20px;
+}
