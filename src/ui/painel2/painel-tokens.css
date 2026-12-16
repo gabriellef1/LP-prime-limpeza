@@ -265,3 +265,30 @@
   --pacotes-raio:10px; --pacotes-raio-card:13px;
   --pacotes-e1:3px; --pacotes-e2:5px; --pacotes-e3:8px; --pacotes-e4:10px; --pacotes-e5:13px; --pacotes-e6:16px; --pacotes-e7:20px;
 }
+
+/* ---------- Profissionais igual à imagem prof-01 da cliente (rodada 16/12/2026; escala 1,0: menu da imagem ~190 px). */
+:root{
+  --prof-pagina:#f8f8fc;            /* fundo (medido #f8f8fc) */
+  --prof-titulo:#141236;            /* "Profissionais" e nomes (medido #08113d / #0a0c17; marinho-900 da Prime) */
+  --prof-texto:#20223b;             /* região, perfil, nota (medido #20223b a #23242a) */
+  --prof-texto-2:#495165;           /* "Desde mar/2025" (medido #495165) */
+  --prof-aba:#fcdcb1;  --prof-aba-texto:#6f4617;   /* aba e chip escolhidos (medido #fcdcb1 / #895a26, escurecido) */
+  --prof-aba-linha:#d89a3a;
+  --prof-cab:#fbede1;               /* faixa do cabeçalho da tabela (medido #fbede1) */
+  --prof-cartao:#fbfafb;  --prof-borda:#ece8e4;
+  --prof-sombra:0 1px 2px rgba(16,24,64,.06),0 3px 8px rgba(16,24,64,.08);
+  --prof-dia:#d5f0c4;  --prof-dia-texto:#1f3a1d;   /* dias habituais (medido #d5f0c4 / #233021) */
+  --prof-dia-nao:#eceef3;
+  --prof-ok:#e3f6d9;   --prof-ok-texto:#2a6f29;    /* "Ativa" (medido #e3f6d9 / #2f7b2e, escurecido) */
+  --prof-info:#d8e8fc; --prof-info-texto:#1c4d9c;  /* "Aprovada sem início", "Em avaliação" (medido #d4e4fc) */
+  --prof-aviso:#fdf0d9; --prof-aviso-texto:#8a5410;
+  --prof-erro:#fde4e4; --prof-erro-texto:#b9262a;  /* alerta e obs. (medido #b92629) */
+  --prof-neutro:#eff0f4; --prof-neutro-texto:#3c3f4f;
+  --prof-alerta:#d1902a;            /* triângulo de alerta (medido #dea546, escurecido pra 3:1) */
+  --prof-estrela:#e3a21a;
+  --prof-acesso:#2f6b2e;            /* celular com check (medido #365c35) */
+  --prof-botao:#1d1a4a;             /* "+ Nova profissional" (medido #011a38; marinho-800 da Prime) */
+  --prof-fs-titulo:44px; --prof-fs-aba:21px; --prof-fs-chip:16px; --prof-fs-th:14px; --prof-fs-nome:16px; --prof-fs-td:14px; --prof-fs-mini:13px;
+  --prof-raio:12px;
+  --prof-e1:3px; --prof-e2:5px; --prof-e3:8px; --prof-e4:12px; --prof-e5:16px; --prof-e6:20px;
+}

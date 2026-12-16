@@ -187,7 +187,7 @@ t.teste('B4 as 16 abas antigas abrem a tela nova com a mesma seção (nada some)
     cadastros: 'Profissionais', avaliacoes: 'Profissionais', notificacoes: 'Automações', config: 'Configurações da Prime', precos: 'Configurações da Prime', ajuda: 'Ajuda e Treinamento' };
   for (const [aba, titulo] of Object.entries(MAPA)) {
     await p.goto(`${base}painel/?aba=${aba}`);
-    await p.waitForSelector('.painel-legado, .p-vazio, .cl-inds, .p-bloco', { timeout: 15000 }); // Clientes (fase D): abas novas
+    await p.waitForSelector('.painel-legado, .p-vazio, .cl-inds, .p-bloco, .eq-tabela', { timeout: 15000 }); // Clientes (fase D) e Equipe de Profissionais (D1, 16/12): telas novas
     assert.equal(await p.locator('h1').innerText(), titulo, aba);
   }
   assert.deepEqual(p.erros, []);
@@ -223,7 +223,7 @@ t.teste('Agenda e Escala no lugar da Escala do dia: solicitação aprovada apare
   await p.locator('tr.ae-lin').first().locator('[data-acao=enviar]').click();
   await p.waitForFunction(() => /Enviada|Aguardando/.test(document.querySelector('tr.ae-lin .ae-status')?.textContent || ''));
   await p.goto(`${base}painel/?tela=profissionais&aba=agenda`); await p.waitForSelector('.painel-legado, .p-vazio');
-  assert.equal(await p.locator('nav[aria-label=Seções] a[aria-current=page]').innerText(), 'Disponibilidade e folgas');
+  assert.equal(await p.locator('nav[aria-label=Seções] a[aria-current=page]').innerText(), 'Disponibilidade'); // spec de Profissionais (03/12): três abas, Equipe, Processo seletivo e Disponibilidade
   assert.deepEqual(p.erros, []);
 });
 

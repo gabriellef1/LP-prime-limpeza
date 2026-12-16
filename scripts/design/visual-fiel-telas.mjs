@@ -57,6 +57,10 @@ export const TELAS = {
         await p.goto(`${base}painel/?tela=pacotes&pacote=${id}`); await p.waitForSelector('.pc-parcela, [data-detalhe-pacote]');
       } },
   ],
+  profissionais: [
+    { nome: 'prof-01-equipe', ref: `${OD}/profissionais-modulo/prof-01-equipe.png`, menuImg: 190, area: [190, 70, 1410, 640], ancora: '.p-conteudo',
+      preparar: async (p, base) => { await painel(p, base, 'tela=profissionais'); await p.waitForSelector('[data-profissional]'); } },
+  ],
   // autoagendamento: tela pública (sem menu); a escala vem da largura do cartão de etapas (nosso / da imagem)
   auto: [
     { nome: 'layout-1-etapa1-servico', ref: `${AUTO}/layout-1-etapa1-servico.png`, vw: 1440, area: [40, 55, 500, 505], ancora: '.progresso-circulos', ancoraImg: [50, 142], larguraImg: 475,

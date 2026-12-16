@@ -9,8 +9,9 @@ import { formatarBRL } from '../../domain/dinheiro.js';
 import { formatarData } from '../../domain/calendario.js';
 import { abrirFichaCliente } from '../paginas/painel-v3.js';
 import { icone } from './icones.js';
+import { SITUACOES_CADASTRAIS, PERFIS_EXECUCAO, desdeTexto, diasHabituais } from '../../domain/profissionais.js';
 import {
-  bloco, botao, selo, avatar, zap, tabelaExpansivel, detalhe, chips, vazio, pedirMotivo, painelLateral, esqueleto, erroBloco, tudoResolvido, ROTULO_HABILIDADE,
+  bloco, botao, selo, avatar, zap, tabelaExpansivel, detalhe, chips, vazio, pedirMotivo, painelLateral, esqueleto, erroBloco, tudoResolvido, ROTULO_HABILIDADE, rosto, modal,
 } from './componentes.js';
 import { linhaSolicitacao, verSolicitacao } from './inicio.js';
 
@@ -118,37 +119,88 @@ export async function linhaDoTempoCliente(alvo, clienteId) {
     el('p', { class: 'p-sec', text: f.pedidosDados.length ? `Pedidos de dados: ${f.pedidosDados.map((p) => `${p.tipo} (${p.estado})`).join(', ')}` : 'Nenhum pedido de dados (LGPD).' }));
 }
 
-// ---------------------------------------------------------------- Profissionais: equipe com habilidades
+// ---------------------------------------------------------------- Profissionais: Equipe (spec da Isa 03/12/2026, seção 04; imagem prof-01)
+const CHIPS_SITUACAO = [['', 'Todas', 'todas'], ['ativa', 'Ativas'], ['em_avaliacao', 'Em avaliação'], ['aprovada_sem_inicio', 'Aprovadas sem início'], ['afastada', 'Afastadas'], ['inativa', 'Inativas'], ['bloqueada', 'Bloqueadas']];
+const TOM_SITUACAO = { ativa: 'ok', em_avaliacao: 'info', aprovada_sem_inicio: 'info', afastada: 'aviso', inativa: 'neutro', bloqueada: 'erro', reprovada: 'neutro' };
+/** 4.2: residencial e comercial juntos viram o ícone R+C; passadoria, o ferro; condominial, o prédio (nome no hover e no foco). */
+function iconesHabilidade(hs = []) {
+  const r = hs.includes('residencial'); const c = hs.includes('empresarial');
+  const itens = [];
+  const um = (ic, letra, nome) => el('span', { class: 'eq-hab', role: 'img', 'aria-label': nome, title: nome, tabindex: '0' }, [icone(ic, { pequeno: true }), letra ? el('b', { 'aria-hidden': 'true', text: letra }) : null]);
+  if (r && c) itens.push(um('vassoura', 'R+C', 'Residencial e comercial')); else if (r) itens.push(um('vassoura', 'R', 'Residencial')); else if (c) itens.push(um('vassoura', 'C', 'Comercial'));
+  if (hs.includes('condominial')) itens.push(um('predio', '', 'Condominial'));
+  if (hs.includes('passadoria')) itens.push(um('ferro', '', 'Passadoria'));
+  // compatibilidade: o teste e a tela antiga procuram os ícones por nome dentro de .p-habilidades
+  return el('span', { class: 'p-habilidades eq-habs', role: 'list', 'aria-label': 'Habilidades' }, itens.map((x) => el('span', { role: 'listitem' }, [x])));
+}
+function iconesRestricao(rs = {}) {
+  const x = [];
+  if (rs.alergiaGatos || rs.alergiaCaes) x.push(el('span', { class: 'eq-obs eq-obs-alergia', role: 'img', title: `Alergia a ${[rs.alergiaCaes && 'cães', rs.alergiaGatos && 'gatos'].filter(Boolean).join(' e ')}`, 'aria-label': 'Alergia a animais', tabindex: '0' }, [icone('gato', { pequeno: true }), el('b', { 'aria-hidden': 'true', text: 'A' })]));
+  if (rs.medoCaes || rs.medoGatos) x.push(el('span', { class: 'eq-obs eq-obs-medo', role: 'img', title: `Medo de ${[rs.medoCaes && 'cães', rs.medoGatos && 'gatos'].filter(Boolean).join(' e ')}`, 'aria-label': 'Medo de animais', tabindex: '0' }, [icone('cachorro', { pequeno: true }), el('b', { 'aria-hidden': 'true', text: 'M' })]));
+  if (rs.produtos) x.push(el('span', { class: 'eq-obs', role: 'img', title: `Restrição a produtos: ${rs.produtos}`, 'aria-label': 'Restrição a produtos', tabindex: '0' }, [icone('alerta', { pequeno: true })]));
+  return x.length ? el('span', { class: 'eq-obs-lista' }, x) : el('span', { class: 'p-sec', text: '—' });
+}
 export async function secaoEquipe(alvo, { sessao } = {}) {
-  const lista = el('div', {}, [esqueleto(4)]);
-  const busca = el('input', { type: 'search', id: 'eq-busca', placeholder: 'Nome da profissional', value: param('busca') || '' });
-  busca.addEventListener('change', () => irPara({ tela: 'profissionais', busca: busca.value }));
+  const est = { situacao: param('situacao') || '', busca: param('busca') || '', filtros: {} };
+  const corpo = el('div', { class: 'u-col eq' }, [esqueleto(4)]);
+  const busca = el('input', { type: 'search', id: 'eq-busca', placeholder: 'Buscar profissional por nome, CPF, telefone, cidade ou bairro...', 'aria-label': 'Buscar profissional por nome, CPF, telefone, cidade ou bairro', value: est.busca });
+  let espera; busca.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(() => { est.busca = busca.value; carregar(); }, 300); });
+  const filtrosBtn = botao('Filtros', { ic: 'funil', aoClicar: () => abrirFiltros() });
   const carregar = async () => {
-    try {
-      const r = await api.painelProfissionais({ busca: param('busca') || '' });
-      trocar(lista, tabelaExpansivel({
-        rotulo: 'Profissionais',
-        colunas: [{ rotulo: 'Profissional', classe: 'p-principal-cel' }, { rotulo: 'Situação' }, { rotulo: 'Hoje' }, { rotulo: 'Semana', classe: 'p-dinheiro' }, { rotulo: 'Avaliação', classe: 'p-dinheiro' }, { rotulo: 'Ações', classe: 'p-acoes-cel', sr: true }],
-        linhas: r.itens.map((d) => ({
-          rotulo: d.nome, dataset: { profissional: d.id },
-          celulas: [avatar(d.nome, { habilidades: d.habilidades }),
-            d.status === 'aprovada' ? (d.documentosVencidos ? selo('Documento vencido', 'urgente') : el('span', { class: 'p-sec', text: 'Ativa' })) : d.status === 'pendente' ? selo('Cadastro pra analisar', 'aguardando') : selo('Reprovada', 'neutro'),
-            d.bloqueadaHoje ? el('span', { class: 'p-sec', text: 'Folga ou férias' }) : d.hojeStandby ? el('span', { text: 'Em stand-by' }) : el('span', { class: 'p-sec', text: '-' }),
-            el('span', { class: 'p-num', text: `${d.diariasSemana} ${d.diariasSemana === 1 ? 'diária' : 'diárias'}` }),
-            el('span', { class: 'p-num', text: d.mediaAvaliacoes ? `${String(d.mediaAvaliacoes).replace('.', ',')} (${d.avaliacoes})` : '-' }),
-            el('span', { class: 'u-lin' }, [zap(d.telefone, d.nome), botao('Habilidades', { tom: 'discreto', rotulo: `Habilidades de ${d.nome}`, aoClicar: () => editarHabilidades(d, carregar) }),
-              botao('Carteira', { tom: 'discreto', ic: 'carteira', rotulo: `Carteira de ${d.nome}`, aoClicar: () => carteiraProfissional(d, { admin: sessao?.papel === 'prime_admin' }) })])],
-          detalhe: () => detalhe([['Dias', (d.disponibilidade?.dias || []).map((x) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][x]).join(', ')],
-            ['Turnos', (d.disponibilidade?.turnos || []).map((t) => ({ manha: 'manhã', tarde: 'tarde', integral: 'integral' }[t] || t)).join(', ')],
-            ['Regiões', (d.disponibilidade?.regioes || []).join(', ')], ['Habilidades', d.habilidades.map((h) => ROTULO_HABILIDADE[h]).join(', ') || 'nenhuma marcada']]),
-        })),
-        vazioTexto: 'Nenhuma profissional com esse nome.',
-      }));
-      const aberta = param('profissional') && r.itens.find((x) => x.id === param('profissional'));
-      if (aberta) editarHabilidades(aberta, carregar);
-    } catch (e) { trocar(lista, erroBloco(e, carregar)); }
+    let r;
+    try { r = await api.painelProfissionais({ busca: est.busca, situacao: est.situacao }); } catch (e) { trocar(corpo, erroBloco(e, carregar)); return; }
+    const c = r.contagens || {};
+    const chips = el('div', { class: 'eq-chips', role: 'group', 'aria-label': 'Situação cadastral' }, CHIPS_SITUACAO.filter(([k]) => !k || c[k] || ['ativa', 'em_avaliacao', 'aprovada_sem_inicio', 'inativa'].includes(k)).map(([k, t, ck]) => {
+      const b = el('button', { type: 'button', class: 'eq-chip', 'aria-pressed': String(est.situacao === k), dataset: { situacao: k || 'todas' }, text: `${t} (${c[ck || k] || 0})` });
+      b.addEventListener('click', () => { est.situacao = k; carregar(); }); return b; }));
+    const f = est.filtros;
+    const itens = (r.itens || []).filter((d) => (!f.cidade || d.cidade === f.cidade) && (!f.habilidade || d.habilidades.includes(f.habilidade)) && (!f.perfil || d.perfilExecucao === f.perfil)
+      && (!f.avaliacao || (d.mediaAvaliacoes || 0) >= Number(f.avaliacao)) && (!f.alertas || d.ocorrenciasAbertas > 0 || d.documentosVencidos > 0 || Object.keys(d.restricoes || {}).length)
+      && (!f.disponibilidade || (f.disponibilidade === 'com' ? (d.disponibilidade?.dias || []).length : !(d.disponibilidade?.dias || []).length)));
+    const linhas = itens.map((d) => {
+      const dias = diasHabituais(d.disponibilidade?.dias || []);
+      const alerta = d.ocorrenciasAbertas ? el('span', { class: 'eq-alerta eq-alerta-erro', title: `${d.ocorrenciasAbertas} ocorrência(s) em aberto`, role: 'img', 'aria-label': `${d.ocorrenciasAbertas} ocorrência(s) em aberto`, tabindex: '0' }, [icone('erro', { pequeno: true }), el('b', { 'aria-hidden': 'true', text: String(d.ocorrenciasAbertas) })])
+        : d.documentosVencidos ? el('span', { class: 'eq-alerta', title: 'Documento vencido', role: 'img', 'aria-label': 'Documento vencido', tabindex: '0' }, [icone('aviso', { pequeno: true })]) : el('span', { class: 'p-sec', text: '—' });
+      return el('tr', { class: 'p-lin', dataset: { profissional: d.id, situacao: d.situacao || '' } }, [
+        el('td', {}, [el('span', { class: 'eq-prof' }, [rosto(d.nome, d.foto), el('span', { class: 'eq-nome' }, [el('a', { href: url('painel/', { tela: 'profissionais', profissional: d.id }), text: d.nome }),
+          el('small', { text: d.situacao === 'aprovada_sem_inicio' ? 'Aprovada, sem diária ainda' : desdeTexto(d.dataInicio) || '' })])])]),
+        el('td', {}, [d.bairro || d.cidade ? el('span', { class: 'eq-regiao' }, [icone('local', { pequeno: true }), el('span', {}, [el('b', { text: d.bairro || '' }), el('small', { text: d.cidade ? `${d.cidade}/MG` : '' })])]) : el('span', { class: 'p-sec', text: '—' })]),
+        el('td', {}, [iconesHabilidade(d.habilidades)]),
+        el('td', {}, [iconesRestricao(d.restricoes)]),
+        el('td', {}, [el('span', { class: 'eq-dias', role: 'img', 'aria-label': `Dias habituais: ${dias.filter((x) => x.ativo).length ? ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'].filter((_, i) => dias[i].ativo).join(', ') : 'nenhum'}` },
+          dias.map((x) => el('span', { class: x.ativo ? 'eq-dia' : 'eq-dia eq-dia-nao', 'aria-hidden': 'true', text: x.ativo ? x.letra : '–' })))]),
+        el('td', {}, [d.perfilExecucao ? el('span', { class: 'eq-perfil' }, [icone('brilho', { pequeno: true }), ` ${PERFIS_EXECUCAO[d.perfilExecucao]}`]) : el('span', { class: 'eq-perfil p-sec' }, [icone('ponto', { pequeno: true }), ' A definir'])]),
+        el('td', {}, [d.mediaAvaliacoes ? el('span', { class: 'eq-nota' }, [el('b', {}, [icone('estrela', { pequeno: true }), ` ${String(d.mediaAvaliacoes).replace('.', ',')}`]), el('small', { text: `${d.diariasRealizadas} diárias` })])
+          : el('span', { class: 'eq-nota' }, [el('b', { text: '—' }), el('small', { text: `${d.diariasRealizadas || 0} diárias` })])]),
+        el('td', {}, [alerta]),
+        el('td', {}, [d.situacao ? el('span', { class: `eq-situ eq-situ-${TOM_SITUACAO[d.situacao] || 'neutro'}` }, [el('span', { class: 'eq-ponto', 'aria-hidden': 'true' }), SITUACOES_CADASTRAIS[d.situacao]]) : null]),
+        el('td', {}, [el('span', { class: 'eq-acesso', role: 'img', 'aria-label': d.acessoPortal ? 'Com acesso ao portal' : 'Sem acesso ao portal', title: d.acessoPortal ? 'Com acesso ao portal' : 'Sem acesso ao portal', tabindex: '0' },
+          [icone('celular', { pequeno: true }), icone(d.acessoPortal ? 'ok' : 'relogio', { pequeno: true })])]),
+        el('td', { class: 'p-acoes-cel' }, [el('span', { class: 'eq-acoes' }, [
+          el('a', { class: 'eq-ic-btn', href: url('painel/', { tela: 'profissionais', profissional: d.id }), 'aria-label': `Ver ${d.nome}`, title: 'Ver' }, [icone('olho', { pequeno: true })]),
+          zap(d.telefone, d.nome),
+          botao('Habilidades', { tom: 'discreto', ic: 'editar', soIcone: true, rotulo: `Habilidades de ${d.nome}`, aoClicar: () => editarHabilidades(d, carregar) }),
+          botao('Carteira', { tom: 'discreto', ic: 'carteira', soIcone: true, rotulo: `Carteira de ${d.nome}`, aoClicar: () => carteiraProfissional(d, { admin: sessao?.papel === 'prime_admin' }) })])]),
+      ]);
+    });
+    const tab = linhas.length ? el('div', { class: 'p-tabela-wrap' }, [el('table', { class: 'p-tabela eq-tabela', 'aria-label': 'Profissionais' }, [
+      el('thead', {}, [el('tr', {}, ['Profissional', 'Região', 'Habilidades', 'Obs.', 'Disp. habitual', 'Perfil', 'Avaliação', 'Alertas e ocorrências', 'Situação', 'Acesso', 'Ações'].map((t) => el('th', { scope: 'col', text: t })))]),
+      el('tbody', {}, linhas)])]) : vazio('Nenhuma profissional com essa busca ou esses filtros.');
+    trocar(corpo, el('div', { class: 'eq-barra' }, [chips, el('label', { class: 'eq-busca' }, [icone('busca', { pequeno: true }), busca]), filtrosBtn]), tab,
+      el('p', { class: 'p-sec eq-total', text: `Mostrando ${itens.length} de ${c.todas || 0} profissionais` }));
+    const aberta = param('profissional') && (r.itens || []).find((x) => x.id === param('profissional'));
+    if (aberta && !corpo.dataset.aberta) { corpo.dataset.aberta = '1'; editarHabilidades(aberta, carregar); }
   };
-  trocar(alvo, el('div', { class: 'campo u-larg-campo' }, [el('label', { for: 'eq-busca', text: 'Buscar' }), busca]), lista);
+  function abrirFiltros() {
+    const f = { ...est.filtros };
+    const sel = (k, rot, ops) => { const s2 = el('select', { 'aria-label': rot }, [el('option', { value: '', text: 'Todas' }), ...ops.map(([v, t]) => el('option', { value: v, selected: f[k] === v || null, text: t }))]); s2.addEventListener('change', () => { f[k] = s2.value || undefined; }); return el('label', { class: 'campo' }, [el('span', { text: rot }), s2]); };
+    modal({ titulo: 'Filtros', corpo: el('div', { class: 'u-col' }, [
+      sel('habilidade', 'Habilidades', [['residencial', 'Residencial'], ['empresarial', 'Comercial'], ['condominial', 'Condominial'], ['passadoria', 'Passadoria']]),
+      sel('perfil', 'Perfil de execução', Object.entries(PERFIS_EXECUCAO)), sel('disponibilidade', 'Disponibilidade', [['com', 'Com dias habituais'], ['sem', 'Sem dias habituais']]),
+      sel('avaliacao', 'Avaliação mínima', [['4.5', '4,5 ou mais'], ['4', '4 ou mais'], ['3', '3 ou mais']]), sel('alertas', 'Alertas e restrições', [['1', 'Com alerta ou restrição']]),
+    ]), botoes: (fechar) => [botao('Limpar', { aoClicar: () => { est.filtros = {}; fechar(); carregar(); } }), botao('Aplicar', { tom: 'primario', aoClicar: () => { est.filtros = Object.fromEntries(Object.entries(f).filter(([, v]) => v)); fechar(); carregar(); } })] });
+  }
+  trocar(alvo, corpo);
   carregar();
 }
 function editarHabilidades(d, depois) {
