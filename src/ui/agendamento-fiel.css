@@ -78,3 +78,28 @@ body.vf-ag{background:var(--agendamento-pagina)}
 .vf-ag .titulo-passo-ic{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;flex:0 0 auto;border-radius:var(--agendamento-raio-opcao);background:var(--agendamento-escolhido);color:var(--agendamento-ouro);box-shadow:var(--sombra-1)}
 .vf-ag .titulo-passo-linha.com-icone > div{padding-left:var(--e-4);border-left:2px solid var(--agendamento-escolhido-borda)}
 @media (max-width:699px){.vf-ag .titulo-passo-ic{width:44px;height:44px}}
+
+/* ---------- revisão do GPT (autoagendamento): títulos das etapas sem serifa como nas imagens, campos e contadores compactos */
+.vf-ag .titulo-passo,.vf-ag .passo-fluxo legend,.vf-ag .cards-escolha legend,.vf-ag .passo-fluxo h3{font-family:var(--fonte-texto)}
+.vf-ag .titulo-passo-ic{width:48px;height:48px}
+.vf-ag .alerta-ok[data-regiao=atendida]{border:0;border-radius:var(--agendamento-raio-opcao);background:var(--agendamento-ok);color:var(--agendamento-ok-texto);font-weight:var(--peso-forte)}
+@media (min-width:700px){
+  .vf-ag .campo input,.vf-ag .campo select{min-height:var(--agendamento-campo-alt);padding-top:var(--e-1);padding-bottom:var(--e-1);font-size:var(--fs-14);box-shadow:none}
+  .vf-ag .campo{margin-bottom:var(--e-3)}
+  .vf-ag [data-passo=local] .contadores{grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+  .vf-ag [data-passo=local] .contadores > .contador{flex-direction:column;align-items:center;text-align:center;padding:0 var(--e-2)}
+  .vf-ag [data-passo=local] .contadores > .contador + .contador{border-left:1px solid var(--agendamento-divisoria)}
+  .vf-ag .passo-fluxo{padding:var(--e-5) var(--e-5)}
+  .vf-ag .card-corpo{padding:var(--e-3)}
+}
+@media (max-width:699px){
+  .vf-ag .passo-fluxo[data-passo=servico]{border:0;background:none;box-shadow:none;padding:0}
+  .vf-ag .calendario{padding:var(--e-2)}
+}
+@media (min-width:700px){
+  .vf-ag [data-passo=local] .contadores .contador{border-bottom:0;gap:var(--e-1)}
+  .vf-ag [data-passo=local] .contadores .contador-rotulo{font-size:var(--fs-14);color:var(--agendamento-titulo)}
+  .vf-ag [data-passo=local] .contadores .contador-controles{gap:var(--e-1)}
+  .vf-ag [data-passo=local] .contadores .contador-btn{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--r-pilula)}
+  .vf-ag [data-passo=local] .contadores .contador-valor{min-width:24px;font-size:var(--fs-14)}
+}

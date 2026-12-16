@@ -63,6 +63,20 @@ export const TELAS = {
       preparar: async (p, base) => { await p.goto(`${base}autoagendamento/`); await p.waitForSelector('[data-passo=servico]'); await V3.marcar(p, 'segmento', 'residencial'); await V3.marcar(p, 'servico', 'pre_pos_mudanca'); } },
     { nome: 'referencia-azul-celular', ref: `${AUTO}/referencia-azul-celular.png`, vw: 390, area: [30, 80, 350, 500], ancora: '.progresso-circulos', ancoraImg: [52, 196], larguraImg: 300,
       preparar: async (p, base) => { await p.goto(`${base}autoagendamento/`); await p.waitForSelector('[data-passo=servico]'); await V3.marcar(p, 'segmento', 'residencial'); await V3.marcar(p, 'servico', 'pre_pos_mudanca'); } },
+    { nome: 'layout-2b-etapa2-seus-dados', ref: `${AUTO}/layout-2b-etapa2-seus-dados.png`, vw: 1440, area: [120, 170, 680, 460], ancora: '.passo-fluxo', ancoraImg: [132, 182], larguraImg: 648,
+      preparar: async (p, base) => { await V3.inicio(p, base); await V3.marcar(p, 'identificacao', 'novo'); await V3.continuar(p); await p.waitForSelector('[data-passo=cadastro]');
+        await p.fill('#nome', 'Isabella Costa Reus'); await p.fill('#telefone', '31998627898'); await p.locator('#telefone').blur(); await p.fill('#email', 'bela@exemplo.com'); } },
+    { nome: 'layout-3-etapa3-endereco', ref: `${AUTO}/layout-3-etapa3-endereco.png`, vw: 1440, area: [80, 100, 430, 515], ancora: '.passo-fluxo', ancoraImg: [92, 112], larguraImg: 402,
+      preparar: async (p, base) => { await V3.inicio(p, base); await V3.cadastro(p, pessoa()); await p.waitForSelector('[data-passo=endereco]');
+        await p.fill('#cep', '30130010'); await p.waitForSelector('[data-regiao=atendida]'); await p.fill('#numero', '524'); await p.selectOption('#tipoImovel', 'Apartamento'); await V3.marcar(p, 'usoEndereco', 'salvar'); } },
+    { nome: 'layout-4-etapa4-caracteristicas', ref: `${AUTO}/layout-4-etapa4-caracteristicas.png`, vw: 1440, area: [10, 105, 515, 485], ancora: '.passo-fluxo', ancoraImg: [15, 113], larguraImg: 505,
+      preparar: async (p, base) => { await V3.inicio(p, base); await V3.cadastro(p, pessoa()); await p.waitForSelector('[data-passo=endereco]'); await V3.enderecoNovo(p); await p.fill('#metragem', '150'); } },
+    { nome: 'layout-5b-etapa5-datas-celular', ref: `${AUTO}/layout-5b-etapa5-datas-celular.png`, vw: 390, escala: 0.863, area: [10, 120, 432, 440], ancora: '#titulo-passo', ancoraImg: [24, 128],
+      preparar: async (p, base) => { await V3.inicio(p, base); await V3.cadastro(p, pessoa()); await p.waitForSelector('[data-passo=endereco]'); await V3.enderecoNovo(p); await V3.local(p);
+        await V3.marcar(p, 'modalidade', 'avulsa'); await V3.continuar(p); await p.waitForSelector('[data-passo=datas]'); await V3.escolherData(p, V3.diaUtil(3)); } },
+    { nome: 'layout-6-etapa6-revisao-celular', ref: `${AUTO}/layout-6-etapa6-revisao-celular.png`, vw: 390, escala: 1.018, area: [5, 55, 373, 370], ancora: '#titulo-passo', ancoraImg: [65, 66],
+      preparar: async (p, base) => { await V3.inicio(p, base); await V3.cadastro(p, pessoa()); await p.waitForSelector('[data-passo=endereco]'); await V3.enderecoNovo(p); await V3.local(p); await V3.avulsa(p, V3.diaUtil(3)); } },
   ],
 };
+const pessoa = () => ({ nome: 'Ana Exemplo Fictícia', telefone: '31955554444', email: `print-${Date.now()}@exemplo.com`, cpf: '36192847509' });
 export { V3, AUTO };

@@ -120,5 +120,8 @@
   --agendamento-etapa:#7c7c80;         /* número das etapas futuras (medido #7c7c80) */
   --agendamento-fs-titulo:44px; --agendamento-fs-titulo-cel:30px; --agendamento-fs-rotulo:13px; --agendamento-fs-pergunta:26px;
   --agendamento-raio:16px; --agendamento-raio-opcao:12px;
+  --agendamento-campo-alt:38px;          /* campos compactos no computador (imagens layout-2b/3/4; no celular ficam 44 px de toque) */
+  --agendamento-ok:#e0f7dc;  --agendamento-ok-texto:#0a6b14; /* "Atendemos Belo Horizonte." (medido #e0f7dc / #087c12) */
+  --agendamento-divisoria:#d5d9e5;      /* divisórias dos contadores (revisão do GPT #d5d9e5) */
 }
 @media (prefers-reduced-motion:reduce){ :root{ --dur-1:0ms; --dur-2:0ms; --dur-3:0ms; --escalona:0ms; } }
